@@ -5,7 +5,7 @@
 </p>
 
 <p align="justify">
-    Notre projet se nomme ```Vidp-edge```. Déjà ceci est un script écrit pour tester notre système d'analyse vidéo. Notre nut est de vérifier si la parole est bien transcrite dans n'importe quelle condition d'enregistrement.
+    Notre projet se nomme ```Vidp-edge```. Déjà ceci est un script écrit pour tester notre système d'analyse vidéo. Notre but est de vérifier si la parole est bien transcrite dans n'importe quelle condition d'enregistrement.
 </p>
 
 <p align="justify">
