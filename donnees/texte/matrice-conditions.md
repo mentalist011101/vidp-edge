@@ -1,4 +1,4 @@
-# MATRICE DE CONDITIONS
+# MATRICE DES CONDITIONS D'ENREGISREMENT
 
 Les appareils utilisés ici seront notamment le téléphone (en position verticale et horizontale) et la webcam de l'ordianteur.
 
