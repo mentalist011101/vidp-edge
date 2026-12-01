@@ -23,7 +23,7 @@ from playwright.sync_api import sync_playwright
 from server import serve
 
 PORT = 8765
-MEDIA_S = 60.0
+MEDIA_S = 59.9
 TIMEOUT_S = 150
 STALL_LIMIT_S = 1.0  # règle de la fiche : pas d'arrêt de plus de 1 s
 SUB_RANGE = (18.0, 30.0)  # 4e et 5e segments (360p dans la liste substituée)

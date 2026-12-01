@@ -21,7 +21,7 @@ hls() { # hls <dossier>
 }
 
 # shellcheck disable=SC2046
-ffmpeg -loglevel error -y -t 60 -i "$SRC" \
+ffmpeg -loglevel error -y -t 59.9 -i "$SRC" \
   -filter_complex "[0:v]split=2[a][b];[a]scale=-2:360[v360];[b]scale=-2:480[v480]" \
   -map "[v360]" -map 0:a $(x264 800) $(hls 360p) media/360p/index.m3u8 \
   -map "[v480]" -map 0:a $(x264 1500) $(hls 480p) media/480p/index.m3u8

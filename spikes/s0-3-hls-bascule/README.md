@@ -34,4 +34,27 @@ python summarize.py results/
 - Sinon **option C** : le 480p n'est proposé que jusqu'au dernier segment 480p continu ; D1 et D11 sont mis à jour.
 
 ## Résultat
-_À compléter._
+
+Mesuré le 2026-12-01 dans un Codespace à 2 cœurs : hls.js 1.6.19, Playwright 1.65.2, Chrome 158.0.8127.88, Firefox 159.0, WebKit 27.2 (Playwright), navigateurs sans écran. Données brutes : `results/<navigateur>/<scénario>_r<n>.json` (événements du lecteur, erreurs hls.js, position et hauteur d'image toutes les 100 ms), résumé : [`results/summary.md`](results/summary.md).
+
+**Règle appliquée : option A retenue.** Dans Chrome et Firefox, la liste 480p dont les 4e et 5e segments sont remplacés par les 360p (avec `#EXT-X-DISCONTINUITY`) se lit d'un bout à l'autre sans arrêt, en VOD comme en liste `EVENT` qui grandit : 12 essais continus sur 12, aucun arrêt mesurable (≥ 0,3 s).
+
+| Navigateur | Liste substituée VOD | Liste substituée EVENT | Hauteur d'image entre 18 et 30 s | Temps réel − durée lue (max) |
+|---|---|---|---|---|
+| Chrome 158 | 3/3 continus, 0 arrêt | 3/3 continus, 0 arrêt | 360 px | 0,06 s |
+| Firefox 159 | 3/3 continus, 0 arrêt | 3/3 continus, 0 arrêt | 360 px | 0,11 s |
+| WebKit 27.2 (hors décision) | 3/3 continus | 3/3 continus | 360 px | −0,17 s (saut) |
+
+Les listes témoins (480p seul) donnent les mêmes résultats dans Chrome et Firefox.
+
+**Constats :**
+- La bascule est bien visible : l'image fait 360 px de haut entre 18 et 30 s, puis repasse à 480 px.
+- Le temps réel entre le démarrage et la fin ne dépasse la durée lue que de 0,11 s au plus : aucune pause n'a échappé à l'échantillonnage.
+- Erreurs non fatales de hls.js (`bufferStalledError`, `bufferSeekOverHole`) : au démarrage seulement dans Firefox (l'audio commence 0,1 s avant la vidéo dans les segments, hls.js saute ce trou) ; aucune dans Chrome.
+- **WebKit** : au retour du 360p vers le 480p (vers 30 s), hls.js détecte un blocage et **saute ~0,17 s** de vidéo, sans arrêt. Et dans 2 essais sur 12 (listes témoins, premier passage), la lecture n'a jamais démarré (bloquée à 0,18 s) : problème de démarrage, sans lien avec la substitution. Ce WebKit n'est pas Safari ; Safari reste à tester sur un Mac (lecture HLS native, sans hls.js).
+
+**Limites :**
+- Navigateurs sans écran sur un Codespace, lien local sans perte : on teste la logique du lecteur, pas le réseau. Le débit bridé sera testé avec la vraie chaîne.
+- Une seule vidéo (C1, 60 s), une seule position de substitution (deux segments consécutifs), segments MPEG-TS. Avec des segments fMP4, chaque changement de résolution demanderait aussi un `#EXT-X-MAP` : non testé.
+- 3 répétitions par scénario.
+
