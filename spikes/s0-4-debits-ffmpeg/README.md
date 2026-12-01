@@ -19,6 +19,7 @@ Quels débits et tailles de segments obtient-on avec la commande ffmpeg de D7, e
 ## Comment lancer
 
 ```bash
+sudo apt-get install -y ffmpeg time
 ./run_all.sh ~/videos/C1-webcam-piece-calme.mp4 ~/videos/C6-telephone-vertical-piece-bruyante.MOV
 ```
 Résultats bruts (temps CPU, taille de chaque segment, résolutions) dans `results/`, résumé dans `results/summary.md`. Les segments eux-mêmes restent hors Git.
