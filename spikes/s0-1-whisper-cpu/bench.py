@@ -10,12 +10,14 @@ la mémoire maximale mesurée soit bien celle de ce modèle seul.
 from __future__ import annotations
 
 import argparse
+import datetime
 import json
 import os
 import platform
 import resource
 import time
 import wave
+from importlib.metadata import version
 from pathlib import Path
 
 import numpy as np
@@ -34,6 +36,17 @@ def load_wav(path: Path) -> tuple[np.ndarray, float]:
         frames = f.readframes(f.getnframes())
     audio = np.frombuffer(frames, dtype=np.int16).astype(np.float32) / 32768.0
     return audio, len(audio) / 16000
+
+
+def cpu_model() -> str:
+    """Modèle exact du processeur (platform.processor() ne renvoie souvent que l'architecture)."""
+    try:
+        for line in Path("/proc/cpuinfo").read_text().splitlines():
+            if line.startswith("model name"):
+                return line.split(":", 1)[1].strip()
+    except OSError:
+        pass
+    return platform.processor() or platform.machine()
 
 
 def main() -> None:
@@ -77,6 +90,7 @@ def main() -> None:
                 "language": info.language,
                 "language_prob": round(info.language_probability, 3),
                 "avg_logprob": round(avg_logprob, 3) if avg_logprob is not None else None,
+                "text": text,
             }
         )
         texts.append(text)
@@ -91,7 +105,11 @@ def main() -> None:
         "model": args.model,
         "beam": args.beam,
         "threads": threads,
-        "cpu": platform.processor() or platform.machine(),
+        "cpu": cpu_model(),
+        "git_commit": os.environ.get("GIT_COMMIT", "unknown"),
+        "measured_at_utc": datetime.datetime.now(datetime.UTC).isoformat(timespec="milliseconds"),
+        "faster_whisper": version("faster-whisper"),
+        "ctranslate2": version("ctranslate2"),
         "load_s": round(load_s, 2),
         "peak_mem_mb": round(peak_mb),
         "blocks": rows,
