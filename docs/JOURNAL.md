@@ -268,7 +268,7 @@ Limite assumée : changement de langue au milieu d'un bloc → langue dominante 
 | Repli | 3 machines, voire 2, sans changer le code | Architecture figée | Rôles = groupes Ansible |
 | Machines et conteneurs | VM avec conteneurs dedans | — | Imposé par l'énoncé |
 | Chemin d'observation | `tc` ne bride que le trafic vers le Cloud ; métriques conservées localement | Réseau d'administration séparé | Une seule carte réseau suffit |
-| Développement | Conteneurs sur le poste ou Codespaces ; mesures sur les vraies VM | VM locales | 8 Go de RAM |
+| Développement | Conteneurs sur le poste ou Codespaces ; mesures sur les vraies VM. **S0-2 (2026-12-01)** : `tc`/netem (débit, coupure, filtre par destination) et eBPF (octets par destination) fonctionnent dans le Codespace, sur un faux WAN (`netns` + `veth`) | VM locales | 8 Go de RAM |
 
 ### D3 — Communication Edge→Cloud (2026-11-18)
 
@@ -487,7 +487,7 @@ Pour le prof :
 
 Résolu : « vidéo 360 » = résolution 360p (et 480p). MQTT n'est pas exigé par l'énoncé du projet 1. Vidéos de test en français.
 
-À tester / mesurer : `tc` et eBPF dans un Codespace ; durée des segments et des blocs audio ; débits réels ; seuils des paliers et de D5 ; flux simultanés par Edge ; coût de l'interrogation de la page web ; réglage de durabilité SQLite ; envois simultanés ; énergie Edge vs Cloud ; vitesse et WER de base / small / small français sur la VM Edge ; préréglage ffmpeg ; utilité de la normalisation du volume ; banc d'essai des orchestrateurs ; durée de redéploiement par registre et par copie locale ; coût du mTLS (octets WAN, CPU) ; coût du chiffrement LUKS des volumes sensibles de l'Edge ; présence d'un vTPM sur les VM.
+À tester / mesurer : durée des segments et des blocs audio ; débits réels ; seuils des paliers et de D5 ; flux simultanés par Edge ; coût de l'interrogation de la page web ; réglage de durabilité SQLite ; envois simultanés ; énergie Edge vs Cloud ; vitesse et WER de base / small / small français sur la VM Edge ; préréglage ffmpeg ; utilité de la normalisation du volume ; banc d'essai des orchestrateurs ; durée de redéploiement par registre et par copie locale ; coût du mTLS (octets WAN, CPU) ; coût du chiffrement LUKS des volumes sensibles de l'Edge ; présence d'un vTPM sur les VM.
 
 ---
 
@@ -497,3 +497,4 @@ Résolu : « vidéo 360 » = résolution 360p (et 480p). MQTT n'est pas exigé p
 - **2026-11-16 / 2026-11-18 — Séance 2** : D3 clos (HTTP, idempotence, backoff, pas de broker). D1 révisé (lecture pendant le traitement, interface). D4 clos (politique, état de l'art, lecture du code de NATS JetStream, fichiers + SQLite, originaux). D5 clos (leviers, signaux, hystérésis, règles simples). Schéma « décidé / à décider ». D11 ajouté. D7 clos (faster-whisper, base/small en français, seuil WER 20 %, ffmpeg, ingestion robuste, vidéos enregistrées par nous, pas d'API externe).
 - **2026-11-19** : document « point d'étape » (LaTeX/PDF) pour le second membre du groupe.
 - **2026-11-20 — Séance 3** : D6 — comparaison Kubernetes / Compose, découverte de KubeEdge ; décision de trancher l'orchestrateur par banc d'essai avec règle fixée à l'avance ; services indépendants de l'orchestrateur ; images et registre décidés. D8 clos (agents Prometheus sur les Edge, eBPF par destination, Fluent Bit/Loki, traces par horodatages maison, chrony, énergie selon SCI avec deux modèles reconnus, Scaphandre si hyperviseur accessible). D9 clos (modèle de menace, mTLS, secrets par Ansible Vault, moindre privilège, images signées et vérifiées ; chiffrement du disque Edge décidé par mesure). D11 clos (interface : pages serveur + Tailwind + htmx + hls.js ; Nginx, FastAPI, PostgreSQL avec file SKIP LOCKED, fichiers, listes HLS, certificat IP Let's Encrypt, workers) ; correction de D1 sur la bascule 360p/480p. D10 clos (chronologie, balayage du débit + délai et pertes, bootstrap par essai, pré-enregistrement, SLO fixés après le nominal, données brutes versionnées, priorités). Toutes les décisions d'architecture sont prises.
+- **2026-12-01 — Sprint 0** : S0-2 mesuré : `tc` et eBPF fonctionnent dans le Codespace (faux WAN `netns` + `veth`) ; une connexion TCP met ~2 s à reprendre après 10 s de coupure (à prendre en compte dans D3).
