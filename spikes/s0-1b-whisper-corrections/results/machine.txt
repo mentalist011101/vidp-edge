@@ -1,0 +1,8 @@
+git_commit: 172e2b963399e7c2389741cc43749c0b030338ba
+date_utc: 2026-12-01T17:23:13.742Z
+nproc: 2
+Model name:                              Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz
+               total        used        free      shared  buff/cache   available
+Mem:      8327024640  3789373440   467824640    70590464  4471037952  4537651200
+ffmpeg version 6.1.1-3ubuntu5 Copyright (c) 2000-2023 the FFmpeg developers
+smallfr: bofenghuang/whisper-small-cv11-french@83d7df2928fb2218721c543dcc0be29ef8db2f96 ; 164f4faeb8137dcb6bdf58ea5688074f1abba298f7921642c93bd262ef385fa4  models/smallfr-ct2-int8/model.bin
