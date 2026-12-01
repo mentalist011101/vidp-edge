@@ -39,3 +39,7 @@ data/
 
 # Segments générés par les spikes (régénérables)
 spikes/**/media/
+
+# Audio de travail des spikes (régénérable)
+*.wav
+spikes/**/blocks/
