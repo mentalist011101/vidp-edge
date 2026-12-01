@@ -1,0 +1,104 @@
+{
+  "config": "small_beam1",
+  "model": "small",
+  "beam": 1,
+  "threads": 2,
+  "cpu": "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz",
+  "git_commit": "95e51899d49372531a8e9573752c87aa960ab0bd",
+  "measured_at_utc": "2026-12-01T13:49:44.698+00:00",
+  "faster_whisper": "1.2.1",
+  "ctranslate2": "4.9.1",
+  "load_s": 3.31,
+  "peak_mem_mb": 1342,
+  "blocks": [
+    {
+      "block": "block_000.wav",
+      "warmup": true,
+      "duration_s": 30.015,
+      "elapsed_s": 13.911,
+      "ratio": 0.463,
+      "language": "fr",
+      "language_prob": 0.674,
+      "avg_logprob": -0.405,
+      "text": "Bonjour à tous! Aujourd'hui, 28 novembre 2026, nous étudiant les Connacionaux Superares Politériques de Yaoundé allons vous présenter un projet scolaire. Notre projet se nomme VIDPH. Déjà, ceci est inscrit et crie pour tester notre système d'analyse vidéo. Notre but est de vérifier si la parole est bien transcrite dans n'importe quelle condition d'enregistrement. Nous allons utiliser tout ceci avec un petit exemple. Imaginons une petite entreprise."
+    },
+    {
+      "block": "block_001.wav",
+      "warmup": false,
+      "duration_s": 29.995,
+      "elapsed_s": 13.927,
+      "ratio": 0.464,
+      "language": "fr",
+      "language_prob": 0.733,
+      "avg_logprob": -0.332,
+      "text": "basé à Yaoundé et ayant des agences dans des villes différentes. Bafou Sam et Doha. Chaque agence dispose de caméras qui filment du matin au soir. Envoyer toutes les vidéos au siège, c'est-à-dire à Yaoundé, serait coûteux quand la connexion internet est parfois lente et elle peut même se couper pendant plusieurs minutes. Pour résoudre ce problème, les agences doivent traiter la vidéo directement sur place. Comment? L'ordinateur de l'agence écoute la parole dans les bio."
+    },
+    {
+      "block": "block_002.wav",
+      "warmup": false,
+      "duration_s": 29.995,
+      "elapsed_s": 13.279,
+      "ratio": 0.443,
+      "language": "fr",
+      "language_prob": 0.926,
+      "avg_logprob": -0.309,
+      "text": "en justement, transforme cette parole en texte très deux versions plus légères de la vidéo, une en 360 pixels, une autre en 480 pixels de route 1. Seul l'essentiel est envoyé au siège, ya on dé. Quand le réseau tombe en panne, rien n'est perdu. Les résultats attendus dans une cellule d'attente sur le disque comme des lettres dans une boîte. Dès que la connexion revient, il parte un par un et le siège les ressort."
+    },
+    {
+      "block": "block_003.wav",
+      "warmup": false,
+      "duration_s": 29.995,
+      "elapsed_s": 12.785,
+      "ratio": 0.426,
+      "language": "fr",
+      "language_prob": 0.888,
+      "avg_logprob": -0.339,
+      "text": "sans doublons. Voici quelques chiffres à retenir. Le système produit environ 2,3 Mbps, une coupure de 2 minutes représente 35 MHz de données en attente. Avec un début de 6 Mbps, le rattrapage eu du à peu près 100 secondes. Pour réaliser ce projet, nous utilisons plusieurs outils. Docteur pour isoler les programmes, Ansible pour installer les machines automatiquement, Promoter les ségâts finis pour les musulmans."
+    },
+    {
+      "block": "block_004.wav",
+      "warmup": false,
+      "duration_s": 30.016,
+      "elapsed_s": 13.463,
+      "ratio": 0.449,
+      "language": "fr",
+      "language_prob": 0.938,
+      "avg_logprob": -0.254,
+      "text": "Et oui, je peux pour la transcription. Le professeur a un tirant la connexion avec une commande appelée TSI puis observera comment le système se rattrape. Le jour de la démonstration, tout doit redémarrer en quelques minutes. Enfin, pour mesurer tout cela avec précision, on relève la latence, la mémoire utilisé, le processeur et l'énergie consommée. Un tableau de bord permet de voir en direct ce qui se passe même pendant une panne. Une fonctionnalité qui n'est pas mesurée."
+    },
+    {
+      "block": "block_005.wav",
+      "warmup": false,
+      "duration_s": 29.995,
+      "elapsed_s": 165.38,
+      "ratio": 5.514,
+      "language": "yo",
+      "language_prob": 0.467,
+      "avg_logprob": -2.97,
+      "text": "Videoholcare   וelloug기 . If the network connection drops for కరప లిండ్. క్శప్."
+    },
+    {
+      "block": "block_006.wav",
+      "warmup": false,
+      "duration_s": 29.995,
+      "elapsed_s": 85.25,
+      "ratio": 2.842,
+      "language": "yo",
+      "language_prob": 0.91,
+      "avg_logprob": -0.853,
+      "text": "ʻende ʻandwala ʻana ʻto ʻmejor ʻcity ʻin ʻkam run ʻi. ʻa ʻg — ʻı simple ʻsa ʻe ʻa ʻe ʻa ʻbʻch ʰin ʻi ʻi ʻi ʻi ʻi ʻi ʻi ʻi ʻi ʻi ʻi ʻt — g-a ʻi ʻi ʻi ʿi ʻi ʻi ʻi ʻi ʷi ʻi ʱi ʸi. ʻi ʻi ʸi ʲi ʸi ʻi ʸi ʻi ʻi"
+    },
+    {
+      "block": "block_007.wav",
+      "warmup": false,
+      "duration_s": 0.086,
+      "elapsed_s": 6.397,
+      "ratio": 74.062,
+      "language": "en",
+      "language_prob": 0.716,
+      "avg_logprob": null,
+      "text": ""
+    }
+  ],
+  "transcript": "Bonjour à tous! Aujourd'hui, 28 novembre 2026, nous étudiant les Connacionaux Superares Politériques de Yaoundé allons vous présenter un projet scolaire. Notre projet se nomme VIDPH. Déjà, ceci est inscrit et crie pour tester notre système d'analyse vidéo. Notre but est de vérifier si la parole est bien transcrite dans n'importe quelle condition d'enregistrement. Nous allons utiliser tout ceci avec un petit exemple. Imaginons une petite entreprise. basé à Yaoundé et ayant des agences dans des villes différentes. Bafou Sam et Doha. Chaque agence dispose de caméras qui filment du matin au soir. Envoyer toutes les vidéos au siège, c'est-à-dire à Yaoundé, serait coûteux quand la connexion internet est parfois lente et elle peut même se couper pendant plusieurs minutes. Pour résoudre ce problème, les agences doivent traiter la vidéo directement sur place. Comment? L'ordinateur de l'agence écoute la parole dans les bio. en justement, transforme cette parole en texte très deux versions plus légères de la vidéo, une en 360 pixels, une autre en 480 pixels de route 1. Seul l'essentiel est envoyé au siège, ya on dé. Quand le réseau tombe en panne, rien n'est perdu. Les résultats attendus dans une cellule d'attente sur le disque comme des lettres dans une boîte. Dès que la connexion revient, il parte un par un et le siège les ressort. sans doublons. Voici quelques chiffres à retenir. Le système produit environ 2,3 Mbps, une coupure de 2 minutes représente 35 MHz de données en attente. Avec un début de 6 Mbps, le rattrapage eu du à peu près 100 secondes. Pour réaliser ce projet, nous utilisons plusieurs outils. Docteur pour isoler les programmes, Ansible pour installer les machines automatiquement, Promoter les ségâts finis pour les musulmans. Et oui, je peux pour la transcription. Le professeur a un tirant la connexion avec une commande appelée TSI puis observera comment le système se rattrape. Le jour de la démonstration, tout doit redémarrer en quelques minutes. Enfin, pour mesurer tout cela avec précision, on relève la latence, la mémoire utilisé, le processeur et l'énergie consommée. Un tableau de bord permet de voir en direct ce qui se passe même pendant une panne. Une fonctionnalité qui n'est pas mesurée. Videoholcare   וelloug기 . If the network connection drops for కరప లిండ్. క్శప్. ʻende ʻandwala ʻana ʻto ʻmejor ʻcity ʻin ʻkam run ʻi. ʻa ʻg — ʻı simple ʻsa ʻe ʻa ʻe ʻa ʻbʻch ʰin ʻi ʻi ʻi ʻi ʻi ʻi ʻi ʻi ʻi ʻi ʻi ʻt — g-a ʻi ʻi ʻi ʿi ʻi ʻi ʻi ʻi ʷi ʻi ʱi ʸi. ʻi ʻi ʸi ʲi ʸi ʻi ʸi ʻi ʻi "
+}

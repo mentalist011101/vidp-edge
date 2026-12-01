@@ -1,0 +1,104 @@
+{
+  "config": "base_beam5",
+  "model": "base",
+  "beam": 5,
+  "threads": 2,
+  "cpu": "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz",
+  "git_commit": "95e51899d49372531a8e9573752c87aa960ab0bd",
+  "measured_at_utc": "2026-12-01T13:44:16.668+00:00",
+  "faster_whisper": "1.2.1",
+  "ctranslate2": "4.9.1",
+  "load_s": 1.14,
+  "peak_mem_mb": 473,
+  "blocks": [
+    {
+      "block": "block_000.wav",
+      "warmup": true,
+      "duration_s": 30.015,
+      "elapsed_s": 6.344,
+      "ratio": 0.211,
+      "language": "fr",
+      "language_prob": 0.921,
+      "avg_logprob": -0.497,
+      "text": "Bonjour à tous, aujourd'hui 28 novembre 2016, nous étudions à l'économie CPL pour le technique de Yandee, alors vous présentez un projet scolaire. Notre projet se nomme VIIDPH. Déjà, ceci est un script écrit pour tester notre système d'analyses et vidéos. Notre but est de vénager si la parole est bien transcrite d'un importe auquel condition d'un autre instrument. Nous allons illustrer tout ceci avec un petit d'exemple. Imaginons une petite entreprise"
+    },
+    {
+      "block": "block_001.wav",
+      "warmup": false,
+      "duration_s": 29.995,
+      "elapsed_s": 6.828,
+      "ratio": 0.228,
+      "language": "fr",
+      "language_prob": 0.993,
+      "avg_logprob": -0.445,
+      "text": "se baser à Yandhi et un des agences dans des villes différentes, Bafoussame et Doira, chaque agence se dispose de caméras qui filment du matin au soir. Envoyer toutes les vidéos au siège, c'est à dire Yandhi sur l'écoute, quand la connexion internet est parfois lente et elle peut même s'occuper pendant plusieurs minutes. Pour répondre sur le problème, les agences doivent traiter la vidéo directement sur le place. Comment? L'ordinateur de l'agence écoute la parole dans la vidéo."
+    },
+    {
+      "block": "block_002.wav",
+      "warmup": false,
+      "duration_s": 29.995,
+      "elapsed_s": 6.017,
+      "ratio": 0.201,
+      "language": "fr",
+      "language_prob": 0.989,
+      "avg_logprob": -0.432,
+      "text": "angustrement, transforme cette parole en texte très deux versions plus légères de la vidéo, une en 360 pixels, une autre en 480 pixels de rôdeux, seule l'essentiel est envoyé au siège Yanondi. Quand le réseau de tombe en panne, rien n'est perdu, les résultats attendent du dans une sille d'attente sur le disque, comme des lettres dans une boîte. Dès que la connexion revient, il parte un par un et le siège est l'heureuse."
+    },
+    {
+      "block": "block_003.wav",
+      "warmup": false,
+      "duration_s": 29.995,
+      "elapsed_s": 5.658,
+      "ratio": 0.189,
+      "language": "fr",
+      "language_prob": 0.98,
+      "avg_logprob": -0.561,
+      "text": "100 doublons. Voici quelques chiffres à retenir. Le système produit en vivant 2,3 Mbps, une coupue de 2 minutes représentent 30 Mbps de données en attente. Avec un début de 5 Mbps, le rattrapa j'ai dû à près 100 secondes. Pour réaliser ce projet, nous utilisons plusieurs outils, d'occurre pour isoler les programmes, encible pour installer les machines automatiques communs, pour modérer ce que l'affaire n'a pas aimé."
+    },
+    {
+      "block": "block_004.wav",
+      "warmup": false,
+      "duration_s": 30.016,
+      "elapsed_s": 6.199,
+      "ratio": 0.207,
+      "language": "fr",
+      "language_prob": 0.989,
+      "avg_logprob": -0.38,
+      "text": "Et oui, je peux pour la transcription. Le professeur a l'intérêt à la connexion avec une commande d'appeler TSI, puis observer comment le système se rattrape. Le jour de la démonstration, tout doit redémarrer en quelques minutes. Enfin, pour mesurer tout ce avec précision, on relève la latence, la mémoire étunisie, le processeur et l'énergie consommé. Un tableau de bord permet de voir un direct ce qui se passe, même pendant une panne, une fonctionnalité qu'il n'est pas à mes yeux."
+    },
+    {
+      "block": "block_005.wav",
+      "warmup": false,
+      "duration_s": 29.995,
+      "elapsed_s": 5.624,
+      "ratio": 0.187,
+      "language": "fr",
+      "language_prob": 0.419,
+      "avg_logprob": -0.552,
+      "text": "ne prouve rien. Cet démarche est éché l'anafrique, la connexion est parfois irrégulière, un hôpital à garroir, il n'est qu'un station de radio à Goya pour faire un profiter. Le traitement local réduit les coups et protège les données. Now, we will switch to English. The Edge Machine analyzes des videolocally and saints, only the useful results to the cloud. If the network connection drops for 2 minutes, the system"
+    },
+    {
+      "block": "block_006.wav",
+      "warmup": false,
+      "duration_s": 29.995,
+      "elapsed_s": 4.711,
+      "ratio": 0.157,
+      "language": "yo",
+      "language_prob": 0.361,
+      "avg_logprob": -0.545,
+      "text": "She keeps everything in a buffer and send its look later. Latencing, memory, and energy measure at every step. Young de Andoala, two major cities in Cameroon. The goal is simple. Safe bandwidth with reliable and prove its with numbers. Merci de votre attention. Thank you for listening."
+    },
+    {
+      "block": "block_007.wav",
+      "warmup": false,
+      "duration_s": 0.086,
+      "elapsed_s": 8.89,
+      "ratio": 102.927,
+      "language": "en",
+      "language_prob": 0.694,
+      "avg_logprob": -1.683,
+      "text": "I'm not doing anything. I'm doing something I can't do. I'm doing something I can't do."
+    }
+  ],
+  "transcript": "Bonjour à tous, aujourd'hui 28 novembre 2016, nous étudions à l'économie CPL pour le technique de Yandee, alors vous présentez un projet scolaire. Notre projet se nomme VIIDPH. Déjà, ceci est un script écrit pour tester notre système d'analyses et vidéos. Notre but est de vénager si la parole est bien transcrite d'un importe auquel condition d'un autre instrument. Nous allons illustrer tout ceci avec un petit d'exemple. Imaginons une petite entreprise se baser à Yandhi et un des agences dans des villes différentes, Bafoussame et Doira, chaque agence se dispose de caméras qui filment du matin au soir. Envoyer toutes les vidéos au siège, c'est à dire Yandhi sur l'écoute, quand la connexion internet est parfois lente et elle peut même s'occuper pendant plusieurs minutes. Pour répondre sur le problème, les agences doivent traiter la vidéo directement sur le place. Comment? L'ordinateur de l'agence écoute la parole dans la vidéo. angustrement, transforme cette parole en texte très deux versions plus légères de la vidéo, une en 360 pixels, une autre en 480 pixels de rôdeux, seule l'essentiel est envoyé au siège Yanondi. Quand le réseau de tombe en panne, rien n'est perdu, les résultats attendent du dans une sille d'attente sur le disque, comme des lettres dans une boîte. Dès que la connexion revient, il parte un par un et le siège est l'heureuse. 100 doublons. Voici quelques chiffres à retenir. Le système produit en vivant 2,3 Mbps, une coupue de 2 minutes représentent 30 Mbps de données en attente. Avec un début de 5 Mbps, le rattrapa j'ai dû à près 100 secondes. Pour réaliser ce projet, nous utilisons plusieurs outils, d'occurre pour isoler les programmes, encible pour installer les machines automatiques communs, pour modérer ce que l'affaire n'a pas aimé. Et oui, je peux pour la transcription. Le professeur a l'intérêt à la connexion avec une commande d'appeler TSI, puis observer comment le système se rattrape. Le jour de la démonstration, tout doit redémarrer en quelques minutes. Enfin, pour mesurer tout ce avec précision, on relève la latence, la mémoire étunisie, le processeur et l'énergie consommé. Un tableau de bord permet de voir un direct ce qui se passe, même pendant une panne, une fonctionnalité qu'il n'est pas à mes yeux. ne prouve rien. Cet démarche est éché l'anafrique, la connexion est parfois irrégulière, un hôpital à garroir, il n'est qu'un station de radio à Goya pour faire un profiter. Le traitement local réduit les coups et protège les données. Now, we will switch to English. The Edge Machine analyzes des videolocally and saints, only the useful results to the cloud. If the network connection drops for 2 minutes, the system She keeps everything in a buffer and send its look later. Latencing, memory, and energy measure at every step. Young de Andoala, two major cities in Cameroon. The goal is simple. Safe bandwidth with reliable and prove its with numbers. Merci de votre attention. Thank you for listening. I'm not doing anything. I'm doing something I can't do. I'm doing something I can't do."
+}
