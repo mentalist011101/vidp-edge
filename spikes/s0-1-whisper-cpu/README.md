@@ -17,6 +17,7 @@ Le modèle **base** ou **small** de faster-whisper (int8) suit-il un flux en dir
 - Un modèle est **retenu pour l'Edge** si le temps de transcription d'un bloc reste ≤ 50 % de sa durée (≤ 15 s pour 30 s) au p95 **et** si son WER ≤ 20 %.
 - Si les deux passent : prendre le plus précis (small).
 - Si aucun ne passe : rapporter les chiffres et rouvrir D7 (blocs plus courts, whisper.cpp, ou déport plus fréquent).
+- La règle s'applique à **C1** (webcam, pièce calme) ; **C6** et **C9** sont rapportés comme mesure de robustesse, hors décision.
 
 ## Comment lancer
 
