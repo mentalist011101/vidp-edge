@@ -63,6 +63,9 @@ def main() -> None:
     parser.add_argument("--hotwords", choices=["on", "off"], required=True)
     parser.add_argument("--blocks", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument(
+        "--threads", type=int, default=os.cpu_count() or 1, help="fils CPU de Whisper"
+    )
     args = parser.parse_args()
 
     blocks = sorted(args.blocks.glob("block_*.wav"))
@@ -70,7 +73,7 @@ def main() -> None:
         raise SystemExit("Il faut au moins 2 blocs (le premier sert de chauffe).")
     hotwords = HOTWORDS if args.hotwords == "on" else None
 
-    threads = os.cpu_count() or 1
+    threads = args.threads
     t0 = time.perf_counter()
     model = WhisperModel(args.model, device="cpu", compute_type="int8", cpu_threads=threads)
     load_s = time.perf_counter() - t0
