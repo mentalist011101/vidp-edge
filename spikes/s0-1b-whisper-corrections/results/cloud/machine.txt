@@ -1,0 +1,13 @@
+git_commit: 5ee45092eb7235a12129a1b073a12e7824a2ae6f
+date_utc: 2026-12-04T08:53:14.597Z
+boot_utc: 2026-12-04 06:02:40
+nproc: 2
+Model name:                              INTEL(R) XEON(R) PLATINUM 8573C
+Thread(s) per core:                      2
+Core(s) per socket:                      1
+Socket(s):                               1
+               total        used        free      shared  buff/cache   available
+Mem:      8327024640  3701731328  1098625024    69844992  3927183360  4625293312
+blocks C1: 05e78bb2f27f793d9cda69f63dc86496c1e1aa5d3cb6174ace68d6d064392924
+blocks C6: bb0be6cef9c30bb081d602fa24afa85141655c8320686f893d6195efdfac0adb
+blocks C9: 7f5b205f1b99ee25466390a238d87d5d8543ff1cc8b0cecdea96669bf2f9c0b7

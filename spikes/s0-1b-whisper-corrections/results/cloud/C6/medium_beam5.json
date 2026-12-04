@@ -1,0 +1,532 @@
+{
+  "config": "medium_beam5",
+  "model": "Systran/faster-whisper-medium",
+  "beam": 5,
+  "hotwords": null,
+  "revision": "08e178d48790749d25932bbc082711ddcfdfbc4f",
+  "temperature": "default",
+  "settings": {
+    "allowed_languages": [
+      "fr",
+      "en"
+    ],
+    "vad_filter": true,
+    "condition_on_previous_text": false,
+    "compute_type": "int8"
+  },
+  "threads": 2,
+  "cpu": "INTEL(R) XEON(R) PLATINUM 8573C",
+  "git_commit": "5ee45092eb7235a12129a1b073a12e7824a2ae6f",
+  "measured_at_utc": "2026-12-04T09:17:27.025+00:00",
+  "faster_whisper": "1.2.1",
+  "ctranslate2": "4.9.1",
+  "load_s": 17.19,
+  "peak_mem_mb": 2272,
+  "blocks": [
+    {
+      "block": "block_000.wav",
+      "warmup": true,
+      "duration_s": 30.021,
+      "elapsed_s": 40.007,
+      "cpu_s": 42.294,
+      "ratio": 1.333,
+      "language": "fr",
+      "p_fr": 0.339,
+      "p_en": 0.03,
+      "free_language": "ht",
+      "free_language_prob": 0.5,
+      "avg_logprob": -0.292,
+      "text": "Bonjour à tous. Aujourd'hui, 28 novembre 2026, nous, étudiants de l'École nationale supérieure politique de Yamoundé, allons vous présenter un projet scolaire. Notre projet se nomme VIDPH. Déjà, ceci est un script écrit pour tester notre système d'analyse vidéo. Notre but est de vérifier si la parole est bien transcrite dans n'importe quelle condition d'enregistrement. Nous allons illustrer ceci avec un petit exemple. Imaginons...",
+      "segments": [
+        {
+          "start": 0.43,
+          "end": 6.71,
+          "temperature": 0.0,
+          "compression_ratio": 1.467,
+          "avg_logprob": -0.221,
+          "no_speech_prob": 0.018
+        },
+        {
+          "start": 6.71,
+          "end": 10.63,
+          "temperature": 0.0,
+          "compression_ratio": 1.467,
+          "avg_logprob": -0.221,
+          "no_speech_prob": 0.018
+        },
+        {
+          "start": 10.63,
+          "end": 17.39,
+          "temperature": 0.0,
+          "compression_ratio": 1.467,
+          "avg_logprob": -0.221,
+          "no_speech_prob": 0.018
+        },
+        {
+          "start": 17.39,
+          "end": 22.67,
+          "temperature": 0.0,
+          "compression_ratio": 1.467,
+          "avg_logprob": -0.221,
+          "no_speech_prob": 0.018
+        },
+        {
+          "start": 22.67,
+          "end": 27.91,
+          "temperature": 0.0,
+          "compression_ratio": 1.467,
+          "avg_logprob": -0.221,
+          "no_speech_prob": 0.018
+        },
+        {
+          "start": 27.91,
+          "end": 31.71,
+          "temperature": 0.0,
+          "compression_ratio": 0.724,
+          "avg_logprob": -0.644,
+          "no_speech_prob": 0.134
+        }
+      ]
+    },
+    {
+      "block": "block_001.wav",
+      "warmup": false,
+      "duration_s": 30.0,
+      "elapsed_s": 40.41,
+      "cpu_s": 42.483,
+      "ratio": 1.347,
+      "language": "fr",
+      "p_fr": 0.542,
+      "p_en": 0.035,
+      "free_language": "fr",
+      "free_language_prob": 0.542,
+      "avg_logprob": -0.264,
+      "text": "Une petite entreprise basée à Yaoundé est ayant des agences dans des villes différentes Bafoussam et Douala. Chaque agence dispose de caméras qui filment du matin au soir. Envoyer toutes les vidéos au CH, c'est-à-dire à Yaoundé, serait coûteux, car la connexion Internet est parfois lente et elle peut même se couper pendant plusieurs minutes. Pour résoudre ce problème, les agences doivent traiter les vidéos directement sur place. comment l'ordinaire",
+      "segments": [
+        {
+          "start": 0.0,
+          "end": 7.0,
+          "temperature": 0.0,
+          "compression_ratio": 1.533,
+          "avg_logprob": -0.141,
+          "no_speech_prob": 0.066
+        },
+        {
+          "start": 7.0,
+          "end": 12.0,
+          "temperature": 0.0,
+          "compression_ratio": 1.533,
+          "avg_logprob": -0.141,
+          "no_speech_prob": 0.066
+        },
+        {
+          "start": 12.0,
+          "end": 17.0,
+          "temperature": 0.0,
+          "compression_ratio": 1.533,
+          "avg_logprob": -0.141,
+          "no_speech_prob": 0.066
+        },
+        {
+          "start": 17.0,
+          "end": 23.0,
+          "temperature": 0.0,
+          "compression_ratio": 1.533,
+          "avg_logprob": -0.141,
+          "no_speech_prob": 0.066
+        },
+        {
+          "start": 23.0,
+          "end": 28.0,
+          "temperature": 0.0,
+          "compression_ratio": 1.533,
+          "avg_logprob": -0.141,
+          "no_speech_prob": 0.066
+        },
+        {
+          "start": 28.0,
+          "end": 30.0,
+          "temperature": 0.0,
+          "compression_ratio": 0.704,
+          "avg_logprob": -0.876,
+          "no_speech_prob": 0.732
+        }
+      ]
+    },
+    {
+      "block": "block_002.wav",
+      "warmup": false,
+      "duration_s": 30.0,
+      "elapsed_s": 39.893,
+      "cpu_s": 42.194,
+      "ratio": 1.33,
+      "language": "fr",
+      "p_fr": 0.752,
+      "p_en": 0.063,
+      "free_language": "fr",
+      "free_language_prob": 0.752,
+      "avg_logprob": -0.246,
+      "text": "de l'agence écoute la parole dans les vidéos d'enregistrement, transforme cette parole en texte, crée deux versions plus légères de la vidéo, une en 360 pixels, une autre en 420 pixels de hauteur. Seul l'essentiel est envoyé au siège, Yandé. Quand le réseau tombe en panne, rien n'est Les résultats attendent dans une file d'attente sur le disque, comme les lettres.",
+      "segments": [
+        {
+          "start": 0.0,
+          "end": 7.64,
+          "temperature": 0.0,
+          "compression_ratio": 1.455,
+          "avg_logprob": -0.197,
+          "no_speech_prob": 0.282
+        },
+        {
+          "start": 7.64,
+          "end": 16.6,
+          "temperature": 0.0,
+          "compression_ratio": 1.455,
+          "avg_logprob": -0.197,
+          "no_speech_prob": 0.282
+        },
+        {
+          "start": 16.6,
+          "end": 23.92,
+          "temperature": 0.0,
+          "compression_ratio": 1.455,
+          "avg_logprob": -0.197,
+          "no_speech_prob": 0.282
+        },
+        {
+          "start": 23.92,
+          "end": 29.92,
+          "temperature": 0.0,
+          "compression_ratio": 1.051,
+          "avg_logprob": -0.393,
+          "no_speech_prob": 0.836
+        }
+      ]
+    },
+    {
+      "block": "block_003.wav",
+      "warmup": false,
+      "duration_s": 30.0,
+      "elapsed_s": 38.466,
+      "cpu_s": 40.526,
+      "ratio": 1.282,
+      "language": "fr",
+      "p_fr": 0.835,
+      "p_en": 0.064,
+      "free_language": "fr",
+      "free_language_prob": 0.835,
+      "avg_logprob": -0.23,
+      "text": "dans une boîte. Dès que la connexion revient, ils partent un par un et le siège l'air reçoit sans doublons. Voici quelques chiffres à retenir. Le système produit environ 2,3 mégabits par seconde. Une coupure de deux minutes représente 35 mégas octets de données en attente. Avec un débit de 5 mégabits par seconde, le rattrapage dure à peu près 100 secondes. Pour réaliser ce projet",
+      "segments": [
+        {
+          "start": 0.0,
+          "end": 5.74,
+          "temperature": 0.0,
+          "compression_ratio": 1.466,
+          "avg_logprob": -0.214,
+          "no_speech_prob": 0.491
+        },
+        {
+          "start": 5.74,
+          "end": 11.04,
+          "temperature": 0.0,
+          "compression_ratio": 1.466,
+          "avg_logprob": -0.214,
+          "no_speech_prob": 0.491
+        },
+        {
+          "start": 11.04,
+          "end": 16.78,
+          "temperature": 0.0,
+          "compression_ratio": 1.466,
+          "avg_logprob": -0.214,
+          "no_speech_prob": 0.491
+        },
+        {
+          "start": 16.78,
+          "end": 22.88,
+          "temperature": 0.0,
+          "compression_ratio": 1.466,
+          "avg_logprob": -0.214,
+          "no_speech_prob": 0.491
+        },
+        {
+          "start": 22.88,
+          "end": 27.14,
+          "temperature": 0.0,
+          "compression_ratio": 1.466,
+          "avg_logprob": -0.214,
+          "no_speech_prob": 0.491
+        },
+        {
+          "start": 27.14,
+          "end": 31.66,
+          "temperature": 0.0,
+          "compression_ratio": 0.81,
+          "avg_logprob": -0.31,
+          "no_speech_prob": 0.453
+        }
+      ]
+    },
+    {
+      "block": "block_004.wav",
+      "warmup": false,
+      "duration_s": 30.0,
+      "elapsed_s": 38.353,
+      "cpu_s": 40.785,
+      "ratio": 1.278,
+      "language": "fr",
+      "p_fr": 0.239,
+      "p_en": 0.018,
+      "free_language": "ht",
+      "free_language_prob": 0.646,
+      "avg_logprob": -0.243,
+      "text": "nous utilisons plusieurs outils. Dockers pour isoler les programmes, Encibles pour installer les machines automatiquement, Promoterus et Grafana pour les mesures, et Wishper pour la transcription. Le professeur ralentira la connexion avec une commande appelée TC puis observera comment le système se rattrape. Le jour de la démonstration, tout doit redémarrer en quelques minutes. Enfin, pour mesurer tout cela avec précision.",
+      "segments": [
+        {
+          "start": 0.0,
+          "end": 3.0,
+          "temperature": 0.0,
+          "compression_ratio": 1.53,
+          "avg_logprob": -0.228,
+          "no_speech_prob": 0.017
+        },
+        {
+          "start": 3.0,
+          "end": 5.0,
+          "temperature": 0.0,
+          "compression_ratio": 1.53,
+          "avg_logprob": -0.228,
+          "no_speech_prob": 0.017
+        },
+        {
+          "start": 5.0,
+          "end": 8.0,
+          "temperature": 0.0,
+          "compression_ratio": 1.53,
+          "avg_logprob": -0.228,
+          "no_speech_prob": 0.017
+        },
+        {
+          "start": 8.0,
+          "end": 11.0,
+          "temperature": 0.0,
+          "compression_ratio": 1.53,
+          "avg_logprob": -0.228,
+          "no_speech_prob": 0.017
+        },
+        {
+          "start": 11.0,
+          "end": 14.0,
+          "temperature": 0.0,
+          "compression_ratio": 1.53,
+          "avg_logprob": -0.228,
+          "no_speech_prob": 0.017
+        },
+        {
+          "start": 14.0,
+          "end": 19.0,
+          "temperature": 0.0,
+          "compression_ratio": 1.53,
+          "avg_logprob": -0.228,
+          "no_speech_prob": 0.017
+        },
+        {
+          "start": 19.0,
+          "end": 22.0,
+          "temperature": 0.0,
+          "compression_ratio": 1.53,
+          "avg_logprob": -0.228,
+          "no_speech_prob": 0.017
+        },
+        {
+          "start": 22.0,
+          "end": 27.0,
+          "temperature": 0.0,
+          "compression_ratio": 1.53,
+          "avg_logprob": -0.228,
+          "no_speech_prob": 0.017
+        },
+        {
+          "start": 27.0,
+          "end": 29.96,
+          "temperature": 0.0,
+          "compression_ratio": 0.852,
+          "avg_logprob": -0.369,
+          "no_speech_prob": 0.177
+        }
+      ]
+    },
+    {
+      "block": "block_005.wav",
+      "warmup": false,
+      "duration_s": 30.0,
+      "elapsed_s": 42.094,
+      "cpu_s": 44.383,
+      "ratio": 1.403,
+      "language": "fr",
+      "p_fr": 0.576,
+      "p_en": 0.051,
+      "free_language": "fr",
+      "free_language_prob": 0.576,
+      "avg_logprob": -0.262,
+      "text": "on relève la latence, la mémoire utilisée, le processus et l'énergie consommée. Un tableau de bord permet de voir en direct ce qui se passe, même pendant une panne. Une fonctionnalité qui n'est pas mesurée ne prouve rien. Cette démarche est utile en Afrique où la connexion est parfois irrégulière. Un hôpital à Garoua, une école à Berkoua ou une station de radio à Boya pourraient en profiter. Le traitement local réduit les coûts et protège les données. NON",
+      "segments": [
+        {
+          "start": 0.0,
+          "end": 4.92,
+          "temperature": 0.0,
+          "compression_ratio": 1.54,
+          "avg_logprob": -0.189,
+          "no_speech_prob": 0.271
+        },
+        {
+          "start": 4.92,
+          "end": 10.56,
+          "temperature": 0.0,
+          "compression_ratio": 1.54,
+          "avg_logprob": -0.189,
+          "no_speech_prob": 0.271
+        },
+        {
+          "start": 10.56,
+          "end": 14.16,
+          "temperature": 0.0,
+          "compression_ratio": 1.54,
+          "avg_logprob": -0.189,
+          "no_speech_prob": 0.271
+        },
+        {
+          "start": 14.16,
+          "end": 18.56,
+          "temperature": 0.0,
+          "compression_ratio": 1.54,
+          "avg_logprob": -0.189,
+          "no_speech_prob": 0.271
+        },
+        {
+          "start": 18.56,
+          "end": 24.64,
+          "temperature": 0.0,
+          "compression_ratio": 1.54,
+          "avg_logprob": -0.189,
+          "no_speech_prob": 0.271
+        },
+        {
+          "start": 24.64,
+          "end": 28.12,
+          "temperature": 0.0,
+          "compression_ratio": 1.54,
+          "avg_logprob": -0.189,
+          "no_speech_prob": 0.271
+        },
+        {
+          "start": 28.12,
+          "end": 30.12,
+          "temperature": 0.0,
+          "compression_ratio": 0.273,
+          "avg_logprob": -0.698,
+          "no_speech_prob": 0.406
+        }
+      ]
+    },
+    {
+      "block": "block_006.wav",
+      "warmup": false,
+      "duration_s": 30.0,
+      "elapsed_s": 33.183,
+      "cpu_s": 35.237,
+      "ratio": 1.106,
+      "language": "en",
+      "p_fr": 0.014,
+      "p_en": 0.097,
+      "free_language": "yo",
+      "free_language_prob": 0.658,
+      "avg_logprob": -0.551,
+      "text": "switch to English. The edge machine analyzes the video locally and sends only the useful results to the cloud. If the network connection drops for two minutes, the system keeps everything in a buffer and sends it later. Latency, memory and energy are measured at every, every step. Y'all know what I'm talking about? At two.",
+      "segments": [
+        {
+          "start": 0.0,
+          "end": 6.88,
+          "temperature": 0.0,
+          "compression_ratio": 1.447,
+          "avg_logprob": -0.141,
+          "no_speech_prob": 0.358
+        },
+        {
+          "start": 8.08,
+          "end": 15.68,
+          "temperature": 0.0,
+          "compression_ratio": 1.447,
+          "avg_logprob": -0.141,
+          "no_speech_prob": 0.358
+        },
+        {
+          "start": 15.68,
+          "end": 24.24,
+          "temperature": 0.0,
+          "compression_ratio": 1.447,
+          "avg_logprob": -0.141,
+          "no_speech_prob": 0.358
+        },
+        {
+          "start": 24.24,
+          "end": 28.24,
+          "temperature": 0.0,
+          "compression_ratio": 0.955,
+          "avg_logprob": -0.962,
+          "no_speech_prob": 0.764
+        },
+        {
+          "start": 28.24,
+          "end": 29.24,
+          "temperature": 0.0,
+          "compression_ratio": 0.955,
+          "avg_logprob": -0.962,
+          "no_speech_prob": 0.764
+        },
+        {
+          "start": 29.24,
+          "end": 30.08,
+          "temperature": 0.0,
+          "compression_ratio": 0.955,
+          "avg_logprob": -0.962,
+          "no_speech_prob": 0.764
+        }
+      ]
+    },
+    {
+      "block": "block_007.wav",
+      "warmup": false,
+      "duration_s": 14.49,
+      "elapsed_s": 19.668,
+      "cpu_s": 21.19,
+      "ratio": 1.357,
+      "language": "en",
+      "p_fr": 0.059,
+      "p_en": 0.182,
+      "free_language": "ht",
+      "free_language_prob": 0.3,
+      "avg_logprob": -0.33,
+      "text": "major cities in Cameroon the goal is simple save bandwidth stay Reliable and prove it with numbers. Merci de votre attention. Thank you for listening",
+      "segments": [
+        {
+          "start": 0.0,
+          "end": 6.36,
+          "temperature": 0.0,
+          "compression_ratio": 1.242,
+          "avg_logprob": -0.33,
+          "no_speech_prob": 0.296
+        },
+        {
+          "start": 7.4,
+          "end": 13.22,
+          "temperature": 0.0,
+          "compression_ratio": 1.242,
+          "avg_logprob": -0.33,
+          "no_speech_prob": 0.296
+        }
+      ]
+    }
+  ],
+  "transcript": "Bonjour à tous. Aujourd'hui, 28 novembre 2026, nous, étudiants de l'École nationale supérieure politique de Yamoundé, allons vous présenter un projet scolaire. Notre projet se nomme VIDPH. Déjà, ceci est un script écrit pour tester notre système d'analyse vidéo. Notre but est de vérifier si la parole est bien transcrite dans n'importe quelle condition d'enregistrement. Nous allons illustrer ceci avec un petit exemple. Imaginons... Une petite entreprise basée à Yaoundé est ayant des agences dans des villes différentes Bafoussam et Douala. Chaque agence dispose de caméras qui filment du matin au soir. Envoyer toutes les vidéos au CH, c'est-à-dire à Yaoundé, serait coûteux, car la connexion Internet est parfois lente et elle peut même se couper pendant plusieurs minutes. Pour résoudre ce problème, les agences doivent traiter les vidéos directement sur place. comment l'ordinaire de l'agence écoute la parole dans les vidéos d'enregistrement, transforme cette parole en texte, crée deux versions plus légères de la vidéo, une en 360 pixels, une autre en 420 pixels de hauteur. Seul l'essentiel est envoyé au siège, Yandé. Quand le réseau tombe en panne, rien n'est Les résultats attendent dans une file d'attente sur le disque, comme les lettres. dans une boîte. Dès que la connexion revient, ils partent un par un et le siège l'air reçoit sans doublons. Voici quelques chiffres à retenir. Le système produit environ 2,3 mégabits par seconde. Une coupure de deux minutes représente 35 mégas octets de données en attente. Avec un débit de 5 mégabits par seconde, le rattrapage dure à peu près 100 secondes. Pour réaliser ce projet nous utilisons plusieurs outils. Dockers pour isoler les programmes, Encibles pour installer les machines automatiquement, Promoterus et Grafana pour les mesures, et Wishper pour la transcription. Le professeur ralentira la connexion avec une commande appelée TC puis observera comment le système se rattrape. Le jour de la démonstration, tout doit redémarrer en quelques minutes. Enfin, pour mesurer tout cela avec précision. on relève la latence, la mémoire utilisée, le processus et l'énergie consommée. Un tableau de bord permet de voir en direct ce qui se passe, même pendant une panne. Une fonctionnalité qui n'est pas mesurée ne prouve rien. Cette démarche est utile en Afrique où la connexion est parfois irrégulière. Un hôpital à Garoua, une école à Berkoua ou une station de radio à Boya pourraient en profiter. Le traitement local réduit les coûts et protège les données. NON switch to English. The edge machine analyzes the video locally and sends only the useful results to the cloud. If the network connection drops for two minutes, the system keeps everything in a buffer and sends it later. Latency, memory and energy are measured at every, every step. Y'all know what I'm talking about? At two. major cities in Cameroon the goal is simple save bandwidth stay Reliable and prove it with numbers. Merci de votre attention. Thank you for listening"
+}
