@@ -41,7 +41,7 @@ Toutes les décisions d'architecture sont dans [`docs/JOURNAL.md`](docs/JOURNAL.
 
 ## 3. Méthode de travail
 
-- **Jamais de commit direct sur `main`.** Tout passe par une branche et une Pull Request vers `main`, relue par l'autre membre.
+- **Jamais de commit direct sur `main`.** Tout passe par une branche et une Pull Request vers `main`. **Luciano approuve et fusionne toutes les PR** ; ne fusionne jamais une PR toi-même sans son accord explicite.
 - Une PR = une tâche (une issue). La description de la PR référence l'issue (`Closes #12`).
 - Branches : `<type>/<numéro-issue>-<description-courte>`, par exemple `feat/14-edge-buffer`, `spike/3-hls-bascule`, `docs/20-readme-redeploiement`.
 - Commits au format Conventional Commits : `feat:`, `fix:`, `docs:`, `test:`, `refactor:`, `chore:`, `ci:`, `perf:`, `exp:` (expérience/mesure).
