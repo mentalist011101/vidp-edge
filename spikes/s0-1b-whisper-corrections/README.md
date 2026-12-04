@@ -65,6 +65,30 @@ Les références ont été corrigées sans écoute dans S0-1. Le dossier `ecoute
 - `rescore.py` : applique les lignes `entendu` remplies aux références (en mémoire), puis recalcule le WER et la règle à partir des transcriptions enregistrées (`results/`, ou `--results ../s0-1-whisper-cpu/results` pour S0-1) ;
 - `ecoute/diag/*.json` : transcriptions de diagnostic horodatées (medium, français imposé, `ecoute/transcribe_diag.py`), qui servent seulement à situer les passages ; `ecoute/make_sheet.py` régénère la fiche.
 
+## S0-1 ter — modèle Cloud et `temperature=0` (règles écrites avant la mesure, 2026-12-04)
+
+Suite de la révision de D7 adoptée le 2026-12-04 (voir `docs/JOURNAL.md`) : l'Edge produit un brouillon, le Cloud retranscrit tous les blocs. S0-1 ter choisit le modèle du Cloud et teste un réglage du brouillon de l'Edge. Mêmes vidéos (C1, C6, C9) et mêmes références que S0-1 bis.
+
+Notions :
+- **large-v3-turbo** : version allégée de Whisper large-v3, avec 4 couches de décodeur au lieu de 32. La partie qui écoute (encodeur) est la même ; la partie qui écrit (décodeur) est plus petite, donc plus rapide, pour une précision proche.
+- **`temperature`** : part de hasard dans le choix des mots. À 0, Whisper prend toujours le mot le plus probable. Par défaut, faster-whisper commence à 0 et, si le résultat d'un passage paraît mauvais (texte trop répétitif ou trop peu probable), recommence avec 0,2, puis 0,4, etc. Ces nouvelles tentatives sont une cause possible des blocs lents de S0-1 bis.
+- **Écoute à l'aveugle** : le binôme écoute les passages sans voir ni la référence actuelle ni ce que les modèles ont transcrit, pour ne pas être influencé.
+- **vCPU** : cœur virtuel d'une VM ; « 2 × s CPU par min / 60 » donne le nombre de vCPU occupés en continu par 2 flux.
+
+### Règle Cloud
+
+- Candidats : medium et large-v3-turbo, int8, faisceau 5, langue choisie entre fr et en, VAD, condition_on_previous_text=False, sans noms propres.
+- Retenu : le plus léger (moins de secondes de CPU par minute d'audio) parmi ceux qui ont un WER ≤ 20 % sur C1. C6 et C9 sont rapportés, hors décision.
+- Le WER de décision est calculé sur les références corrigées après l'écoute à l'aveugle (rescore.py). On peut mesurer avant l'écoute, mais on ne conclut qu'après.
+- La vitesse est rapportée, pas décisive : secondes de CPU par minute d'audio, temps par bloc, mémoire maximale, modèle du processeur, et nombre de vCPU nécessaires pour 2 flux (2 × s CPU par min / 60). Pas de seuil tant que la taille de la VM Cloud n'est pas connue.
+- Si aucun candidat ne passe : rapporter les chiffres et s'arrêter.
+
+### Règle du test temperature=0 (Edge, small faisceau 1 sans noms propres)
+
+- Comparer temperature=0 et le réglage par défaut, en 2 passages alternés sur la même machine, sur C1, C6 et C9.
+- Adopté si le bloc le plus lent devient plus rapide sur au moins 2 vidéos sur 3 ET si le WER de C1 ne monte pas de plus de 2 points.
+- Non concluant si, avec le réglage par défaut, aucun segment n'a une température > 0 (le champ temperature de chaque segment est enregistré) : on garde alors le réglage par défaut.
+
 ## Résultat
 
 Campagne principale mesurée le 2026-12-01 dans un Codespace à 2 vCPU (Intel Xeon Platinum 8370C, 8 Go), faster-whisper 1.2.1 / CTranslate2 4.9.1, int8, 2 fils. Données brutes : `results/<vidéo>/<configuration>.json` (temps réel, temps CPU, langue, probabilités fr/en et texte par bloc), résumé complet : [`results/summary.md`](results/summary.md).
