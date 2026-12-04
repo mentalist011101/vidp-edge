@@ -383,6 +383,28 @@ Analyse ayant mené à ce choix :
 - Risques de Kubernetes chez nous : trafic de contrôle sur le WAN mesuré ; expulsion des conteneurs d'un nœud injoignable après ~5 min par défaut ; ~1,6 Go pour un serveur k3s.
 - Le banc d'essai devient une section du rapport (mesures et méthodologie).
 
+#### D6 — Révision adoptée (2026-12-04)
+
+Validée par Luciano le 2026-12-04. La version d'origine ci-dessus est gardée pour la trace ; cette révision la remplace là où elles diffèrent.
+
+| Point | Décision | Raison |
+|---|---|---|
+| Orientation | **Alignement sur Kubernetes** | Outil standard et éprouvé : principe de D6 (garder l'outil éprouvé sauf gain démontré d'une alternative). L'attente du professeur pour Kubernetes est une **hypothèse de Luciano, non vérifiée** |
+| Par défaut | **k3s** en **un seul cluster** : serveur au Cloud, agents sur les Edge. k3s est une distribution Kubernetes certifiée et allégée (un seul binaire, moins de mémoire) | Le plus léger des Kubernetes complets ; un seul cluster à administrer |
+| Repli | **KubeEdge**, mesuré **seulement si k3s échoue** à la règle du banc | Conçu pour l'Edge, mais plus complexe et moins documenté |
+| Docker Compose | **Retiré des candidats au déploiement** ; reste l'outil de développement (`docker-compose.dev.yml`) | Non standard pour le déploiement |
+| Règle du banc | Écrite avant toute mesure dans [`spikes/s6-2-banc-k3s/README.md`](../spikes/s6-2-banc-k3s/README.md) : seuils validés par Luciano ; compléments de méthode proposés, **à valider** | Remplace la règle d'origine ci-dessus (seuil de trafic de contrôle désormais rapporté au volume vidéo nominal, plus au débit bridé) |
+
+**Risque identifié, à vérifier par la mesure** : pendant une coupure, le Cloud voit l'Edge « injoignable ». Selon le type de déploiement, Kubernetes peut supprimer les conteneurs de l'Edge au retour du réseau (par défaut, un pod d'un nœud injoignable est évincé au bout de ~5 min). Parades à évaluer : DaemonSet, tolérance « unreachable » sans délai, nœud désigné (les pods de l'Edge ne peuvent tourner que sur leur nœud).
+
+**Options écartées**
+
+| Option | Raison |
+|---|---|
+| Un k3s par site (un cluster sur chaque Edge) | Le cerveau Kubernetes (serveur) tournerait sur chaque Edge, déjà chargé ; trois clusters à administrer |
+| KubeEdge d'emblée | Plus complexe, moins documenté ; gardé en repli |
+| Compose en déploiement | Non standard |
+
 ### D8 — Observabilité et énergie (2026-11-20)
 
 | Point | Décision | Options écartées | Raison |
@@ -505,3 +527,4 @@ Résolu : « vidéo 360 » = résolution 360p (et 480p). MQTT n'est pas exigé p
 - **2026-12-01 — Sprint 0** : S0-4 mesuré : préréglage `veryfast` retenu ; hypothèse de D4 confirmée (2,32 Mbit/s au pire) ; source HEVC 1080p trop coûteuse à décoder sur 2 cœurs.
 - **2026-12-01 — Sprint 0** : S0-3 mesuré : bascule 360p/480p par substitution dans la liste 480p validée (option A) avec hls.js dans Chrome et Firefox.
 - **2026-12-01 — Sprint 0** : S0-2 mesuré : `tc` et eBPF fonctionnent dans le Codespace (faux WAN `netns` + `veth`) ; une connexion TCP met ~2 s à reprendre après 10 s de coupure (à prendre en compte dans D3).
+- **2026-12-04** : révision de D6 adoptée par Luciano (alignement sur Kubernetes : k3s en un seul cluster par défaut, KubeEdge en repli, Compose retiré du déploiement) ; règle du banc k3s écrite avant la mesure.
