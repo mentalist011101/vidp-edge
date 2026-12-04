@@ -1,0 +1,5 @@
+# Diagnostic hors règle, mesuré après la campagne (2026-12-01) : décodage vidéo seul.
+# Commande : /usr/bin/time ffmpeg -loglevel error -i <vidéo> -map 0:v -f null -
+# vidéo  mural_s  cpu_user_s  cpu_sys_s  durée_vidéo_s
+C1 17.89 26.78 0.41 210.25
+C6 146.71 228.26 1.74 224.51

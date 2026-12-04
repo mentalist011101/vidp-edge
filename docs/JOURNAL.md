@@ -235,7 +235,7 @@ Lecture : la qualité du modèle d'IA n'est notée nulle part. La note porte sur
 | Transcription | Branche séparée, blocs audio d'environ 30 s | Morceaux de 6 s ; transcrire avant de découper | Whisper travaille par fenêtres de 30 s |
 | Extrait utile | Métadonnées + 360p + 480p ; l'original reste sur l'Edge | Abandonner la notion ; transférer l'original | « Volume évité » est une mesure exigée |
 | Priorité d'envoi | Métadonnées → 360p → 480p | File unique | Sous débit limité, le plus léger passe d'abord |
-| Lecture web (révisé) | Pendant le traitement, depuis le début, jusqu'au dernier segment arrivé dans l'ordre ; choix 360p/480p. **Corrigé le 2026-11-20 (D11)** : la bascule automatique en 360p là où le 480p manque n'est pas garantie (un lecteur HLS change de qualité selon le débit, pas selon la présence des segments) ; à prototyper avec hls.js (segment 360p substitué dans la liste 480p avec marque de discontinuité), repli : 480p proposé seulement jusqu'au dernier segment 480p continu | Lecture seulement quand une résolution est complète | HLS gère une liste qui grandit |
+| Lecture web (révisé) | Pendant le traitement, depuis le début, jusqu'au dernier segment arrivé dans l'ordre ; choix 360p/480p. **Corrigé le 2026-11-20 (D11)** : la bascule automatique en 360p là où le 480p manque n'est pas garantie (un lecteur HLS change de qualité selon le débit, pas selon la présence des segments) ; à prototyper avec hls.js (segment 360p substitué dans la liste 480p avec marque de discontinuité), repli : 480p proposé seulement jusqu'au dernier segment 480p continu. **S0-3 (2026-12-01) : substitution validée** (option A) : lecture continue dans Chrome et Firefox avec hls.js, en VOD et en liste qui grandit | Lecture seulement quand une résolution est complète | HLS gère une liste qui grandit |
 | Résultat utile | Arrivé au Cloud, une seule fois, conforme à une référence ; pas d'échéance | Échéance | Une échéance rendrait « inutile » tout résultat suivant une coupure |
 
 ### D1 bis — Cas limites du son (2026-11-13)
@@ -268,7 +268,7 @@ Limite assumée : changement de langue au milieu d'un bloc → langue dominante 
 | Repli | 3 machines, voire 2, sans changer le code | Architecture figée | Rôles = groupes Ansible |
 | Machines et conteneurs | VM avec conteneurs dedans | — | Imposé par l'énoncé |
 | Chemin d'observation | `tc` ne bride que le trafic vers le Cloud ; métriques conservées localement | Réseau d'administration séparé | Une seule carte réseau suffit |
-| Développement | Conteneurs sur le poste ou Codespaces ; mesures sur les vraies VM | VM locales | 8 Go de RAM |
+| Développement | Conteneurs sur le poste ou Codespaces ; mesures sur les vraies VM. **S0-2 (2026-12-01)** : `tc`/netem (débit, coupure, filtre par destination) et eBPF (octets par destination) fonctionnent dans le Codespace, sur un faux WAN (`netns` + `veth`) | VM locales | 8 Go de RAM |
 
 ### D3 — Communication Edge→Cloud (2026-11-18)
 
@@ -295,6 +295,8 @@ Limite assumée : changement de langue au milieu d'un bloc → langue dominante 
 | Ordre : vidéo | Priorité au direct, part fixe (ex. 30 %) au rattrapage | Récent d'abord pur | Lecture depuis le début ; éviter la famine |
 
 Ordres de grandeur (hypothèses : 360p ≈ 0,8 Mbit/s, 480p ≈ 1,5 Mbit/s) : coupure de 2 min ≈ 35 Mo ; rattrapage ≈ 100 s à 5 Mbit/s, ≈ 36 s à 10 Mbit/s ; lien < 2,3 Mbit/s → buffer qui grossit sans fin.
+
+**Mesuré par [S0-4](../spikes/s0-4-debits-ffmpeg/README.md) (2026-12-01)**, préréglage `veryfast`, plafonds vidéo 800/1 500 kbit/s, audio et enveloppe compris : C1 (webcam) **2,32 Mbit/s** → coupure de 2 min = 34,9 Mo, rattrapage 104 s à 5 Mbit/s et 36 s à 10 Mbit/s ; C6 (téléphone) 1,33 Mbit/s → 20,0 Mo, 44 s et 18 s. L'hypothèse tient : quand le plafond est atteint, c'est le pire cas.
 
 **Technologie**
 
@@ -339,7 +341,7 @@ Ordres de grandeur (hypothèses : 360p ≈ 0,8 Mbit/s, 480p ≈ 1,5 Mbit/s) : co
 | Langues | Modèle multilingue obligatoire | Variantes `.en` | Détection de langue |
 | Seuil de qualité | WER ≤ 20 % sur l'Edge, mesuré sur nos vidéos ; ajustable | — | Blocs à faible confiance retranscrits au Cloud |
 | VAD | Silero, via le filtre intégré de faster-whisper | WebRTC VAD | ~2 Mo, < 1 ms par morceau |
-| Transcodage | Une commande ffmpeg, un décodage, deux sorties (360p, 480p) ; image clé toutes les 2 s (en temps) ; débit plafonné ; préréglage choisi par mesure | Deux commandes ; qualité constante sans plafond | Éviter le double décodage ; segments réguliers ; débit prévisible |
+| Transcodage | Une commande ffmpeg, un décodage, deux sorties (360p, 480p) ; image clé toutes les 2 s (en temps) ; débit plafonné ; préréglage choisi par mesure. **S0-4 (2026-12-01) : `veryfast`**, CRF 23 plafonné à 800 kbit/s (360p) et 1 500 kbit/s (480p) en vidéo, segments MPEG-TS de 6 s. Attention : une source de téléphone HEVC 1080p à 30 i/s ne se transcode pas en temps réel sur 2 cœurs (décodage seul : 61 s de CPU par minute) ; point à débattre pour l'ingestion | Deux commandes ; qualité constante sans plafond | Éviter le double décodage ; segments réguliers ; débit prévisible |
 | API externes | Pas dans le pipeline ; Groq éventuellement pour produire des références hors ligne | Groq / Azure / Google dans le pipeline | Indisponible pendant la coupure ; énergie non mesurable ; données sensibles ; limites de requêtes ; dépendance en démo |
 | Ingestion | `ffprobe` puis normalisation : résolutions ≤ source ; petit côté à 360/480 ; rotation appliquée ; images/s variables gérées, plafond 30 ; audio 16 kHz mono, piste par défaut ; fichiers illisibles en quarantaine, comptés | Supposer un format de source | Robustesse à la source |
 | Vidéos de test | Enregistrées par nous à partir d'un texte écrit, conditions variées ; plus des vidéos libres de formats variés | Vidéos tierces seules | Référence exacte pour le WER ; matrice de test présentable |
@@ -439,7 +441,7 @@ Actifs : vidéos et transcriptions (« données sensibles ») ; intégrité des 
 | File de travaux | Table PostgreSQL avec `FOR UPDATE SKIP LOCKED` ; durée limite par travail, puis remise en file | Redis, RabbitMQ | Pas de composant de plus ; un worker qui plante laisse sinon un travail « en cours » indéfiniment |
 | Stockage des vidéos | Segments HLS sur un volume de fichiers servi par le proxy, derrière une couche d'accès au stockage dans le code | MinIO / S3 d'emblée | Pas de service de plus ; passage à S3 possible sans réécriture (piste pour Terraform si le prof fournit AWS) |
 | Listes HLS | Construites par le Cloud au fil de l'eau : une par résolution + une liste maîtresse ; seulement la suite continue de segments depuis le début ; ligne de fin à la fin de la vidéo | — | Lecture pendant le traitement (D1) |
-| Bascule 360p/480p | **Correction de D1 validée** : prototyper tôt avec hls.js la substitution du segment 360p dans la liste 480p (marque de discontinuité) ; repli : 480p proposé jusqu'au dernier segment 480p continu | Supposer la bascule automatique ; balise GAP | Un lecteur change de qualité selon le débit, pas selon la présence des segments ; prise en charge inégale des discontinuités (bug WebKit sur plusieurs résolutions dans une liste) et de GAP |
+| Bascule 360p/480p | **Correction de D1 validée** : prototyper tôt avec hls.js la substitution du segment 360p dans la liste 480p (marque de discontinuité) ; repli : 480p proposé jusqu'au dernier segment 480p continu. **S0-3 (2026-12-01) : option A retenue** : la liste 480p porte le segment 360p à la place du 480p manquant, encadré de `#EXT-X-DISCONTINUITY` ; segments MPEG-TS ; lecture continue dans Chrome et Firefox (12/12 essais) ; WebKit saute ~0,17 s au retour en 480p ; Safari non testé | Supposer la bascule automatique ; balise GAP | Un lecteur change de qualité selon le débit, pas selon la présence des segments ; prise en charge inégale des discontinuités (bug WebKit sur plusieurs résolutions dans une liste) et de GAP |
 | Export | Sous-titres en SRT et WebVTT générés depuis la base | — | Fonction demandée |
 | HTTPS public | Certificat Let's Encrypt pour adresse IP (160 h, renouvellement automatique) ; à vérifier sur les machines de démo (joignables depuis Internet ?) ; repli : certificat auto-signé | Certificat auto-signé d'emblée | Pas de nom de domaine à la démo ; éviter l'avertissement du navigateur |
 | Workers | Conteneurs séparés de l'API, alimentés par la file PostgreSQL : Cloud-only, flux déportés, retranscription ; nombre et limites CPU par configuration | Traitement dans l'API | Capacité mesurable ; l'API reste réactive |
@@ -489,7 +491,7 @@ Résolu : « vidéo 360 » = résolution 360p (et 480p). MQTT n'est pas exigé p
 
 **D7 rouvert par S0-1 (2026-12-01)** : aucun modèle ne tient la règle (vitesse ≤ 50 % au p95 et WER ≤ 20 %) sur C1. Pistes à débattre : langue choisie parmi fr/en seulement ; limiter les boucles de Whisper ; VAD activé ; small affiné en français ; blocs à langue douteuse envoyés au Cloud (D5) ; mesure sur une vidéo plus longue.
 
-À tester / mesurer : `tc` et eBPF dans un Codespace ; durée des segments et des blocs audio ; débits réels ; seuils des paliers et de D5 ; flux simultanés par Edge ; coût de l'interrogation de la page web ; réglage de durabilité SQLite ; envois simultanés ; énergie Edge vs Cloud ; vitesse et WER de base / small / small français sur la VM Edge ; préréglage ffmpeg ; utilité de la normalisation du volume ; banc d'essai des orchestrateurs ; durée de redéploiement par registre et par copie locale ; coût du mTLS (octets WAN, CPU) ; coût du chiffrement LUKS des volumes sensibles de l'Edge ; présence d'un vTPM sur les VM.
+À tester / mesurer : durée des segments et des blocs audio ; débits réels ; seuils des paliers et de D5 ; flux simultanés par Edge ; coût de l'interrogation de la page web ; réglage de durabilité SQLite ; envois simultanés ; énergie Edge vs Cloud ; vitesse et WER de base / small / small français sur la VM Edge ; préréglage ffmpeg ; utilité de la normalisation du volume ; banc d'essai des orchestrateurs ; durée de redéploiement par registre et par copie locale ; coût du mTLS (octets WAN, CPU) ; coût du chiffrement LUKS des volumes sensibles de l'Edge ; présence d'un vTPM sur les VM.
 
 ---
 
@@ -500,3 +502,6 @@ Résolu : « vidéo 360 » = résolution 360p (et 480p). MQTT n'est pas exigé p
 - **2026-11-19** : document « point d'étape » (LaTeX/PDF) pour le second membre du groupe.
 - **2026-11-20 — Séance 3** : D6 — comparaison Kubernetes / Compose, découverte de KubeEdge ; décision de trancher l'orchestrateur par banc d'essai avec règle fixée à l'avance ; services indépendants de l'orchestrateur ; images et registre décidés. D8 clos (agents Prometheus sur les Edge, eBPF par destination, Fluent Bit/Loki, traces par horodatages maison, chrony, énergie selon SCI avec deux modèles reconnus, Scaphandre si hyperviseur accessible). D9 clos (modèle de menace, mTLS, secrets par Ansible Vault, moindre privilège, images signées et vérifiées ; chiffrement du disque Edge décidé par mesure). D11 clos (interface : pages serveur + Tailwind + htmx + hls.js ; Nginx, FastAPI, PostgreSQL avec file SKIP LOCKED, fichiers, listes HLS, certificat IP Let's Encrypt, workers) ; correction de D1 sur la bascule 360p/480p. D10 clos (chronologie, balayage du débit + délai et pertes, bootstrap par essai, pré-enregistrement, SLO fixés après le nominal, données brutes versionnées, priorités). Toutes les décisions d'architecture sont prises.
 - **2026-12-01 — Sprint 0** : S0-1 mesuré (base/small, beam 1/5, vidéos C1, C6, C9) : aucun modèle retenu, D7 rouvert.
+- **2026-12-01 — Sprint 0** : S0-4 mesuré : préréglage `veryfast` retenu ; hypothèse de D4 confirmée (2,32 Mbit/s au pire) ; source HEVC 1080p trop coûteuse à décoder sur 2 cœurs.
+- **2026-12-01 — Sprint 0** : S0-3 mesuré : bascule 360p/480p par substitution dans la liste 480p validée (option A) avec hls.js dans Chrome et Firefox.
+- **2026-12-01 — Sprint 0** : S0-2 mesuré : `tc` et eBPF fonctionnent dans le Codespace (faux WAN `netns` + `veth`) ; une connexion TCP met ~2 s à reprendre après 10 s de coupure (à prendre en compte dans D3).

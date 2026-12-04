@@ -1,0 +1,6 @@
+git_commit: 3d2bb95953395da33ed9e5dc82601b6e00c536ca
+date_utc: 2026-12-01T15:42:15.089Z
+nproc: 2
+Model name:                              Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz
+ffmpeg version 6.1.1-3ubuntu5 Copyright (c) 2000-2023 the FFmpeg developers
+presets: veryfast faster medium ; reps: 3 ; cap360: 800k ; cap480: 1500k ; crf: 23 ; audio: 96k
