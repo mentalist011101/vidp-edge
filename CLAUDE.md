@@ -78,8 +78,11 @@ Détails dans [`CONTRIBUTING.md`](CONTRIBUTING.md).
 ## 7. Commandes utiles
 
 ```bash
-ruff check .          # style
-pytest                # tests
+uv sync --all-extras  # environnement de dev (versions de uv.lock)
+uv run ruff check .   # style
+uv run pytest         # tests
+uv lock               # après un changement de dépendances
+docker compose -f docker-compose.dev.yml up --build   # edge + cloud + PostgreSQL (dev seulement)
 ```
 
 Les commandes de déploiement et d'expérience seront ajoutées ici au fil des sprints.

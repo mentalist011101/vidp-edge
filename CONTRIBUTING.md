@@ -22,8 +22,8 @@
    Pas de ligne `Co-Authored-By` ni de mention d'un assistant d'IA dans les commits ou les PR.
 4. **Vérifier localement** avant d'ouvrir la PR :
    ```bash
-   ruff check .
-   pytest
+   uv run ruff check .
+   uv run pytest
    ```
 5. **Ouvrir la PR** vers `main` en remplissant le modèle (ce qui change, comment tester, issue liée avec `Closes #14`).
 6. **Approbation** : Luciano relit et approuve les PR de son binôme. Pour ses propres PR, il les fusionne lui-même une fois la CI verte (exception d'administrateur du ruleset). Le binôme peut lire les PR de Luciano et commenter : c'est le moyen de comprendre tout le système, mais ce n'est pas bloquant.

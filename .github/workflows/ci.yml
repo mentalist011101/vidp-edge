@@ -17,13 +17,13 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
-      - name: Installer les outils
-        run: pip install ruff pytest
+          python-version: "3.12"
+      - name: Installer uv (version épinglée)
+        run: pip install "uv==0.13.9"
+      - name: Installer les dépendances verrouillées (tous les rôles + outils de dev)
+        # --locked : échoue si uv.lock ne correspond plus à pyproject.toml.
+        run: uv sync --locked --all-extras
       - name: Style (ruff)
-        run: ruff check .
+        run: uv run ruff check .
       - name: Tests (pytest)
-        run: |
-          pytest -q || code=$?
-          # Code 5 = aucun test trouvé : accepté tant que le projet démarre.
-          if [ "${code:-0}" -ne 0 ] && [ "${code:-0}" -ne 5 ]; then exit "$code"; fi
+        run: uv run pytest -q

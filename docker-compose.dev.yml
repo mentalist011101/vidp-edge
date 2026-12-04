@@ -1,0 +1,65 @@
+# Environnement de DÉVELOPPEMENT (Codespace ou poste) : un Edge, le Cloud et PostgreSQL.
+# Ce n'est pas le déploiement : l'orchestrateur de déploiement est choisi par banc d'essai
+# (D6 : Compose, k3s ou KubeEdge). Les services ne dépendent pas de Compose (variables
+# d'environnement, /healthz et /readyz, journaux JSON sur stdout, état dans des volumes).
+#
+#   docker compose -f docker-compose.dev.yml up --build
+#   curl localhost:8000/readyz   # Edge
+#   curl localhost:8001/readyz   # Cloud
+
+x-hardening: &hardening
+  read_only: true          # système de fichiers en lecture seule (D9)
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+
+x-readyz: &readyz
+  interval: 5s
+  timeout: 3s
+  retries: 10
+
+services:
+  postgres:
+    image: postgres:17.12-alpine
+    environment:
+      POSTGRES_USER: vidp
+      POSTGRES_DB: vidp
+      # Développement seulement : pas de mot de passe, réseau interne, aucun port publié.
+      POSTGRES_HOST_AUTH_METHOD: trust
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "vidp", "-d", "vidp"]
+      <<: *readyz
+
+  cloud:
+    build: { context: ., dockerfile: cloud/Dockerfile }
+    <<: *hardening
+    environment:
+      CLOUD_DATABASE_URL: postgresql://vidp@postgres:5432/vidp
+    ports: ["8001:8000"]
+    depends_on:
+      postgres: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/readyz', timeout=2)"]
+      <<: *readyz
+
+  edge:
+    build: { context: ., dockerfile: edge/Dockerfile }
+    <<: *hardening
+    environment:
+      EDGE_NODE_ID: edge-a
+      EDGE_BUFFER_DIR: /data/buffer
+      EDGE_CLOUD_URL: http://cloud:8000
+    volumes:
+      - edge-buffer:/data/buffer
+    ports: ["8000:8000"]
+    depends_on:
+      cloud: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/readyz', timeout=2)"]
+      <<: *readyz
+
+volumes:
+  pgdata:
+  edge-buffer:
