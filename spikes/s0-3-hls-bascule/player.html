@@ -1,0 +1,56 @@
+<!doctype html>
+<!-- S0-3 — Lecteur de test : lit ?src=<liste> avec hls.js et enregistre les arrêts.
+     Les mesures sont exposées dans window.__metrics pour le script Playwright. -->
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <title>S0-3 lecteur</title>
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@1.6.19/dist/hls.min.js"></script>
+</head>
+<body>
+<video id="v" muted playsinline width="640"></video>
+<script>
+const params = new URLSearchParams(location.search);
+const src = params.get("src");
+const video = document.getElementById("v");
+const t0 = performance.now();
+const now = () => Math.round(performance.now() - t0);
+const m = window.__metrics = {
+  src, userAgent: navigator.userAgent, hlsVersion: null, mse: !!window.MediaSource,
+  events: [], samples: [], hlsErrors: [], frags: [], done: false, firstPlayingMs: null,
+};
+const ev = (type, extra = {}) => m.events.push({ t: now(), type, ct: video.currentTime, ...extra });
+
+for (const type of ["waiting", "playing", "stalled", "seeking", "seeked", "ended", "error", "resize"]) {
+  video.addEventListener(type, () => {
+    ev(type, type === "resize" ? { h: video.videoHeight } : {});
+    if (type === "playing" && m.firstPlayingMs === null) m.firstPlayingMs = now();
+    if (type === "ended") m.done = true;
+  });
+}
+
+// Échantillon toutes les 100 ms : position de lecture et hauteur de l'image affichée.
+setInterval(() => {
+  const q = video.getVideoPlaybackQuality ? video.getVideoPlaybackQuality() : {};
+  m.samples.push({
+    t: now(), ct: +video.currentTime.toFixed(3), paused: video.paused, ended: video.ended,
+    h: video.videoHeight, rs: video.readyState, dropped: q.droppedVideoFrames ?? null,
+  });
+}, 100);
+
+if (window.Hls && Hls.isSupported()) {
+  m.hlsVersion = Hls.version;
+  // startPosition 0 : lecture depuis le début, même pour une liste EVENT (D1).
+  const hls = new Hls({ startPosition: 0 });
+  hls.on(Hls.Events.ERROR, (_, d) => m.hlsErrors.push({ t: now(), type: d.type, details: d.details, fatal: d.fatal }));
+  hls.on(Hls.Events.FRAG_CHANGED, (_, d) => m.frags.push({ t: now(), sn: d.frag.sn, cc: d.frag.cc, url: d.frag.relurl }));
+  hls.loadSource(src);
+  hls.attachMedia(video);
+  hls.on(Hls.Events.MANIFEST_PARSED, () => video.play().catch(e => ev("play-rejected", { msg: String(e) })));
+} else {
+  m.hlsErrors.push({ t: now(), type: "unsupported", details: "hls.js non pris en charge", fatal: true });
+  m.done = true;
+}
+</script>
+</body>
+</html>

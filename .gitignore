@@ -36,3 +36,6 @@ data/
 .DS_Store
 .idea/
 .vscode/
+
+# Segments générés par les spikes (régénérables)
+spikes/**/media/
