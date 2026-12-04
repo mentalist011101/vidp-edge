@@ -67,7 +67,10 @@ def main() -> None:
     passing: list[tuple[float, str]] = []
     for video_dir in sorted(p for p in args.results.iterdir() if p.is_dir()):
         video = video_dir.name
-        reference = (args.references / f"{video}.txt").read_text(encoding="utf-8")
+        ref_path = args.references / f"{video}.txt"
+        if not ref_path.exists():
+            continue  # pas une vidéo (ex. results/threads)
+        reference = ref_path.read_text(encoding="utf-8")
         in_decision = video == DECISION_VIDEO
         out += [
             f"### {video}" + ("" if in_decision else " (robustesse, hors décision)"),
