@@ -1,0 +1,104 @@
+{
+  "config": "base_beam1",
+  "model": "base",
+  "beam": 1,
+  "threads": 2,
+  "cpu": "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz",
+  "git_commit": "95e51899d49372531a8e9573752c87aa960ab0bd",
+  "measured_at_utc": "2026-12-01T13:58:15.444+00:00",
+  "faster_whisper": "1.2.1",
+  "ctranslate2": "4.9.1",
+  "load_s": 1.79,
+  "peak_mem_mb": 480,
+  "blocks": [
+    {
+      "block": "block_000.wav",
+      "warmup": true,
+      "duration_s": 30.021,
+      "elapsed_s": 4.379,
+      "ratio": 0.146,
+      "language": "fr",
+      "language_prob": 0.797,
+      "avg_logprob": -0.637,
+      "text": "Bonjour à tous. Aujourd'hui, on vit de 20 août 2016. Nous étudiant les connaissances de la superhabilité du déjeunement des alentours présenté en projet scolaires. Notre projet se nomme VIIDPH. Déjà, ceci est inscripté, écrit pour testé notre système d'analyses et vidéos. Notre but est de vérifier si la parole est bien transcrique dans l'importe quelle condition, dans l'illustrement. Nous allons illustrer ceci avec un petit exemple. Imaginons."
+    },
+    {
+      "block": "block_001.wav",
+      "warmup": false,
+      "duration_s": 30.0,
+      "elapsed_s": 15.813,
+      "ratio": 0.527,
+      "language": "fr",
+      "language_prob": 0.913,
+      "avg_logprob": -0.572,
+      "text": "Une petite entreprise de basée ayant des et ayant des agences dans des villes différentes. Bah, Foussame et Doha la. Chaque agence de dispose du de caméras qui filme du matin au soir. Envoiez toutes les vidéos au CH cet a dit ayant des sur un couteux car la connexion internet est parfois lande et elle peut même s'occuper pendant plusieurs minutes. Pour résoudre ce problème, les agences doivent traiter les vidéos directement sur place. Comment? Régif."
+    },
+    {
+      "block": "block_002.wav",
+      "warmup": false,
+      "duration_s": 30.0,
+      "elapsed_s": 4.397,
+      "ratio": 0.147,
+      "language": "fr",
+      "language_prob": 0.96,
+      "avg_logprob": -0.616,
+      "text": "A d'oeufs de la chance, écoute la parole dans les vidéos, dans les instruments. Transforme cette parole en texte, crée de vaisseurs plus légères de la vidéo. 1 en 360 pixels, 1 autre en 420 pixels d'auteuil. Seule les censures et envoie au CH, y'en a eu des. Quand le réseau tombe en panne, rien n'est pédiun. Les résultats attendent dans une chile d'attente sur le disque. Comme les lins..."
+    },
+    {
+      "block": "block_003.wav",
+      "warmup": false,
+      "duration_s": 30.0,
+      "elapsed_s": 7.749,
+      "ratio": 0.258,
+      "language": "fr",
+      "language_prob": 0.953,
+      "avg_logprob": -0.563,
+      "text": "d'être dans une boîte. Dès que la connexion revient, il part un par un et le siège l'air reçoit sans doublons. Voici quelques chiffres à retenir. Le système produit en vivant 2,3 Mbps, une pour plus de deux minutes représente le transseil Miga Octet de Donny en attente. Avec un débit de 5 Mbps, le rattrapage du dur à peu près 100 de l'heure. Poit réalisez ce projet."
+    },
+    {
+      "block": "block_004.wav",
+      "warmup": false,
+      "duration_s": 30.0,
+      "elapsed_s": 4.128,
+      "ratio": 0.138,
+      "language": "fr",
+      "language_prob": 0.811,
+      "avg_logprob": -0.561,
+      "text": "Nous utilisons plusieurs utines. Donc, ils ont les programmes incisibles pour installer les machines automatiques communes, commotéuses et graphenaires pour les mesures. Et, oui, je peux pour la transcription. Le professeur relentiera la connexion avec une commande appeler TICI, puis, observant comment le système se rattrape. Le jour de la démonstration, tout doit être tout doit redémarrer en quelques minutes. Enfin, pour mesurer tout cela avec précis."
+    },
+    {
+      "block": "block_005.wav",
+      "warmup": false,
+      "duration_s": 30.0,
+      "elapsed_s": 4.326,
+      "ratio": 0.144,
+      "language": "fr",
+      "language_prob": 0.897,
+      "avg_logprob": -0.499,
+      "text": "on élève la latence, la mémont-utiliser, le processur et l'énergie consommée. Un table de bord permet de voir un direct ce qui se passe, même pendant une panne. Une fonctionnalité qui n'est pas mesurée nous prouver rien. Cette démage est utile en Afrique où la collection est parfois irrégulière, un hospital à Gare-Roi, une école à Berthois, ou une station de radio-envoyer à pourrais en profiter. Le traitement à local réduit les coûts et protège les données. Non, non."
+    },
+    {
+      "block": "block_006.wav",
+      "warmup": false,
+      "duration_s": 30.0,
+      "elapsed_s": 3.582,
+      "ratio": 0.119,
+      "language": "yo",
+      "language_prob": 0.633,
+      "avg_logprob": -0.591,
+      "text": "aungi. The edge machine analyzes the video locally and sends only the useful results to the cloud. If the network connection drops for two minutes, the system keeps everything in the buffer and sends it later. The latency, memory and energy are measured at every step."
+    },
+    {
+      "block": "block_007.wav",
+      "warmup": false,
+      "duration_s": 14.49,
+      "elapsed_s": 25.705,
+      "ratio": 1.774,
+      "language": "yo",
+      "language_prob": 0.275,
+      "avg_logprob": -4.622,
+      "text": "i ma'amalimale, myrrhezii nukim Wattsaiak, i ma'amal winog i ni hioppim og nem audit iressive damal leili. Thank you for listening! Thank you min."
+    }
+  ],
+  "transcript": "Bonjour à tous. Aujourd'hui, on vit de 20 août 2016. Nous étudiant les connaissances de la superhabilité du déjeunement des alentours présenté en projet scolaires. Notre projet se nomme VIIDPH. Déjà, ceci est inscripté, écrit pour testé notre système d'analyses et vidéos. Notre but est de vérifier si la parole est bien transcrique dans l'importe quelle condition, dans l'illustrement. Nous allons illustrer ceci avec un petit exemple. Imaginons. Une petite entreprise de basée ayant des et ayant des agences dans des villes différentes. Bah, Foussame et Doha la. Chaque agence de dispose du de caméras qui filme du matin au soir. Envoiez toutes les vidéos au CH cet a dit ayant des sur un couteux car la connexion internet est parfois lande et elle peut même s'occuper pendant plusieurs minutes. Pour résoudre ce problème, les agences doivent traiter les vidéos directement sur place. Comment? Régif. A d'oeufs de la chance, écoute la parole dans les vidéos, dans les instruments. Transforme cette parole en texte, crée de vaisseurs plus légères de la vidéo. 1 en 360 pixels, 1 autre en 420 pixels d'auteuil. Seule les censures et envoie au CH, y'en a eu des. Quand le réseau tombe en panne, rien n'est pédiun. Les résultats attendent dans une chile d'attente sur le disque. Comme les lins... d'être dans une boîte. Dès que la connexion revient, il part un par un et le siège l'air reçoit sans doublons. Voici quelques chiffres à retenir. Le système produit en vivant 2,3 Mbps, une pour plus de deux minutes représente le transseil Miga Octet de Donny en attente. Avec un débit de 5 Mbps, le rattrapage du dur à peu près 100 de l'heure. Poit réalisez ce projet. Nous utilisons plusieurs utines. Donc, ils ont les programmes incisibles pour installer les machines automatiques communes, commotéuses et graphenaires pour les mesures. Et, oui, je peux pour la transcription. Le professeur relentiera la connexion avec une commande appeler TICI, puis, observant comment le système se rattrape. Le jour de la démonstration, tout doit être tout doit redémarrer en quelques minutes. Enfin, pour mesurer tout cela avec précis. on élève la latence, la mémont-utiliser, le processur et l'énergie consommée. Un table de bord permet de voir un direct ce qui se passe, même pendant une panne. Une fonctionnalité qui n'est pas mesurée nous prouver rien. Cette démage est utile en Afrique où la collection est parfois irrégulière, un hospital à Gare-Roi, une école à Berthois, ou une station de radio-envoyer à pourrais en profiter. Le traitement à local réduit les coûts et protège les données. Non, non. aungi. The edge machine analyzes the video locally and sends only the useful results to the cloud. If the network connection drops for two minutes, the system keeps everything in the buffer and sends it later. The latency, memory and energy are measured at every step. i ma'amalimale, myrrhezii nukim Wattsaiak, i ma'amal winog i ni hioppim og nem audit iressive damal leili. Thank you for listening! Thank you min."
+}

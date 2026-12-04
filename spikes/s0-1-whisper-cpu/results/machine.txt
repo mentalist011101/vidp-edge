@@ -1,0 +1,7 @@
+git_commit: 95e51899d49372531a8e9573752c87aa960ab0bd
+date_utc: 2026-12-01T13:42:06.864Z
+nproc: 2
+Model name:                              Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz
+               total        used        free      shared  buff/cache   available
+Mem:      8327024640  3902709760   293957632    69361664  4818169856  4424314880
+ffmpeg version 6.1.1-3ubuntu5 Copyright (c) 2000-2023 the FFmpeg developers

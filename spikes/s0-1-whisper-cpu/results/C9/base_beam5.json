@@ -1,0 +1,104 @@
+{
+  "config": "base_beam5",
+  "model": "base",
+  "beam": 5,
+  "threads": 2,
+  "cpu": "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz",
+  "git_commit": "95e51899d49372531a8e9573752c87aa960ab0bd",
+  "measured_at_utc": "2026-12-01T14:12:23.733+00:00",
+  "faster_whisper": "1.2.1",
+  "ctranslate2": "4.9.1",
+  "load_s": 0.99,
+  "peak_mem_mb": 480,
+  "blocks": [
+    {
+      "block": "block_000.wav",
+      "warmup": true,
+      "duration_s": 30.021,
+      "elapsed_s": 12.479,
+      "ratio": 0.416,
+      "language": "fr",
+      "language_prob": 0.475,
+      "avg_logprob": -0.809,
+      "text": "Bonjour à tous, aujourd'hui, on est au mois 2020, 26. Nous étudiais la connaissance de la République de la Ligue 1, en vous présenté notre projet de tournée. Notre projet, sinon, via LZPH, déjà, ceci est un script écran pour le testé, notre système de la Ligue et vidéo. Notre buf est de vérifier si la parole est bien tranquille d'un importe de quel condition d'un instrument. Nous avons eu l'esprit tout ceci avec un peu de la recherche. Nous étudiais avec un peu de la recherche."
+    },
+    {
+      "block": "block_001.wav",
+      "warmup": false,
+      "duration_s": 30.0,
+      "elapsed_s": 11.794,
+      "ratio": 0.393,
+      "language": "fr",
+      "language_prob": 0.954,
+      "avg_logprob": -0.712,
+      "text": "d'exemple. Imaginons une petite entreprise au bas à Allianneville et il y a un des agences enceux d'un débit différent, Bafoussam et Doil. Chaque agence est discours de caméras et filmes du matin au soir. Envoyez tout des vidéos au siège c'est-à-dire Allianneville, sera plutôt qu'à la connexion internet est parfois lente et elle peut même se couper pendant plusieurs langues. On va dire que ce problème, les arrières se doivent être faits là."
+    },
+    {
+      "block": "block_002.wav",
+      "warmup": false,
+      "duration_s": 30.0,
+      "elapsed_s": 5.666,
+      "ratio": 0.189,
+      "language": "fr",
+      "language_prob": 0.907,
+      "avg_logprob": -0.625,
+      "text": "directement sur place. Comme l'ordinateur de la agence écoute la parole dans les vidéos d'armes de ce roman, transforme cette parole en texte, qu'il y a deux versions que les gêres de la vidéo, une en 360 pixels, une autre en 480 pixels autour. Les sanciels et envoie aux sièges, y'en a eu. Quand le réseau tombent en pain, rien n'est perdu. Les résultats attendent dans une sida."
+    },
+    {
+      "block": "block_003.wav",
+      "warmup": false,
+      "duration_s": 30.0,
+      "elapsed_s": 6.044,
+      "ratio": 0.201,
+      "language": "fr",
+      "language_prob": 0.928,
+      "avg_logprob": -0.6,
+      "text": "sur le disque, comme l'ennêtre dans une boîte, dès que la connexion revienne, il part un par un et la sierge et le reçoit sans doublant. Voici quelques chiffres à retenir, le système proté environ 2-3 bégabits par seconde, une coupe de 2 minutes représentent une fois que l'enseignement a opté de donner en retard. Avec un début de 5 bégabits par seconde, on ne va pas aujourd'hui à peu près 100 secondes."
+    },
+    {
+      "block": "block_004.wav",
+      "warmup": false,
+      "duration_s": 30.0,
+      "elapsed_s": 5.914,
+      "ratio": 0.197,
+      "language": "fr",
+      "language_prob": 0.962,
+      "avg_logprob": -0.541,
+      "text": "et à l'utiliser sur les premiers utilisors, plusieurs outils. Donc, pour isoler les programmes, inséible pour installer les marchés automatiquement, promotez et rafra nan pour les mesures et puis, je peux reposer la transcription. Le professeur garantira la connexion avec une commande appulée Tissine. Puis, observera comment le système se rattrape. Le jour de la démonstration, tout doit être redémarré en quelques minutes. Enfin, il faut mesurer tout cela."
+    },
+    {
+      "block": "block_005.wav",
+      "warmup": false,
+      "duration_s": 30.0,
+      "elapsed_s": 7.496,
+      "ratio": 0.25,
+      "language": "fr",
+      "language_prob": 0.943,
+      "avg_logprob": -0.524,
+      "text": "avec précision. On retrouve, on relève la la danse, la mémoire utilisée le processeur et les négés consomment. Un tableau de bois permet de voir un direct ce qui se passe, même pendant une panne. Une fonctionnalité qui n'est pas mesurée, ne couvre rien. Peut-être des manches à être chez l'anaphyrique ou l'enconnexion est parfois éregulée à l'hôpital à l'avoir. Je suis une écola d'Emploi, une station d'Emploi d'Emploi d'Emploi d'Emploi d'Emploi."
+    },
+    {
+      "block": "block_006.wav",
+      "warmup": false,
+      "duration_s": 30.0,
+      "elapsed_s": 4.954,
+      "ratio": 0.165,
+      "language": "yo",
+      "language_prob": 0.577,
+      "avg_logprob": -0.565,
+      "text": "The platform, the platform, the G-REP, the potential economy. Now, we will switch to English. The Edge Machine analyzes the visual locality and sends only useful results to the cloud. If the network connection drops for two minutes, the system keeps everything in a buffer and sends it later. Latency, memory and energy are crucial at every step. Now, we will switch to English."
+    },
+    {
+      "block": "block_007.wav",
+      "warmup": false,
+      "duration_s": 12.958,
+      "elapsed_s": 3.211,
+      "ratio": 0.248,
+      "language": "en",
+      "language_prob": 0.207,
+      "avg_logprob": -0.712,
+      "text": "so major cities in Cameroon. The goal is simple. Save bandwidth. Stay. We lie above. I'm free to read more. Thank you for your attention. Thank you for listening."
+    }
+  ],
+  "transcript": "Bonjour à tous, aujourd'hui, on est au mois 2020, 26. Nous étudiais la connaissance de la République de la Ligue 1, en vous présenté notre projet de tournée. Notre projet, sinon, via LZPH, déjà, ceci est un script écran pour le testé, notre système de la Ligue et vidéo. Notre buf est de vérifier si la parole est bien tranquille d'un importe de quel condition d'un instrument. Nous avons eu l'esprit tout ceci avec un peu de la recherche. Nous étudiais avec un peu de la recherche. d'exemple. Imaginons une petite entreprise au bas à Allianneville et il y a un des agences enceux d'un débit différent, Bafoussam et Doil. Chaque agence est discours de caméras et filmes du matin au soir. Envoyez tout des vidéos au siège c'est-à-dire Allianneville, sera plutôt qu'à la connexion internet est parfois lente et elle peut même se couper pendant plusieurs langues. On va dire que ce problème, les arrières se doivent être faits là. directement sur place. Comme l'ordinateur de la agence écoute la parole dans les vidéos d'armes de ce roman, transforme cette parole en texte, qu'il y a deux versions que les gêres de la vidéo, une en 360 pixels, une autre en 480 pixels autour. Les sanciels et envoie aux sièges, y'en a eu. Quand le réseau tombent en pain, rien n'est perdu. Les résultats attendent dans une sida. sur le disque, comme l'ennêtre dans une boîte, dès que la connexion revienne, il part un par un et la sierge et le reçoit sans doublant. Voici quelques chiffres à retenir, le système proté environ 2-3 bégabits par seconde, une coupe de 2 minutes représentent une fois que l'enseignement a opté de donner en retard. Avec un début de 5 bégabits par seconde, on ne va pas aujourd'hui à peu près 100 secondes. et à l'utiliser sur les premiers utilisors, plusieurs outils. Donc, pour isoler les programmes, inséible pour installer les marchés automatiquement, promotez et rafra nan pour les mesures et puis, je peux reposer la transcription. Le professeur garantira la connexion avec une commande appulée Tissine. Puis, observera comment le système se rattrape. Le jour de la démonstration, tout doit être redémarré en quelques minutes. Enfin, il faut mesurer tout cela. avec précision. On retrouve, on relève la la danse, la mémoire utilisée le processeur et les négés consomment. Un tableau de bois permet de voir un direct ce qui se passe, même pendant une panne. Une fonctionnalité qui n'est pas mesurée, ne couvre rien. Peut-être des manches à être chez l'anaphyrique ou l'enconnexion est parfois éregulée à l'hôpital à l'avoir. Je suis une écola d'Emploi, une station d'Emploi d'Emploi d'Emploi d'Emploi d'Emploi. The platform, the platform, the G-REP, the potential economy. Now, we will switch to English. The Edge Machine analyzes the visual locality and sends only useful results to the cloud. If the network connection drops for two minutes, the system keeps everything in a buffer and sends it later. Latency, memory and energy are crucial at every step. Now, we will switch to English. so major cities in Cameroon. The goal is simple. Save bandwidth. Stay. We lie above. I'm free to read more. Thank you for your attention. Thank you for listening."
+}

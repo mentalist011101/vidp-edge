@@ -1,0 +1,104 @@
+{
+  "config": "small_beam5",
+  "model": "small",
+  "beam": 5,
+  "threads": 2,
+  "cpu": "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz",
+  "git_commit": "95e51899d49372531a8e9573752c87aa960ab0bd",
+  "measured_at_utc": "2026-12-01T14:10:24.144+00:00",
+  "faster_whisper": "1.2.1",
+  "ctranslate2": "4.9.1",
+  "load_s": 3.05,
+  "peak_mem_mb": 1209,
+  "blocks": [
+    {
+      "block": "block_000.wav",
+      "warmup": true,
+      "duration_s": 30.021,
+      "elapsed_s": 16.013,
+      "ratio": 0.533,
+      "language": "fr",
+      "language_prob": 0.589,
+      "avg_logprob": -0.391,
+      "text": "Bonjour à tous. Aujourd'hui, 28 novembre 2026, nous étudiant l'École Nationale Superpolitique de Yaoundé allons vous présenter un projet scolaire. Notre projet se nomme VIDPH. Déjà, ceci est inscrit et crée pour tester notre système d'analyse vidéo. Notre but est de vérifier si la parole est bien transcrite dans n'importe quelle condition d'enregistrement. Nous allons illustrer ceci avec un petit exemple. Imaginez-vous."
+    },
+    {
+      "block": "block_001.wav",
+      "warmup": false,
+      "duration_s": 30.0,
+      "elapsed_s": 18.33,
+      "ratio": 0.611,
+      "language": "fr",
+      "language_prob": 0.594,
+      "avg_logprob": -0.29,
+      "text": "Une petite entreprise basée à Yaoundé et un des agences dans des villes différentes, Bafoosam et Doala. Chaque agence dispose de caméras qui filment du matin au soir. Envoyer toutes les vidéos au CHC, c'est-à-dire à Yaoundé, sera coûteux car la connexion internet est parfois lente et elle peut même se couper pendant plusieurs minutes. Pour résoudre ce problème, les agences doivent traiter les vidéos directement sur place. Comment?"
+    },
+    {
+      "block": "block_002.wav",
+      "warmup": false,
+      "duration_s": 30.0,
+      "elapsed_s": 16.84,
+      "ratio": 0.561,
+      "language": "fr",
+      "language_prob": 0.862,
+      "avg_logprob": -0.362,
+      "text": "l'agence écoute la parole dans les vidéos d'enregistrement, transforme cette parole en texte crée deux versions plus légères de la vidéo. Une en 360 pixels, une autre en 420 pixels de hauteur. Seul l'essentiel est envoyé au siège, il y a une idée. Quand le réseau tombe en panne, rien n'est perdu. Les résultats attendent dans une sille d'attente sur le disque, comme les lèvres."
+    },
+    {
+      "block": "block_003.wav",
+      "warmup": false,
+      "duration_s": 30.0,
+      "elapsed_s": 16.576,
+      "ratio": 0.553,
+      "language": "fr",
+      "language_prob": 0.952,
+      "avg_logprob": -0.274,
+      "text": "dans une boîte. Dès que la connexion revient, il parte un par un et le siège de l'air reçoit sans doublon. Voici quelques chiffres à retenir. Le système produit environ 2,3 Mbps, une coupure de deux minutes représente 35 MHz de données en attente. Avec un débit de 5 Mbps, le rattrapage dure à peu près 5 secondes pour réaliser ce projet."
+    },
+    {
+      "block": "block_004.wav",
+      "warmup": false,
+      "duration_s": 30.0,
+      "elapsed_s": 17.484,
+      "ratio": 0.583,
+      "language": "fr",
+      "language_prob": 0.723,
+      "avg_logprob": -0.293,
+      "text": "Nous utilisons plusieurs outils. Dockers pour isoler les programmes. Ansibles pour installer les machines automatiquement. Promoteuses et Grafana pour les mesures. Et Wishpa pour la transcription. Le professeur ralentirait la connexion avec une commande appellée TISSI. Peu observant comment le système se rattrape. Le jour de la démonstration, tout doit redémarrer en quelques minutes. Enfin pour mesurer tout cela avec précision."
+    },
+    {
+      "block": "block_005.wav",
+      "warmup": false,
+      "duration_s": 30.0,
+      "elapsed_s": 18.903,
+      "ratio": 0.63,
+      "language": "fr",
+      "language_prob": 0.664,
+      "avg_logprob": -0.266,
+      "text": "on relève la latence, la mémoire utilisée, le processus et l'énergie consommée. Un tableau de bord permet de voir en direct ce qui se passe, même pendant une panne. Une fonctionnalité qui n'est pas mesurée ne prouve rien. Cette démarche est utile en Afrique pour la connexion et parfois irrégulière, un hôpital agro-en, une école abertoie, ou une station de radeur bouillapourin à profiter. Le traitement local réduit les coûts et protège les données. Non."
+    },
+    {
+      "block": "block_006.wav",
+      "warmup": false,
+      "duration_s": 30.0,
+      "elapsed_s": 105.083,
+      "ratio": 3.503,
+      "language": "yo",
+      "language_prob": 0.808,
+      "avg_logprob": -0.899,
+      "text": "మాటయల్లో మనిక౑క౸ికిమికట్చిమానేా మాననికానిచిసినేంచి. మపరికెతేదిస఩ీాకో. నికిక్కంచి మళానులలోపనికికిలికిమపి. and sense it later. Latency, memory and energy are measured at every step. Yawnd yawnd yawnd yawnd yawnd yawnd yawnd yawnd yawnd yawnd yawnd yawnd yawnd yawnd."
+    },
+    {
+      "block": "block_007.wav",
+      "warmup": false,
+      "duration_s": 14.49,
+      "elapsed_s": 104.058,
+      "ratio": 7.181,
+      "language": "yo",
+      "language_prob": 0.348,
+      "avg_logprob": -2.673,
+      "text": "ಟವರ願い ich DEGOR is simple valle bandwidth stay sizand ನನಿವರ ನಿವರಸèce THANK YOU for listening THANK YOU for listening"
+    }
+  ],
+  "transcript": "Bonjour à tous. Aujourd'hui, 28 novembre 2026, nous étudiant l'École Nationale Superpolitique de Yaoundé allons vous présenter un projet scolaire. Notre projet se nomme VIDPH. Déjà, ceci est inscrit et crée pour tester notre système d'analyse vidéo. Notre but est de vérifier si la parole est bien transcrite dans n'importe quelle condition d'enregistrement. Nous allons illustrer ceci avec un petit exemple. Imaginez-vous. Une petite entreprise basée à Yaoundé et un des agences dans des villes différentes, Bafoosam et Doala. Chaque agence dispose de caméras qui filment du matin au soir. Envoyer toutes les vidéos au CHC, c'est-à-dire à Yaoundé, sera coûteux car la connexion internet est parfois lente et elle peut même se couper pendant plusieurs minutes. Pour résoudre ce problème, les agences doivent traiter les vidéos directement sur place. Comment? l'agence écoute la parole dans les vidéos d'enregistrement, transforme cette parole en texte crée deux versions plus légères de la vidéo. Une en 360 pixels, une autre en 420 pixels de hauteur. Seul l'essentiel est envoyé au siège, il y a une idée. Quand le réseau tombe en panne, rien n'est perdu. Les résultats attendent dans une sille d'attente sur le disque, comme les lèvres. dans une boîte. Dès que la connexion revient, il parte un par un et le siège de l'air reçoit sans doublon. Voici quelques chiffres à retenir. Le système produit environ 2,3 Mbps, une coupure de deux minutes représente 35 MHz de données en attente. Avec un débit de 5 Mbps, le rattrapage dure à peu près 5 secondes pour réaliser ce projet. Nous utilisons plusieurs outils. Dockers pour isoler les programmes. Ansibles pour installer les machines automatiquement. Promoteuses et Grafana pour les mesures. Et Wishpa pour la transcription. Le professeur ralentirait la connexion avec une commande appellée TISSI. Peu observant comment le système se rattrape. Le jour de la démonstration, tout doit redémarrer en quelques minutes. Enfin pour mesurer tout cela avec précision. on relève la latence, la mémoire utilisée, le processus et l'énergie consommée. Un tableau de bord permet de voir en direct ce qui se passe, même pendant une panne. Une fonctionnalité qui n'est pas mesurée ne prouve rien. Cette démarche est utile en Afrique pour la connexion et parfois irrégulière, un hôpital agro-en, une école abertoie, ou une station de radeur bouillapourin à profiter. Le traitement local réduit les coûts et protège les données. Non. మాటయల్లో మనిక౑క౸ికిమికట్చిమానేా మాననికానిచిసినేంచి. మపరికెతేదిస఩ీాకో. నికిక్కంచి మళానులలోపనికికిలికిమపి. and sense it later. Latency, memory and energy are measured at every step. Yawnd yawnd yawnd yawnd yawnd yawnd yawnd yawnd yawnd yawnd yawnd yawnd yawnd yawnd. ಟವರ願い ich DEGOR is simple valle bandwidth stay sizand ನನಿವರ ನಿವರಸèce THANK YOU for listening THANK YOU for listening"
+}
