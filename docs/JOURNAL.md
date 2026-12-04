@@ -346,6 +346,26 @@ Ordres de grandeur (hypothèses : 360p ≈ 0,8 Mbit/s, 480p ≈ 1,5 Mbit/s) : co
 | Ingestion | `ffprobe` puis normalisation : résolutions ≤ source ; petit côté à 360/480 ; rotation appliquée ; images/s variables gérées, plafond 30 ; audio 16 kHz mono, piste par défaut ; fichiers illisibles en quarantaine, comptés | Supposer un format de source | Robustesse à la source |
 | Vidéos de test | Enregistrées par nous à partir d'un texte écrit, conditions variées ; plus des vidéos libres de formats variés | Vidéos tierces seules | Référence exacte pour le WER ; matrice de test présentable |
 
+#### D7 — Révision proposée (non adoptée, 2026-12-04)
+
+**Trace de l'échec de la règle initiale.** Règle du choix du modèle Edge (S0-1) : temps de transcription d'un bloc ≤ 50 % de sa durée au p95 **et** WER ≤ 20 %, sur la vidéo C1 (C6 et C9 en robustesse).
+
+| Essai | Réglages | Résultat sur C1 | Causes constatées |
+|---|---|---|---|
+| [S0-1](../spikes/s0-1-whisper-cpu/README.md) (2026-12-01) | base, small ; faisceau 1 et 5 ; langue détectée librement ; sans VAD | **Aucun modèle retenu.** Meilleur WER 38,5 % ; seul base beam 5 tient la vitesse | Langue détectée **yoruba** sur les noms propres camerounais et le passage anglais, puis boucles (2,7 à 6,3 fois la durée du bloc) ; sur les blocs en français, base 36-40 % et small 21-23 % de WER |
+| [S0-1 bis](../spikes/s0-1b-whisper-corrections/README.md) (2026-12-01 et 04) | langue choisie entre fr et en ; VAD ; `condition_on_previous_text=False` ; noms propres d'un vrai déploiement ; base, small, small affiné en français | **Aucune configuration retenue.** Meilleur WER 27,2 % (small) ; small beam 1 sans noms propres tient la vitesse (p95 0,49) à 29,0 % | Langue et boucles réglées pour base et small ; le français reste à 21,5-23,9 % de WER avec small ; le small affiné en français prend tout pour du français et boucle ; échecs de vitesse dus à des blocs isolés en faisceau 1, mais small beam 5 est lent sur tous les blocs |
+
+À retenir aussi : avec 6 blocs par vidéo, le p95 ≈ le maximum ; références corrigées sans écoute (fiche d'écoute en cours) ; sur le Codespace, les 2 vCPU peuvent être un seul cœur physique (un 2e fil n'accélère pas Whisper), et la vitesse change d'un processeur à l'autre.
+
+**Proposition (non adoptée, à débattre)** : séparer le **brouillon** produit sur l'Edge de la **qualité finale**.
+
+| Point | Proposition | Ce qui reste à trancher ou à mesurer |
+|---|---|---|
+| Brouillon sur l'Edge | small, faisceau 1, langue choisie entre fr et en, VAD, `condition_on_previous_text=False` | Noms propres ou non (gain < 2 points de WER, effet sur la vitesse non constant) |
+| Budget | 15 s de temps réel par bloc de 30 s sur l'Edge, puis envoi au Cloud | Que faire d'un bloc qui dépasse le budget (l'abandonner sur l'Edge et l'envoyer sans brouillon ?) ; budget tenu avec ffmpeg en parallèle (non mesuré : addition de mesures séparées ≈ 57 % du CPU, optimiste) |
+| Qualité finale | WER ≤ 20 % **après retranscription au Cloud** | **Non mesuré** : modèle Cloud, WER, délai et coût de la retranscription |
+| Effets sur le reste | — | Audio des blocs envoyé sur le WAN (D3, D4, « volume évité ») ; pendant une coupure, seul le brouillon existe ; « Comparaison juste » de D7 (Cloud-only et Edge-first avec le même modèle) à revoir ; énergie |
+
 ### D6 — Orchestration ; images et registre (2026-11-20)
 
 **Décidé**
@@ -502,3 +522,4 @@ Résolu : « vidéo 360 » = résolution 360p (et 480p). MQTT n'est pas exigé p
 - **2026-12-01 — Sprint 0** : S0-4 mesuré : préréglage `veryfast` retenu ; hypothèse de D4 confirmée (2,32 Mbit/s au pire) ; source HEVC 1080p trop coûteuse à décoder sur 2 cœurs.
 - **2026-12-01 — Sprint 0** : S0-3 mesuré : bascule 360p/480p par substitution dans la liste 480p validée (option A) avec hls.js dans Chrome et Firefox.
 - **2026-12-01 — Sprint 0** : S0-2 mesuré : `tc` et eBPF fonctionnent dans le Codespace (faux WAN `netns` + `veth`) ; une connexion TCP met ~2 s à reprendre après 10 s de coupure (à prendre en compte dans D3).
+- **2026-12-04 — Sprint 0** : S0-1 bis mesuré (langue fr/en, VAD, noms propres, small affiné en français) : aucune configuration ne passe la règle. Révision de D7 proposée (brouillon sur l'Edge, qualité finale après retranscription au Cloud), non adoptée.

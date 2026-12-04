@@ -40,5 +40,111 @@ Réglages communs à toutes les configurations :
 ## Budget CPU d'un Edge à 2 cœurs (estimation demandée)
 Pour un flux comme C1 : CPU du Whisper retenu (s de CPU par minute d'audio, mesuré ici) + ffmpeg `veryfast` (41,5 s de CPU par minute de vidéo pour C1, mesuré dans S0-4), comparés aux 120 s de CPU disponibles par minute sur 2 cœurs. **C'est une addition de mesures séparées, pas une mesure en parallèle.**
 
+## Comment lancer
+
+Dans un Codespace à 2 cœurs, depuis ce dossier (vidéos hors Git dans `~/videos`) :
+
+```bash
+sudo apt-get install -y ffmpeg
+pip install -r requirements.txt
+# une fois, dans un environnement séparé (torch, transformers) :
+pip install -r requirements-convert.txt && ./convert_smallfr.sh
+./run_all.sh ~/videos/C1-webcam-piece-calme.mp4 \
+             ~/videos/C6-telephone-vertical-piece-bruyante.MOV \
+             ~/videos/C9-telephone-vertical-voix-lointaine.mov   # ~1 h
+./run_threads.sh                                                 # 1 puis 2 fils, ~5 min
+python summarize.py --results results --references references    # recalcule le résumé
+```
+
+## Fiche d'écoute (références à vérifier)
+
+Les références ont été corrigées sans écoute dans S0-1. Le dossier `ecoute/` permet au binôme de les vérifier à l'oreille, puis de recalculer le WER **sans relancer Whisper** :
+
+- [`ecoute/FICHE.md`](ecoute/FICHE.md) : 19 passages douteux de C1, C6 et C9, avec l'heure dans la vidéo, la référence actuelle, le texte écrit d'origine et les transcriptions medium et small correspondantes, plus la marche à suivre ;
+- `ecoute/ecoute.tsv` : la même liste, avec une colonne `entendu` à remplir ;
+- `rescore.py` : applique les lignes `entendu` remplies aux références (en mémoire), puis recalcule le WER et la règle à partir des transcriptions enregistrées (`results/`, ou `--results ../s0-1-whisper-cpu/results` pour S0-1) ;
+- `ecoute/diag/*.json` : transcriptions de diagnostic horodatées (medium, français imposé, `ecoute/transcribe_diag.py`), qui servent seulement à situer les passages ; `ecoute/make_sheet.py` régénère la fiche.
+
 ## Résultat
-_À compléter._
+
+Campagne principale mesurée le 2026-12-01 dans un Codespace à 2 vCPU (Intel Xeon Platinum 8370C, 8 Go), faster-whisper 1.2.1 / CTranslate2 4.9.1, int8, 2 fils. Données brutes : `results/<vidéo>/<configuration>.json` (temps réel, temps CPU, langue, probabilités fr/en et texte par bloc), résumé complet : [`results/summary.md`](results/summary.md).
+
+Code de mesure : les fichiers bruts citent le commit `172e2b9`. La branche a ensuite été rebasée sur `main` (fusion de S0-2 à S0-4) : ce commit est devenu `f421db6`, avec un dossier du spike identique (`git diff 172e2b9 f421db6 -- spikes/s0-1b-whisper-corrections` est vide ; seul `.gitignore` a changé).
+
+**Règle appliquée (inchangée) : aucune configuration ne passe la règle sur C1.** Toutes échouent sur le WER (≥ 27,2 %) ; certaines échouent aussi sur la vitesse.
+
+### C1 — décision
+
+| Configuration | Médiane temps/durée | p95 | Bloc le plus lent | WER | Mémoire max | S0-1 (même modèle, même faisceau) : p95 / WER |
+|---|---|---|---|---|---|---|
+| base, beam 1 | 0,21 | 0,45 | 14,8 s | 45,2 % | 513 Mo | 0,89 / 40,2 % |
+| base, beam 5 | 0,29 | 0,46 | 14,2 s | 36,5 % | 568 Mo | 0,22 / 39,6 % |
+| small, beam 1 | 0,49 | 1,31 | **47,4 s** (bloc 1) | 27,2 % | 1 276 Mo | 4,85 / 40,8 % |
+| small, beam 5 | 0,63 | 0,67 | 20,5 s | **27,2 %** | 1 271 Mo | 5,64 / 38,5 % |
+| small, beam 1, sans noms propres | 0,48 | **0,49** | 14,9 s | 29,0 % | 1 229 Mo | — |
+| small français, beam 1 | 0,60 | 3,00 | 112,4 s (bloc 1) | 47,1 % | 1 126 Mo | — |
+| small français, beam 5 | 0,85 | 3,95 | 126,7 s (bloc 1) | 48,1 % | 1 181 Mo | — |
+
+### C6 et C9 — robustesse, hors décision
+
+| Configuration | C6 : p95 / bloc le plus lent / WER | C9 : p95 / bloc le plus lent / WER |
+|---|---|---|
+| base, beam 1 | 0,47 / 14,5 s / 38,7 % | 0,93 / 29,6 s / 58,6 % |
+| base, beam 5 | 0,72 / 26,3 s / 38,9 % | 0,55 / 17,9 s / 46,5 % |
+| small, beam 1 | 0,64 / 20,5 s / **20,6 %** | 1,46 / 52,5 s / 31,8 % |
+| small, beam 5 | 0,73 / 22,9 s / 21,4 % | 0,57 / 17,3 s / 30,0 % |
+| small, beam 1, sans noms propres | 1,11 / 39,9 s / 24,8 % | **0,44** / 13,1 s / 29,6 % |
+| small français, beam 1 | 0,50 / 15,3 s / 41,3 % | 2,73 / 84,8 s / 52,9 % |
+| small français, beam 5 | 1,12 / 35,8 s / 24,8 % | 2,06 / 71,0 s / 37,2 % |
+
+S0-1 sur les mêmes vidéos (WER) : C6 31,0 à 42,0 %, C9 35,2 à 62,2 %.
+
+### Ce qui a changé par rapport à S0-1
+
+1. **Langue** : le choix entre fr et en seulement supprime les erreurs de S0-1. Dans les trois vidéos, base et small transcrivent le paragraphe « Afrique » en français et le passage anglais en anglais, alors que la détection libre, notée à côté, choisit encore le yoruba (`yo`) ou le créole haïtien (`ht`) sur ces blocs (tableaux par bloc dans `results/summary.md`).
+2. **Boucles** : avec base et small, la plupart des blocs ne bouclent plus. Le WER de small sur C1 passe de 38,5 % à 27,2 % (beam 5) et de 40,8 % à 27,2 % (beam 1).
+3. **Mais le français reste trop mal transcrit** : sur les blocs 0 à 4 de C1 (français seul, 390 des 510 mots), small fait 21,5 à 23,9 % de WER, comme dans S0-1 (21 à 23 %). Base reste vers 38-41 %.
+4. **Noms propres (`hotwords`)** : effet seul sur C1 (small, beam 1, avec et sans) : WER 27,2 % contre 29,0 %, soit moins de 2 points gagnés. Ils semblent aussi coûter en vitesse, mais pas de façon constante : sur C1 et C9, le bloc 1 prend 47,4 et 52,5 s avec noms propres, contre 14,5 et 13,1 s sans ; sur C6, c'est l'inverse (bloc 6 : 39,9 s sans noms propres). Avec le small français, ils provoquent une vraie boucle (« Bafoussam, Edouala » répété 24 fois dans le bloc 1 de C1).
+5. **Small affiné en français** : sur toutes les vidéos et tous les blocs, il donne au français une probabilité de 1,00, y compris pour le passage anglais. La règle fr/en ne peut donc pas l'aider, et il boucle souvent. C'est la configuration la plus lente et la moins précise sur C1.
+
+### Échecs de vitesse
+
+Avec 6 blocs par vidéo, le p95 est interpolé entre les deux blocs les plus lents : il vaut presque le **maximum**. Un seul bloc lent suffit à faire échouer une configuration.
+- **Faisceau 1** : les échecs viennent de **blocs isolés**. Small beam 1 sur C1 : un seul bloc au-dessus de 0,5 (bloc 1, 47,4 s ; le 2e pire est à 0,50). De même sur C9 (52,5 s, bloc 1) et, sans noms propres, sur C6 (39,9 s, bloc 6). Le texte final de ces blocs lents ne contient pas de répétition. Cause probable, **non vérifiée** : faster-whisper refait le décodage (à température plus élevée) quand un essai est jugé mauvais, ce qui multiplie le temps sans changer le texte final.
+- **Faisceau 5 et small français** : ce n'est **pas** un bloc isolé. Small beam 5 dépasse 0,5 sur ses 6 blocs de C1 (médiane 0,63) : il est trop lent partout sur cette machine. Le small français dépasse sur 3 à 5 blocs sur 6.
+
+### Fils de calcul et machine (mesuré le 2026-12-04)
+
+Small, beam 1, sans noms propres, sur C1, avec 1 fil puis 2 fils, en deux passages alternés (`run_threads.sh`, `results/threads/`).
+
+| Fils | Temps/durée par bloc : médiane, p95 (2 passages) | CPU s par minute d'audio | Temps CPU / temps réel |
+|---|---|---|---|
+| 1 | 0,35–0,36 ; 0,36–0,38 | 20,5–20,6 | 0,99–1,00 |
+| 2 | 0,35 ; 0,36–0,37 | 22,7–22,8 | 1,10 |
+
+- **Un 2e fil n'accélère pas Whisper** : même temps réel par bloc (≈ 10,5 s), et 10 % de CPU en plus.
+- Explication probable : le Codespace du 4 décembre a tourné sur un autre processeur (Xeon Platinum **8573C**) dont les 2 vCPU sont **1 cœur physique avec 2 fils matériels** (hyperthreading : les deux fils se partagent les mêmes unités de calcul ; `results/threads/machine.txt`). La topologie de la machine du 1er décembre (8370C) n'a pas été notée.
+- **Le temps dépend de la machine** : la transcription est identique au mot près à celle de la campagne, mais les blocs prennent ≈ 10,5 s sur le 8573C contre ≈ 14,3 s sur le 8370C (médiane 0,35 contre 0,48). Les mesures de vitesse ne se comparent que sur la même machine ; les VM de démo devront être mesurées elles-mêmes.
+
+### Budget CPU d'un Edge à 2 vCPU pour un flux C1 (estimation, pas une mesure en parallèle)
+
+Aucun modèle n'est retenu. On prend small, beam 1, sans noms propres, langue fr/en, VAD : la configuration la plus rapide parmi les small. Pour ne pas mélanger deux processeurs, l'addition se fait sur la machine du 1er décembre (8370C), où ont été faits S0-4 et la campagne principale :
+
+| Poste | s de CPU par minute de flux | Source |
+|---|---|---|
+| Whisper small, beam 1, sans noms propres, 2 fils | 27,3 | cette campagne, C1 |
+| ffmpeg `veryfast`, 360p + 480p | 41,5 | S0-4, C1 |
+| **Total** | **68,8 sur 120 disponibles (≈ 57 %)** | addition |
+
+**Ce n'est pas une mesure en parallèle.** Les deux mesures ont été faites l'une sans l'autre, et l'addition est optimiste :
+- si les 2 vCPU sont deux fils d'un même cœur (comme sur le 8573C), deux tâches simultanées vont chacune moins vite que seules ;
+- Whisper seul prend déjà ≈ 14,3 s par bloc de 30 s sur cette machine (médiane ; 14,9 s au pire), soit au ras d'un budget de 15 s par bloc. Avec ffmpeg en même temps, ce budget serait probablement dépassé ;
+- le reste du nœud (envoi, buffer, agents de mesure) n'est pas compté.
+
+Pour indication, sur le 8573C, Whisper seul (1 fil) prend 20,6 s de CPU par minute et ≈ 10,5 s par bloc ; ffmpeg n'y a pas été mesuré. Seule une mesure en parallèle, sur les VM de démo, dira si un Edge à 2 vCPU tient un flux C1.
+
+### Limites
+- 6 blocs par vidéo (vidéos de 3 min 30) : p95 ≈ maximum. Choix validé par Luciano dans S0-1 et repris ici.
+- Références corrigées **sans écoute** : une erreur de référence compte comme une erreur du modèle. Fiche d'écoute et recalcul sans Whisper : `ecoute/` (voir ci-dessous).
+- Un seul passage par configuration dans la campagne principale ; deux processeurs différents selon le jour.
+- Les noms propres donnés sont seulement ceux d'un vrai déploiement (consigne) ; Garoua, Bertoua et Buea, qui gênaient S0-1, n'y sont pas.
