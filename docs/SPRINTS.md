@@ -89,7 +89,7 @@ Chaque ligne correspond à une issue GitHub, rangée dans le jalon du sprint.
 | ID | Tâche | Responsable | Lien | Critère de fin |
 |---|---|---|---|---|
 | S6-1 | Script d'essai unique (phases, `tc`, charge, export) et analyse (percentiles, bootstrap par essai, différences) | Luciano | D10 | Un essai complet se lance et s'analyse en une commande |
-| S6-2 | Bancs d'essai des orchestrateurs (D6) et du chiffrement (D9) ; fixation des SLO après le nominal | Luciano | D6, D9, D10 | Décisions tranchées selon les règles écrites à l'avance |
+| S6-2 | Banc d'essai k3s (D6, règle dans `spikes/s6-2-banc-k3s/`), KubeEdge mesuré en repli si k3s échoue ; banc du chiffrement (D9) ; fixation des SLO après le nominal | Luciano | D6, D9, D10 | Décisions tranchées selon les règles écrites à l'avance |
 | S6-3 | Lancer et surveiller les campagnes selon le script ; tenir le cahier d'essais (dates, incidents, anomalies) | esmirida | D10 | Campagnes de priorité 1 complètes, cahier à jour |
 | S6-4 | WER par taille de modèle sur nos vidéos ; effet du VAD sur l'énergie | Luciano | D7, D8 | Résultats avec intervalles |
 

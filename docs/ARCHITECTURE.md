@@ -62,7 +62,7 @@ Chaque étape enregistre un horodatage (D8) : c'est ce qui permet de décomposer
 
 | Sujet | Candidats | Débat |
 |---|---|---|
-| Orchestrateur | Docker Compose, k3s, KubeEdge | D6 |
+| Orchestrateur | k3s en un seul cluster (par défaut) ; KubeEdge si k3s échoue au banc. Docker Compose : développement seulement (révision du 2026-12-04) | D6 |
 | Chiffrement du disque Edge | Avec ou sans LUKS ; emplacement de la clé | D9 |
 | Modèle Edge | base ou small (éventuellement small affiné en français) | D7 |
 | Seuils de la politique | Paliers, hystérésis | D4, D5 |
