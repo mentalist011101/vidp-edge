@@ -1,0 +1,104 @@
+{
+  "config": "small_beam5",
+  "model": "small",
+  "beam": 5,
+  "threads": 2,
+  "cpu": "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz",
+  "git_commit": "95e51899d49372531a8e9573752c87aa960ab0bd",
+  "measured_at_utc": "2026-12-01T14:20:15.010+00:00",
+  "faster_whisper": "1.2.1",
+  "ctranslate2": "4.9.1",
+  "load_s": 3.14,
+  "peak_mem_mb": 1289,
+  "blocks": [
+    {
+      "block": "block_000.wav",
+      "warmup": true,
+      "duration_s": 30.021,
+      "elapsed_s": 17.827,
+      "ratio": 0.594,
+      "language": "fr",
+      "language_prob": 0.466,
+      "avg_logprob": -0.536,
+      "text": "Bonjour à tous. Aujourd'hui, novembre 2026, nous étudions l'économie et la compréhension de la vidéo. Nous allons vous présenter notre projet scolaire. Notre projet sonore via IZPH. Déjà, ceci est un script écrit pour tester notre système d'analyse des vidéos. Notre but est de vérifier si la parole est bien transférée dans n'importe quelle condition d'enregistrement. Nous avons illustré tout ceci avec un peu..."
+    },
+    {
+      "block": "block_001.wav",
+      "warmup": false,
+      "duration_s": 30.0,
+      "elapsed_s": 17.888,
+      "ratio": 0.596,
+      "language": "fr",
+      "language_prob": 0.65,
+      "avg_logprob": -0.382,
+      "text": "d'exemple. Imaginons une petite entreprise basée à Hyundai et ayant des agences dans des villes différentes, bafouçables et doigts, chaque agence est dispose de caméras qui finit du matin au soir. Envoyer toutes les vidéos au ciel, c'est-à-dire à Hyundai, serait coûteux car la connexion internet est parfois lente et elle peut même se couper pendant plusieurs jours. Pour un nouveau ce problème, les agences doivent être claves."
+    },
+    {
+      "block": "block_002.wav",
+      "warmup": false,
+      "duration_s": 30.0,
+      "elapsed_s": 16.174,
+      "ratio": 0.539,
+      "language": "fr",
+      "language_prob": 0.729,
+      "avg_logprob": -0.256,
+      "text": "directement sur place. Comment? L'ordinateur de l'agence écoute la parole dans les vidéos d'un registre romain, transforme cette parole en texte, fait deux versions plus légères de la vidéo, une en 360 pixels, une autre en 480 pixels de hauteur. L'essentiel est envoyé au sergent. Quand le réseau tombe en panne, rien n'est perdu. Les résultats attendent dans"
+    },
+    {
+      "block": "block_003.wav",
+      "warmup": false,
+      "duration_s": 30.0,
+      "elapsed_s": 16.29,
+      "ratio": 0.543,
+      "language": "fr",
+      "language_prob": 0.779,
+      "avg_logprob": -0.29,
+      "text": "sur le disque comme les lettres dans une boîte. Dès que la connexion revient, il part de un par un et le siège les reçoit sans doublons. Voici quelques chiffres à retenir. Le système produit environ 2,3 Mbps. Une coupure de deux minutes représente 3,35 Mbps au tête de données en attente. Avec un début de 5 Mbps, le rattrapage est"
+    },
+    {
+      "block": "block_004.wav",
+      "warmup": false,
+      "duration_s": 30.0,
+      "elapsed_s": 16.697,
+      "ratio": 0.557,
+      "language": "fr",
+      "language_prob": 0.549,
+      "avg_logprob": -0.422,
+      "text": "Pour réaliser ce projet, nous utilisons plusieurs outils, donc pour isoler les programmes, ainsi que pour installer les machines automatiquement, Prometheus et Grafana pour les mesures, et lui je peux repos la transcription. Le professeur ralentira la connexion avec une commande appulée tissine, puis observera comment le système se rattrape. Le jour de la démonstration, tout doit être redimarré en quelques minutes. Enfin, il faut mesurer tout cela."
+    },
+    {
+      "block": "block_005.wav",
+      "warmup": false,
+      "duration_s": 30.0,
+      "elapsed_s": 17.415,
+      "ratio": 0.581,
+      "language": "fr",
+      "language_prob": 0.849,
+      "avg_logprob": -0.373,
+      "text": "avec précision. On retrouve, on relève la latence, la mémoire utilisée, le processeur et l'énergie consommée. Un tableau de bord permet de voir en direct ce qui se passe même pendant une panne. Une fonctionnalité qui n'est pas mesurée ne couvre rien. Tête d'émanche a été en Afrique où la connexion est parfois irrégulière. Un hôpital agarroi, une école à bentois ou une station de radio à moyen pour rien profiter."
+    },
+    {
+      "block": "block_006.wav",
+      "warmup": false,
+      "duration_s": 30.0,
+      "elapsed_s": 81.701,
+      "ratio": 2.723,
+      "language": "yo",
+      "language_prob": 0.775,
+      "avg_logprob": -0.165,
+      "text": "engagements"
+    },
+    {
+      "block": "block_007.wav",
+      "warmup": false,
+      "duration_s": 12.958,
+      "elapsed_s": 8.783,
+      "ratio": 0.678,
+      "language": "ht",
+      "language_prob": 0.489,
+      "avg_logprob": -0.597,
+      "text": "and two major cities in Camayoun. The goal is simple. Save bandwidth, stay reliable, and prove it with numbers. L'erci le votre attention. Thank you for listening."
+    }
+  ],
+  "transcript": "Bonjour à tous. Aujourd'hui, novembre 2026, nous étudions l'économie et la compréhension de la vidéo. Nous allons vous présenter notre projet scolaire. Notre projet sonore via IZPH. Déjà, ceci est un script écrit pour tester notre système d'analyse des vidéos. Notre but est de vérifier si la parole est bien transférée dans n'importe quelle condition d'enregistrement. Nous avons illustré tout ceci avec un peu... d'exemple. Imaginons une petite entreprise basée à Hyundai et ayant des agences dans des villes différentes, bafouçables et doigts, chaque agence est dispose de caméras qui finit du matin au soir. Envoyer toutes les vidéos au ciel, c'est-à-dire à Hyundai, serait coûteux car la connexion internet est parfois lente et elle peut même se couper pendant plusieurs jours. Pour un nouveau ce problème, les agences doivent être claves. directement sur place. Comment? L'ordinateur de l'agence écoute la parole dans les vidéos d'un registre romain, transforme cette parole en texte, fait deux versions plus légères de la vidéo, une en 360 pixels, une autre en 480 pixels de hauteur. L'essentiel est envoyé au sergent. Quand le réseau tombe en panne, rien n'est perdu. Les résultats attendent dans sur le disque comme les lettres dans une boîte. Dès que la connexion revient, il part de un par un et le siège les reçoit sans doublons. Voici quelques chiffres à retenir. Le système produit environ 2,3 Mbps. Une coupure de deux minutes représente 3,35 Mbps au tête de données en attente. Avec un début de 5 Mbps, le rattrapage est Pour réaliser ce projet, nous utilisons plusieurs outils, donc pour isoler les programmes, ainsi que pour installer les machines automatiquement, Prometheus et Grafana pour les mesures, et lui je peux repos la transcription. Le professeur ralentira la connexion avec une commande appulée tissine, puis observera comment le système se rattrape. Le jour de la démonstration, tout doit être redimarré en quelques minutes. Enfin, il faut mesurer tout cela. avec précision. On retrouve, on relève la latence, la mémoire utilisée, le processeur et l'énergie consommée. Un tableau de bord permet de voir en direct ce qui se passe même pendant une panne. Une fonctionnalité qui n'est pas mesurée ne couvre rien. Tête d'émanche a été en Afrique où la connexion est parfois irrégulière. Un hôpital agarroi, une école à bentois ou une station de radio à moyen pour rien profiter. engagements and two major cities in Camayoun. The goal is simple. Save bandwidth, stay reliable, and prove it with numbers. L'erci le votre attention. Thank you for listening."
+}

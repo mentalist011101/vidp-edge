@@ -1,0 +1,104 @@
+{
+  "config": "base_beam1",
+  "model": "base",
+  "beam": 1,
+  "threads": 2,
+  "cpu": "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz",
+  "git_commit": "95e51899d49372531a8e9573752c87aa960ab0bd",
+  "measured_at_utc": "2026-12-01T14:11:24.814+00:00",
+  "faster_whisper": "1.2.1",
+  "ctranslate2": "4.9.1",
+  "load_s": 1.44,
+  "peak_mem_mb": 538,
+  "blocks": [
+    {
+      "block": "block_000.wav",
+      "warmup": true,
+      "duration_s": 30.021,
+      "elapsed_s": 5.366,
+      "ratio": 0.179,
+      "language": "fr",
+      "language_prob": 0.475,
+      "avg_logprob": -0.87,
+      "text": "Bonjour à tous, aujourd'hui, on est au mois 2020, 26. Nous étudiaires avec nos soumis à l'économie de la Ligue 1, en vous présenté notre projet de scolaires. Notre projet, sinon, via ZPH, déjà, ceci est un script écran pour le testé de nos spécitimes de la Ligue du Video. Notre book est de vérifier si la parole est bien transfique d'un import de quel condition d'un instrument. Nous allons élyscrer toutes les séries à l'économie de la Ligue 1."
+    },
+    {
+      "block": "block_001.wav",
+      "warmup": false,
+      "duration_s": 30.0,
+      "elapsed_s": 8.636,
+      "ratio": 0.288,
+      "language": "fr",
+      "language_prob": 0.954,
+      "avg_logprob": -0.765,
+      "text": "d'exemple. Imaginons une petite entreprise au bas à Allianneville et il y a un des agents seules d'annes, des vies différents, bafoussames et doigts. Chaque agence et discours de caméras, ce qui fut le du matin au soir. Envoyez tout des vidéos au ciel cet adhier à Allianneville, ce serait plutôt que la connexion internet est par fond l'int, et elle peut même s'il te plaît par l'âme plusieurs jours. Pour le nouveau ce problème, les agents se doivent se plaît par l'âme des vies."
+    },
+    {
+      "block": "block_002.wav",
+      "warmup": false,
+      "duration_s": 30.0,
+      "elapsed_s": 4.432,
+      "ratio": 0.148,
+      "language": "fr",
+      "language_prob": 0.907,
+      "avg_logprob": -0.749,
+      "text": "directement sur place comment. L'ordinateur de la gêne se écoute la parole dans les vidéos d'un registrement. Transsoir en Muff, cette parole en texte. Quel de mes versions puent les gêneurs de la vidéo, une en 360 pixels, une autre en 480 pixels autour. Les sanciels et envoie aux sièges. Quand le réseau tombent en pain, rien n'est perdu. Les résultats attendent dans une scie d'un."
+    },
+    {
+      "block": "block_003.wav",
+      "warmup": false,
+      "duration_s": 30.0,
+      "elapsed_s": 4.262,
+      "ratio": 0.142,
+      "language": "fr",
+      "language_prob": 0.928,
+      "avg_logprob": -0.661,
+      "text": "sur le disque comme l'ennêtre dans une boîte, dès que la connexion revienne, il part un par un et la s'y agirait au soir sans doublant. Voici quelques chiffres à retenir, le système proté environ 2, 3 bégabil par seconde, une coupe de 2 minutes représentent le poids français, mais à octet de donner en retard. Avec un début de 5 mégabil par seconde, on ne va pas j'ai dû à peu près 100 secondes."
+    },
+    {
+      "block": "block_004.wav",
+      "warmup": false,
+      "duration_s": 30.0,
+      "elapsed_s": 4.344,
+      "ratio": 0.145,
+      "language": "fr",
+      "language_prob": 0.962,
+      "avg_logprob": -0.608,
+      "text": "et à utiliser sur les premiers utilisors, plusieurs outils. Donc, pour isoler les programmes, inséible pour installer les machines automatiquement, pour monter, et faire un poulet musul, et puis, je peux reposer la transcription. Le professeur garantira la connexion avec une commande appulée Ticin. Puis, observera comment le système sera trappé. Le jour de la démonstration, tout doit être rédemainé en quelques minutes. Enfin, il faut me suivre tout cela."
+    },
+    {
+      "block": "block_005.wav",
+      "warmup": false,
+      "duration_s": 30.0,
+      "elapsed_s": 10.83,
+      "ratio": 0.361,
+      "language": "fr",
+      "language_prob": 0.943,
+      "avg_logprob": -0.667,
+      "text": "avec précision. On retrouve, on relève la la danse, la mémoire utilisée le processeur et les négés consomment. Un tableau de bois permet de voir un direct ce qui se passe, même pendant une panne. Une fonctionnalité qui n'est pas mesurée, ne couvre rien. Peut-être des manches à échec dans l'Afrique ou en connaissance et parfois les régulières à l'hôpital à l'avoir. Je suis né à Coralbe en plan, une station de radio à Boïan. Boïan profiter."
+    },
+    {
+      "block": "block_006.wav",
+      "warmup": false,
+      "duration_s": 30.0,
+      "elapsed_s": 14.622,
+      "ratio": 0.487,
+      "language": "yo",
+      "language_prob": 0.577,
+      "avg_logprob": -0.49,
+      "text": "ni mith i'r, ni'r, ni'r, ni'r, ni'r, ni'r, ni'r, ni'r, ni'r, ni'r, ni'r, ni'r, ni'r, ni'r, ni'r, ni'r, ni'r, ni'r, ni'r, ni'r. Now we will switch to English. The Edge Machine analyzes the visualochial and sense only useful results to the cloud. If the network connection drops for two minutes, the system keeps everything in a buffer and send it later on. Latency, memory and energy are crucial at every step."
+    },
+    {
+      "block": "block_007.wav",
+      "warmup": false,
+      "duration_s": 12.958,
+      "elapsed_s": 2.504,
+      "ratio": 0.193,
+      "language": "en",
+      "language_prob": 0.207,
+      "avg_logprob": -0.62,
+      "text": "so major cities in Cameroon. The goal is simple. Save bandwidth. Stay reliable and complete with numbers. Thank you for your attention. Thank you for listening."
+    }
+  ],
+  "transcript": "Bonjour à tous, aujourd'hui, on est au mois 2020, 26. Nous étudiaires avec nos soumis à l'économie de la Ligue 1, en vous présenté notre projet de scolaires. Notre projet, sinon, via ZPH, déjà, ceci est un script écran pour le testé de nos spécitimes de la Ligue du Video. Notre book est de vérifier si la parole est bien transfique d'un import de quel condition d'un instrument. Nous allons élyscrer toutes les séries à l'économie de la Ligue 1. d'exemple. Imaginons une petite entreprise au bas à Allianneville et il y a un des agents seules d'annes, des vies différents, bafoussames et doigts. Chaque agence et discours de caméras, ce qui fut le du matin au soir. Envoyez tout des vidéos au ciel cet adhier à Allianneville, ce serait plutôt que la connexion internet est par fond l'int, et elle peut même s'il te plaît par l'âme plusieurs jours. Pour le nouveau ce problème, les agents se doivent se plaît par l'âme des vies. directement sur place comment. L'ordinateur de la gêne se écoute la parole dans les vidéos d'un registrement. Transsoir en Muff, cette parole en texte. Quel de mes versions puent les gêneurs de la vidéo, une en 360 pixels, une autre en 480 pixels autour. Les sanciels et envoie aux sièges. Quand le réseau tombent en pain, rien n'est perdu. Les résultats attendent dans une scie d'un. sur le disque comme l'ennêtre dans une boîte, dès que la connexion revienne, il part un par un et la s'y agirait au soir sans doublant. Voici quelques chiffres à retenir, le système proté environ 2, 3 bégabil par seconde, une coupe de 2 minutes représentent le poids français, mais à octet de donner en retard. Avec un début de 5 mégabil par seconde, on ne va pas j'ai dû à peu près 100 secondes. et à utiliser sur les premiers utilisors, plusieurs outils. Donc, pour isoler les programmes, inséible pour installer les machines automatiquement, pour monter, et faire un poulet musul, et puis, je peux reposer la transcription. Le professeur garantira la connexion avec une commande appulée Ticin. Puis, observera comment le système sera trappé. Le jour de la démonstration, tout doit être rédemainé en quelques minutes. Enfin, il faut me suivre tout cela. avec précision. On retrouve, on relève la la danse, la mémoire utilisée le processeur et les négés consomment. Un tableau de bois permet de voir un direct ce qui se passe, même pendant une panne. Une fonctionnalité qui n'est pas mesurée, ne couvre rien. Peut-être des manches à échec dans l'Afrique ou en connaissance et parfois les régulières à l'hôpital à l'avoir. Je suis né à Coralbe en plan, une station de radio à Boïan. Boïan profiter. ni mith i'r, ni'r, ni'r, ni'r, ni'r, ni'r, ni'r, ni'r, ni'r, ni'r, ni'r, ni'r, ni'r, ni'r, ni'r, ni'r, ni'r, ni'r, ni'r, ni'r. Now we will switch to English. The Edge Machine analyzes the visualochial and sense only useful results to the cloud. If the network connection drops for two minutes, the system keeps everything in a buffer and send it later on. Latency, memory and energy are crucial at every step. so major cities in Cameroon. The goal is simple. Save bandwidth. Stay reliable and complete with numbers. Thank you for your attention. Thank you for listening."
+}
