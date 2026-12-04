@@ -329,6 +329,8 @@ Ordres de grandeur (hypothèses : 360p ≈ 0,8 Mbit/s, 480p ≈ 1,5 Mbit/s) : co
 | Forme | Règles simples et lisibles | Modèle appris | Explicable et mesurable |
 | Énergie | Comparer « Edge » vs « brut + Cloud » ; critère possible après D8 | — | Inconnu sans mesure |
 
+**À reprendre** (venu de la révision de D7 du 2026-12-04) : fixer le **seuil de retard cumulé** au-delà duquel l'Edge saute le brouillon et marque les blocs « à transcrire au Cloud » ; mesurer le levier « **brouillon sur l'Edge seulement pendant une coupure** ».
+
 ### D7 — Traitement : modèles et outils (2026-11-18)
 
 | Point | Décision | Options écartées | Raison |
@@ -372,7 +374,7 @@ Proposée dans la PR #47, validée par Luciano le 2026-12-04 avec des amendement
 | Modèle Cloud | Choisi par mesure (S0-1 ter) entre medium et large-v3-turbo, selon la règle écrite avant le test dans le README de [S0-1 bis](../spikes/s0-1b-whisper-corrections/README.md) | Choix tranché par la mesure |
 
 **Effets déclarés**
-- Audio envoyé au Cloud : ≈ 1 % du volume vidéo (hypothèse : audio compressé, par exemple ≈ 24 kbit/s en Opus, face à 2,32 Mbit/s de vidéo mesurés dans S0-4 ; envoyé brut en PCM 16 kHz mono, il ferait ≈ 256 kbit/s, soit ≈ 11 %).
+- Audio envoyé au Cloud : **compressé en Opus, ≈ 24 kbit/s**, soit ≈ 1 % du volume vidéo (2,32 Mbit/s mesurés dans S0-4). Envoyé brut (PCM 16 kHz mono, ≈ 256 kbit/s), il ferait ≈ 11 % du volume vidéo. (Opus : format de compression audio libre, efficace pour la voix.)
 - Pendant une coupure, les sous-titres restent au niveau brouillon : **dégradation déclarée**.
 - Comparaison juste : Cloud-only et Edge-first ont la même version finale (même modèle au Cloud) ; remplace la ligne « Comparaison juste » du tableau ci-dessus.
 - Edge-first paie deux transcriptions (brouillon + version finale) : **coût énergétique déclaré**, à mesurer (D8).

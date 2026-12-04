@@ -121,7 +121,16 @@ La clause « non concluant » ne s'applique pas : avec le réglage par défaut, 
 
 Mesures faites par script le 2026-12-04, sur la même machine (Xeon Platinum 8573C, 2 vCPU = 1 cœur, 2 fils matériels), au commit `5ee4509` : `run_temperature.sh` puis `run_cloud.sh`. Modèles épinglés : small `Systran/faster-whisper-small@536b066`, medium `Systran/faster-whisper-medium@08e178d`, large-v3-turbo `dropbox-dash/faster-whisper-large-v3-turbo@0a363e9` (nom actuel du dépôt `mobiuslabsgmbh/faster-whisper-large-v3-turbo` utilisé par faster-whisper ; licence MIT). Données brutes : `results/cloud/` et `results/temperature/`.
 
-**Pas de conclusion avant l'écoute à l'aveugle.** Les résumés de `results/` sont calculés sur les références actuelles, non vérifiées.
+Règle complétée (5 passages sur C1) : le Codespace a redémarré à 12:20 UTC sur un autre processeur (Xeon Platinum **8370C**, 2 vCPU = 1 cœur, 2 fils matériels). Le passage de `run_cloud.sh` sur C1 (8573C) ne remplit donc pas la condition « même machine » : les 5 passages sont refaits sur le 8370C par `run_cloud_reps.sh` (`results/cloud_reps/`). C6 et C9 gardent leur passage unique du 8573C, hors décision ; leurs vitesses ne se comparent pas à celles de C1.
+
+**Pas de conclusion avant l'écoute à l'aveugle.** Les résumés de `results/` sont calculés sur les références actuelles, non vérifiées. Après l'écoute : `python rescore.py --rule cloud`.
+
+### Limites de S0-1 ter
+
+- **Bloc 5 de C1, à deux langues** : il contient la fin du passage français puis le début du passage anglais. La langue est choisie une fois par bloc entre fr et en : les deux modèles Cloud choisissent l'anglais (medium : p_fr 0,03 contre p_en 0,07 ; large-v3-turbo : 0,46 contre 0,51) et transcrivent la partie française en anglais, ce qui pèse sur le WER de C1. La règle est appliquée sans changement ; c'est la limite « langue dominante » de D1 bis. Expérience séparée : issue #48 (détection au fil du bloc avec `multilingual=True` contre langue imposée), règle écrite avant de mesurer.
+- **« vCPU pour 2 flux »** : mesuré sur 2 vCPU qui partagent un seul cœur physique (2 fils matériels). Ce chiffre ne se transpose pas tel quel à une VM Cloud dont les vCPU seraient de vrais cœurs, ni d'un processeur à l'autre.
+- **Écoute pas totalement à l'aveugle** : les corrections supposées des références restent visibles dans les PR #42 et #47, dans la partie S0-1 bis de ce README et dans l'historique git. La seule protection est la consigne donnée au binôme (n'ouvrir que `ecoute/FICHE-aveugle.md` et `ecoute/ecoute.tsv`).
+- Un seul passage pour C6 et C9, sur une autre machine que les 5 passages de C1.
 
 ## Résultat
 
@@ -181,7 +190,7 @@ Small, beam 1, sans noms propres, sur C1, avec 1 fil puis 2 fils, en deux passag
 | 2 | 0,35 ; 0,36–0,37 | 22,7–22,8 | 1,10 |
 
 - **Un 2e fil n'accélère pas Whisper** : même temps réel par bloc (≈ 10,5 s), et 10 % de CPU en plus.
-- Explication probable : le Codespace du 4 décembre a tourné sur un autre processeur (Xeon Platinum **8573C**) dont les 2 vCPU sont **1 cœur physique avec 2 fils matériels** (hyperthreading : les deux fils se partagent les mêmes unités de calcul ; `results/threads/machine.txt`). La topologie de la machine du 1er décembre (8370C) n'a pas été notée.
+- Explication probable : le Codespace du 4 décembre a tourné sur un autre processeur (Xeon Platinum **8573C**) dont les 2 vCPU sont **1 cœur physique avec 2 fils matériels** (hyperthreading : les deux fils se partagent les mêmes unités de calcul ; `results/threads/machine.txt`). La topologie de la machine du 1er décembre (8370C) n'a pas été notée ; une autre instance 8370C, le 4 décembre après-midi, a elle aussi 2 fils matériels par cœur (`results/cloud_reps/machine.txt`), ce qui rend probable la même situation le 1er décembre, sans le prouver.
 - **Le temps dépend de la machine** : la transcription est identique au mot près à celle de la campagne, mais les blocs prennent ≈ 10,5 s sur le 8573C contre ≈ 14,3 s sur le 8370C (médiane 0,35 contre 0,48). Les mesures de vitesse ne se comparent que sur la même machine ; les VM de démo devront être mesurées elles-mêmes.
 
 ### Budget CPU d'un Edge à 2 vCPU pour un flux C1 (estimation, pas une mesure en parallèle)
