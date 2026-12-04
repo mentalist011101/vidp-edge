@@ -2,7 +2,7 @@
 
 Sprints d'une semaine, à partir du lundi 23 novembre 2026. La date limite du projet n'est pas encore connue : **les dates sont indicatives, l'ordre des sprints fait foi.**
 
-Répartition : **Luciano** ([mentalist011101](https://github.com/mentalist011101)) porte les tâches complexes ; **esmirida** ([esmirida](https://github.com/esmirida)) prend des tâches plus légères et relit les PR de Luciano. La relecture est une vraie tâche : c'est ce qui permet à chacun de comprendre tout le système et de le présenter à la démo.
+Répartition : **Luciano** ([mentalist011101](https://github.com/mentalist011101)) porte les tâches complexes ; **esmirida** ([esmirida](https://github.com/esmirida)) prend des tâches plus légères. **Luciano approuve et fusionne toutes les PR.** Le binôme est encouragé à lire les PR de Luciano pour comprendre le système et pouvoir le présenter à la démo, sans que ce soit bloquant.
 
 Chaque ligne correspond à une issue GitHub, rangée dans le jalon du sprint.
 
@@ -105,4 +105,4 @@ Chaque ligne correspond à une issue GitHub, rangée dans le jalon du sprint.
 
 | ID | Tâche | Responsable | Critère de fin |
 |---|---|---|---|
-| R-1 | Relire chaque PR de Luciano : poser des questions, tester la branche, approuver | esmirida | Aucune PR fusionnée sans relecture |
+| R-1 | Lire les PR de Luciano et poser ses questions en commentaire (non bloquant) | esmirida | Le binôme sait expliquer chaque partie du système à la démo |
