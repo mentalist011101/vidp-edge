@@ -92,6 +92,12 @@ Notions :
 - Adopté si le bloc le plus lent devient plus rapide sur au moins 2 vidéos sur 3 ET si le WER de C1 ne monte pas de plus de 2 points.
 - Non concluant si, avec le réglage par défaut, aucun segment n'a une température > 0 (le champ temperature de chaque segment est enregistré) : on garde alors le réglage par défaut.
 
+### État de S0-1 ter (2026-12-04)
+
+Mesures faites par script le 2026-12-04, sur la même machine (Xeon Platinum 8573C, 2 vCPU = 1 cœur, 2 fils matériels), au commit `5ee4509` : `run_temperature.sh` puis `run_cloud.sh`. Modèles épinglés : small `Systran/faster-whisper-small@536b066`, medium `Systran/faster-whisper-medium@08e178d`, large-v3-turbo `dropbox-dash/faster-whisper-large-v3-turbo@0a363e9` (nom actuel du dépôt `mobiuslabsgmbh/faster-whisper-large-v3-turbo` utilisé par faster-whisper ; licence MIT). Données brutes : `results/cloud/` et `results/temperature/`.
+
+**Pas de conclusion avant l'écoute à l'aveugle.** Les résumés de `results/` sont calculés sur les références actuelles, non vérifiées.
+
 ## Résultat
 
 Campagne principale mesurée le 2026-12-01 dans un Codespace à 2 vCPU (Intel Xeon Platinum 8370C, 8 Go), faster-whisper 1.2.1 / CTranslate2 4.9.1, int8, 2 fils. Données brutes : `results/<vidéo>/<configuration>.json` (temps réel, temps CPU, langue, probabilités fr/en et texte par bloc), résumé complet : [`results/summary.md`](results/summary.md).
