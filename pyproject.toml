@@ -3,6 +3,32 @@ name = "vidp-edge"
 version = "0.1.0"
 description = "Pipeline vidéo adaptatif Edge–Cloud (projet Cloud Computing, ENSPY)"
 requires-python = ">=3.11"
+# Dépendances communes aux deux rôles (paquet common, API HTTP de chaque service).
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn>=0.32",
+    "pydantic-settings>=2.6",
+]
+
+# Groupes optionnels par rôle : chaque image n'installe que le sien (uv sync --extra edge).
+[project.optional-dependencies]
+edge = []  # faster-whisper arrive avec la branche son (S1-3)
+cloud = [
+    "psycopg[binary]>=3.2",
+]
+
+# Outils de développement : installés en local et en CI, jamais dans les images.
+[dependency-groups]
+dev = [
+    "httpx>=0.27",
+    "pytest>=8.3",
+    "ruff>=0.8",
+]
+
+[tool.uv]
+# Le projet n'est pas construit en paquet : les services tournent depuis leurs sources
+# (PYTHONPATH), ce qui permet à chaque image de ne copier que common/ et son rôle.
+package = false
 
 [tool.ruff]
 line-length = 100
@@ -16,3 +42,4 @@ select = ["E", "F", "W", "I", "B", "UP", "S"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]
