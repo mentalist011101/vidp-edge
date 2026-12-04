@@ -63,6 +63,13 @@ def main() -> None:
     parser.add_argument("--hotwords", choices=["on", "off"], required=True)
     parser.add_argument("--blocks", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--revision", default=None, help="révision (commit) du dépôt du modèle")
+    parser.add_argument(
+        "--temperature",
+        choices=["default", "0"],
+        default="default",
+        help="default : 0 puis 0,2… 1,0 en cas d'échec ; 0 : jamais de nouvelle tentative",
+    )
     parser.add_argument(
         "--threads", type=int, default=os.cpu_count() or 1, help="fils CPU de Whisper"
     )
@@ -75,7 +82,14 @@ def main() -> None:
 
     threads = args.threads
     t0 = time.perf_counter()
-    model = WhisperModel(args.model, device="cpu", compute_type="int8", cpu_threads=threads)
+    model = WhisperModel(
+        args.model,
+        device="cpu",
+        compute_type="int8",
+        cpu_threads=threads,
+        revision=args.revision,
+    )
+    temperature_kw = {} if args.temperature == "default" else {"temperature": 0.0}
     load_s = time.perf_counter() - t0
 
     rows, texts = [], []
@@ -94,6 +108,7 @@ def main() -> None:
             vad_filter=True,
             condition_on_previous_text=False,
             hotwords=hotwords,
+            **temperature_kw,
         )
         segs = list(segments)  # générateur : la transcription a lieu ici
         elapsed, cpu = time.perf_counter() - start, cpu_seconds() - cpu0
@@ -114,6 +129,19 @@ def main() -> None:
                 "free_language_prob": round(free_prob, 3),
                 "avg_logprob": round(avg_logprob, 3) if avg_logprob is not None else None,
                 "text": text,
+                # détail par segment : température finalement utilisée (> 0 = nouvelle
+                # tentative après un échec), taux de compression, probabilité moyenne
+                "segments": [
+                    {
+                        "start": round(seg.start, 2),
+                        "end": round(seg.end, 2),
+                        "temperature": seg.temperature,
+                        "compression_ratio": round(seg.compression_ratio, 3),
+                        "avg_logprob": round(seg.avg_logprob, 3),
+                        "no_speech_prob": round(seg.no_speech_prob, 3),
+                    }
+                    for seg in segs
+                ],
             }
         )
         texts.append(text)
@@ -128,6 +156,8 @@ def main() -> None:
         "model": args.model,
         "beam": args.beam,
         "hotwords": hotwords,
+        "revision": args.revision,
+        "temperature": args.temperature,
         "settings": {
             "allowed_languages": list(ALLOWED_LANGUAGES),
             "vad_filter": True,
