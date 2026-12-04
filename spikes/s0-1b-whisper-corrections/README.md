@@ -92,6 +92,20 @@ Notions :
 - Adopté si le bloc le plus lent devient plus rapide sur au moins 2 vidéos sur 3 ET si le WER de C1 ne monte pas de plus de 2 points.
 - Non concluant si, avec le réglage par défaut, aucun segment n'a une température > 0 (le champ temperature de chaque segment est enregistré) : on garde alors le réglage par défaut.
 
+### Résultat du test temperature=0 (2026-12-04)
+
+**Non adopté selon la règle** : le bloc le plus lent devient plus rapide sur **1 vidéo sur 3** seulement (C6). On garde le réglage par défaut (température 0, puis 0,2… 1,0 en cas d'échec). Mesuré sur le Xeon 8573C, 2 passages alternés, données brutes dans `results/temperature/`, résumé dans [`results/temperature/summary.md`](results/temperature/summary.md).
+
+| Vidéo | Bloc le plus lent, `temperature=0` (passages 1 ; 2) | Bloc le plus lent, défaut (passages 1 ; 2) | Plus rapide avec 0 ? | Segments repris à température > 0 (défaut) |
+|---|---|---|---|---|
+| C1 | 12,0 ; 12,2 s | 11,9 ; 12,1 s | non | 1 sur 45 (bloc 6, 0,2) |
+| C6 | 14,0 ; 14,3 s | 25,8 ; 23,4 s | oui | 1 sur 45 (bloc 6, 0,6 puis 0,4) |
+| C9 | 11,8 ; 11,8 s | 11,7 ; 11,5 s | non | 0 sur 41 |
+
+La clause « non concluant » ne s'applique pas : avec le réglage par défaut, des segments sont repris à une température > 0 sur C1 et C6. WER de C1 : 28,4 % avec `temperature=0` contre 29,0 % et 29,2 % par défaut (pas de hausse) ; le critère de vitesse suffit à écarter le réglage.
+
+**Observation** : sur C6, sans repli de température, small **boucle** sur le bloc 6 (« I'll die. I'll die. … », 32 segments, taux de compression 7,7) et le WER de C6 passe de **24,0 % à 40,5 %**. Le repli détecte la boucle et recommence le passage avec plus de hasard : il **protège contre les boucles**. Les blocs lents qu'il provoque (jusqu'à 26 s) sont absorbés par le budget de 15 s par bloc de la révision de D7 (au-delà, le brouillon est abandonné quand le WAN est disponible).
+
 ### État de S0-1 ter (2026-12-04)
 
 Mesures faites par script le 2026-12-04, sur la même machine (Xeon Platinum 8573C, 2 vCPU = 1 cœur, 2 fils matériels), au commit `5ee4509` : `run_temperature.sh` puis `run_cloud.sh`. Modèles épinglés : small `Systran/faster-whisper-small@536b066`, medium `Systran/faster-whisper-medium@08e178d`, large-v3-turbo `dropbox-dash/faster-whisper-large-v3-turbo@0a363e9` (nom actuel du dépôt `mobiuslabsgmbh/faster-whisper-large-v3-turbo` utilisé par faster-whisper ; licence MIT). Données brutes : `results/cloud/` et `results/temperature/`.
