@@ -56,14 +56,17 @@ pip install -r requirements-convert.txt && ./convert_smallfr.sh
 python summarize.py --results results --references references    # recalcule le résumé
 ```
 
-## Fiche d'écoute (références à vérifier)
+## Fiche d'écoute à l'aveugle (références à vérifier)
 
-Les références ont été corrigées sans écoute dans S0-1. Le dossier `ecoute/` permet au binôme de les vérifier à l'oreille, puis de recalculer le WER **sans relancer Whisper** :
+Les références ont été corrigées sans écoute dans S0-1. Le binôme les vérifie à l'oreille, **à l'aveugle** : il ne voit ni la référence actuelle, ni nos corrections, ni ce que les modèles ont transcrit. Aucune nouvelle vidéo n'est enregistrée.
 
-- [`ecoute/FICHE.md`](ecoute/FICHE.md) : 19 passages douteux de C1, C6 et C9, avec l'heure dans la vidéo, la référence actuelle, le texte écrit d'origine et les transcriptions medium et small correspondantes, plus la marche à suivre ;
-- `ecoute/ecoute.tsv` : la même liste, avec une colonne `entendu` à remplir ;
-- `rescore.py` : applique les lignes `entendu` remplies aux références (en mémoire), puis recalcule le WER et la règle à partir des transcriptions enregistrées (`results/`, ou `--results ../s0-1-whisper-cpu/results` pour S0-1) ;
-- `ecoute/diag/*.json` : transcriptions de diagnostic horodatées (medium, français imposé, `ecoute/transcribe_diag.py`), qui servent seulement à situer les passages ; `ecoute/make_sheet.py` régénère la fiche.
+**Pour le binôme : seulement [`ecoute/FICHE-aveugle.md`](ecoute/FICHE-aveugle.md) (marche à suivre et heures) et `ecoute/ecoute.tsv` (colonne `entendu` à remplir, toutes les lignes).** Ne pas ouvrir les autres fichiers avant d'avoir fini.
+
+Pour l'analyse, après l'écoute :
+- `python rescore.py` recalcule le WER à partir des transcriptions enregistrées, **sans relancer Whisper**. Il applique la règle Edge (S0-1, S0-1 bis) ; avec `--results ../s0-1-whisper-cpu/results`, il traite S0-1 ; avec `--results results/cloud --rule cloud`, il applique la règle Cloud de S0-1 ter. Tant qu'une ligne de `ecoute.tsv` est vide, il affiche « écoute incomplète : ne pas conclure ».
+- `ecoute/passages.tsv` (interne) : pour chaque passage, l'extrait de la référence actuelle, le statut (corrigé ou laissé) et la même portion dans le texte écrit d'origine.
+- `ecoute/FICHE.md` : fiche complète, avec références et transcriptions medium et small, pour l'analyse.
+- `ecoute/diag/*.json` : transcriptions horodatées (medium, français imposé, `ecoute/transcribe_diag.py`), qui servent seulement à trouver l'heure des passages. `python ecoute/make_sheet.py [--blind] [--write-tsv]` régénère les fiches et `ecoute.tsv` (sans jamais écraser des réponses).
 
 ## S0-1 ter — modèle Cloud et `temperature=0` (règles écrites avant la mesure, 2026-12-04)
 

@@ -1,17 +1,23 @@
-"""Génère la fiche d'écoute (ecoute/FICHE.md) à partir de ecoute/ecoute.tsv.
+"""Génère les fiches d'écoute à partir de ecoute/passages.tsv.
 
 Usage :
-    python ecoute/make_sheet.py
+    python ecoute/make_sheet.py              # FICHE.md : fiche complète (pas pour le binôme)
+    python ecoute/make_sheet.py --blind      # FICHE-aveugle.md : la seule fiche du binôme
+    python ecoute/make_sheet.py --write-tsv  # crée ecoute.tsv (refuse d'écraser des réponses)
 
-Pour chaque passage douteux : horodatage dans la vidéo (d'après la transcription medium,
-langue française imposée, ecoute/diag/<vidéo>.json), référence actuelle, texte écrit
-d'origine, et les passages correspondants des transcriptions medium et small (faisceau 5,
-résultats de S0-1 bis). Le rapprochement est approximatif (recherche de la fenêtre de mots
-la plus ressemblante) : l'horodatage sert à retrouver le passage, pas à le mesurer.
+`passages.tsv` (interne) : id, vidéo, statut, extrait de la référence actuelle, même portion
+dans le texte écrit d'origine. L'heure de chaque passage dans la vidéo vient de la
+transcription medium, langue française imposée (ecoute/diag/<vidéo>.json). Le rapprochement
+est approximatif (fenêtre de mots la plus ressemblante) : l'heure sert à retrouver le
+passage (± 5 s), pas à le mesurer.
+
+La fiche à l'aveugle ne montre que l'heure et le texte écrit d'origine : ni la référence
+actuelle, ni le statut, ni les transcriptions des modèles.
 """
 
 from __future__ import annotations
 
+import argparse
 import csv
 import difflib
 import json
@@ -21,10 +27,11 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 SPIKE = HERE.parent
 SMALL_CONFIG = "small_beam5"
-MARGIN_WORDS = 0  # la cible contient déjà le contexte
 MIN_SCORE = 0.5  # en dessous : passage absent de la transcription
 BLOCK_S = 30.0
 CONTEXT_WORDS = 4  # mots de la référence ajoutés autour d'un extrait pour le retrouver
+VIDEOS = ("C1", "C6", "C9")
+TSV_FIELDS = ["id", "video", "heure", "texte_ecrit", "entendu"]
 
 
 def words(text: str) -> list[str]:
@@ -57,44 +64,14 @@ def search_target(reference: str, passage: str) -> list[str]:
     return before + words(passage) + after
 
 
-def excerpt(hyp: list[str], start: int, end: int) -> str:
-    a, b = max(0, start - MARGIN_WORDS), min(len(hyp), end + MARGIN_WORDS)
-    return " ".join(hyp[a:b])
-
-
 def mmss(seconds: float) -> str:
     return f"{int(seconds // 60)}:{int(seconds % 60):02d}"
 
 
-def main() -> None:
-    with (HERE / "ecoute.tsv").open(encoding="utf-8") as f:
-        rows = list(csv.DictReader(f, delimiter="\t"))
-
-    out = [
-        "# Fiche d'écoute — références de WER (S0-1 et S0-1 bis)",
-        "",
-        "Générée par `ecoute/make_sheet.py`. **But** : vérifier à l'oreille ce qui a vraiment été "
-        "dit dans les passages où la référence est douteuse. Les références ont été corrigées "
-        "sans écoute (S0-1) ; une erreur de référence compte comme une erreur du modèle.",
-        "",
-        "**Comment faire**",
-        "1. Ouvrir la vidéo (dossier Drive des vidéos de test, voir `donnees/videos/` ; "
-        "vérifier son SHA-256) et aller à l'horodatage indiqué (± 5 s : il vient d'une "
-        "transcription automatique).",
-        "2. Écouter le passage, deux fois si besoin, **sans regarder d'abord les transcriptions**.",
-        "3. Écrire ce qui est entendu, mot pour mot (hésitations et reprises comprises), dans la "
-        "colonne `entendu` de `ecoute/ecoute.tsv`, pour la même ligne (`id`). Laisser vide si la "
-        "référence actuelle est exacte. Écrire `?` si c'est inaudible.",
-        "4. Lancer `python rescore.py` (et `python rescore.py --results "
-        "../s0-1-whisper-cpu/results` pour S0-1) : le WER est recalculé à partir des "
-        "transcriptions enregistrées, sans relancer Whisper.",
-        "",
-        "Statut : **corrigé** = la référence s'écarte déjà du texte écrit (correction faite sans "
-        "écoute) ; **laissé** = la référence suit le texte écrit, mais les modèles entendent "
-        "autre chose.",
-        "",
-    ]
-    for video in ("C1", "C6", "C9"):
+def locate(rows: list[dict]) -> dict[str, dict[str, str]]:
+    """Pour chaque passage : heure, extrait medium, extrait small."""
+    found: dict[str, dict[str, str]] = {}
+    for video in VIDEOS:
         segs = json.loads((HERE / "diag" / f"{video}.json").read_text(encoding="utf-8"))
         med_words: list[str] = []
         med_time: list[float] = []
@@ -106,13 +83,6 @@ def main() -> None:
         small = json.loads(
             (SPIKE / "results" / video / f"{SMALL_CONFIG}.json").read_text(encoding="utf-8")
         )
-        out += [
-            f"## {video}",
-            "",
-            "| id | Heure (vidéo) | Statut | Référence actuelle | Texte écrit d'origine "
-            "| medium (fr imposé) | small, faisceau 5 (S0-1 bis) |",
-            "|---|---|---|---|---|---|---|",
-        ]
         for r in (r for r in rows if r["video"] == video):
             target = search_target(reference, r["reference"])
             a, b, _ = best_window(target, med_words)
@@ -121,19 +91,126 @@ def main() -> None:
             near = small["blocks"][max(0, b0 - 1) : b0 + 2]
             small_words = words(" ".join(blk["text"] for blk in near))
             sa, sb, score = best_window(target, small_words)
-            small_text = (
-                excerpt(small_words, sa, sb)
+            found[r["id"]] = {
+                "heure": mmss(med_time[a]),
+                "medium": " ".join(med_words[a:b]),
+                "small": " ".join(small_words[sa:sb])
                 if score >= MIN_SCORE
-                else "(absent de la transcription small)"
-            )
+                else "(absent de la transcription small)",
+            }
+    return found
+
+
+def full_sheet(rows: list[dict], found: dict) -> list[str]:
+    out = [
+        "# Fiche d'écoute complète — NE PAS OUVRIR AVANT D'AVOIR FINI L'ÉCOUTE",
+        "",
+        "Cette fiche montre les références actuelles et ce que les modèles ont transcrit. "
+        "Elle sert à l'analyse, après l'écoute. Le binôme utilise seulement "
+        "[`FICHE-aveugle.md`](FICHE-aveugle.md) et `ecoute.tsv`.",
+        "",
+        "Statut : **corrigé** = la référence s'écarte déjà du texte écrit (correction faite "
+        "sans écoute) ; **laissé** = la référence suit le texte écrit, mais les modèles "
+        "entendent autre chose.",
+        "",
+    ]
+    for video in VIDEOS:
+        out += [
+            f"## {video}",
+            "",
+            "| id | Heure | Statut | Référence actuelle | Texte écrit d'origine "
+            "| medium (fr imposé) | small, faisceau 5 (S0-1 bis) |",
+            "|---|---|---|---|---|---|---|",
+        ]
+        for r in (r for r in rows if r["video"] == video):
+            f = found[r["id"]]
             out.append(
-                f"| {r['id']} | {mmss(med_time[a])} | {r['statut']} | {r['reference']} "
-                f"| {r['texte_ecrit']} | {excerpt(med_words, a, b)} "
-                f"| {small_text} |"
+                f"| {r['id']} | {f['heure']} | {r['statut']} | {r['reference']} "
+                f"| {r['texte_ecrit']} | {f['medium']} | {f['small']} |"
             )
         out.append("")
-    (HERE / "FICHE.md").write_text("\n".join(out), encoding="utf-8")
-    print(f"{HERE / 'FICHE.md'} : {len(rows)} passages")
+    return out
+
+
+def blind_sheet(rows: list[dict], found: dict) -> list[str]:
+    out = [
+        "# Fiche d'écoute à l'aveugle — références de WER",
+        "",
+        "**But** : noter ce qui a vraiment été dit dans quelques passages des vidéos de test. "
+        "Ces notes deviennent la référence du WER (taux d'erreur sur les mots).",
+        "",
+        "**N'ouvre pas** `FICHE.md`, `passages.tsv`, `references/` ni `results/` avant d'avoir "
+        "fini : ils montrent ce que nous avons supposé et ce que les modèles ont entendu, et "
+        "cela influencerait ton écoute.",
+        "",
+        "**Marche à suivre**",
+        "1. Ouvre la vidéo dans le dossier Drive des vidéos de test (lien dans "
+        "`donnees/videos/`). Vérifie son SHA-256 si tu l'as téléchargée.",
+        "2. Va à l'heure indiquée. Elle est approximative (± 5 s) : écoute un peu avant.",
+        "3. Écoute la phrase, deux fois si besoin. Le texte écrit d'origine sert seulement à "
+        "repérer **de quel mot à quel mot** noter : ce qui a été dit peut être différent.",
+        "4. Dans `ecoute.tsv`, colonne `entendu`, ligne du même `id` : écris ce que tu "
+        "entends **pour cette portion seulement**, mot pour mot, hésitations et reprises "
+        "comprises (par exemple « on retrouve, on relève »), nombres en lettres. "
+        "**Remplis toutes les lignes**, même si tu entends exactement le texte écrit "
+        "(recopie-le alors). Écris `?` si c'est inaudible.",
+        "5. Ne modifie aucune autre colonne. Pousse `ecoute.tsv` sur la branche, ou envoie-le "
+        "à Luciano.",
+        "",
+    ]
+    for video in VIDEOS:
+        out += [
+            f"## {video}",
+            "",
+            "| id | Heure dans la vidéo | Texte écrit d'origine (portion à noter) |",
+            "|---|---|---|",
+        ]
+        for r in (r for r in rows if r["video"] == video):
+            out.append(f"| {r['id']} | {found[r['id']]['heure']} | {r['texte_ecrit']} |")
+        out.append("")
+    return out
+
+
+def write_tsv(rows: list[dict], found: dict) -> None:
+    path = HERE / "ecoute.tsv"
+    if path.exists():
+        with path.open(encoding="utf-8") as f:
+            if any((r.get("entendu") or "").strip() for r in csv.DictReader(f, delimiter="\t")):
+                raise SystemExit("ecoute.tsv contient déjà des réponses : refus de l'écraser.")
+    with path.open("w", encoding="utf-8", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=TSV_FIELDS, delimiter="\t", lineterminator="\n")
+        w.writeheader()
+        for r in rows:
+            w.writerow(
+                {
+                    "id": r["id"],
+                    "video": r["video"],
+                    "heure": found[r["id"]]["heure"],
+                    "texte_ecrit": r["texte_ecrit"],
+                    "entendu": "",
+                }
+            )
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--blind", action="store_true", help="écrire FICHE-aveugle.md")
+    parser.add_argument("--write-tsv", action="store_true", help="créer ecoute.tsv")
+    args = parser.parse_args()
+
+    with (HERE / "passages.tsv").open(encoding="utf-8") as f:
+        rows = list(csv.DictReader(f, delimiter="\t"))
+    found = locate(rows)
+    if args.write_tsv:
+        write_tsv(rows, found)
+        print(f"{HERE / 'ecoute.tsv'} : {len(rows)} lignes")
+    name, lines = (
+        ("FICHE-aveugle.md", blind_sheet(rows, found))
+        if args.blind
+        else ("FICHE.md", full_sheet(rows, found))
+    )
+    (HERE / name).write_text("\n".join(lines), encoding="utf-8")
+    print(f"{HERE / name} : {len(rows)} passages")
 
 
 if __name__ == "__main__":
