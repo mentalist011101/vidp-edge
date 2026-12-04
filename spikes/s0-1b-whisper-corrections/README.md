@@ -86,6 +86,17 @@ Notions :
 - La vitesse est rapportée, pas décisive : secondes de CPU par minute d'audio, temps par bloc, mémoire maximale, modèle du processeur, et nombre de vCPU nécessaires pour 2 flux (2 × s CPU par min / 60). Pas de seuil tant que la taille de la VM Cloud n'est pas connue.
 - Si aucun candidat ne passe : rapporter les chiffres et s'arrêter.
 
+### Règle complétée le 2026-12-04 après une première mesure, avant l'écoute
+
+Pourquoi : la première mesure a montré que le WER d'un passage est **en partie aléatoire**. Quand un essai de décodage est jugé mauvais, faster-whisper recommence avec une part de hasard (repli de température) ; deux passages identiques peuvent donc donner des textes différents. Or les deux candidats sont proches du seuil sur C1, et D10 prévoit au moins 5 répétitions. Complément décidé par Luciano, écrit avant l'écoute et avant toute nouvelle mesure ; la règle ci-dessus n'est pas modifiée.
+
+- 5 passages sur C1 pour medium et pour large-v3-turbo, alternés (medium, turbo, medium…), même machine, même commit ; le passage déjà fait compte comme le premier s'il a été fait dans les mêmes conditions, sinon refaire les 5.
+- WER de décision = médiane des 5 passages, sur les références après écoute. Rapporter le min et le max ; si l'intervalle min–max contient 20 %, l'écrire dans le résultat.
+- C6 et C9 : un passage, rapportés hors décision.
+- Passage marqué « ? » dans la colonne entendu : la référence de ce passage devient le texte écrit d'origine. Rapporter le nombre de « ? » par vidéo.
+
+(La **médiane** de 5 valeurs est celle du milieu une fois rangées : un passage exceptionnellement bon ou mauvais ne la déplace pas.)
+
 ### Règle du test temperature=0 (Edge, small faisceau 1 sans noms propres)
 
 - Comparer temperature=0 et le réglage par défaut, en 2 passages alternés sur la même machine, sur C1, C6 et C9.
