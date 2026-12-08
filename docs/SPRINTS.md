@@ -54,6 +54,7 @@ Chaque ligne correspond à une issue GitHub, rangée dans le jalon du sprint.
 | S2-3 | Paliers de dégradation, rattrapage depuis l'original, conservation des originaux (protection, suppression, refus visible) | Luciano | D4 | Lien plus lent que la production : paliers activés puis rattrapage |
 | S2-4 | Tests de panne : coupure de 2 min, confirmation perdue, coupure pendant une écriture | Luciano | D4, D10 | Tests automatisés verts ; pertes = 0 |
 | S2-5 | Export des sous-titres en SRT et WebVTT (point d'API + bouton sur la page) | esmirida | D11 | Fichiers exportés valides, lus par un lecteur vidéo |
+| S2-6 | Banc d'essai k3s dans k3d avec une charge témoin (D6, règle dans `spikes/s2-6-banc-k3s/`), KubeEdge mesuré en repli si k3s échoue ; confirmation sur VM dès qu'il y en a | Luciano | D6, D10 | Décision tranchée selon la règle écrite à l'avance ; si la confirmation sur VM échoue, D6 rouvert |
 
 ### Sprint 3 — Politique adaptative et traitement au Cloud
 
@@ -89,7 +90,7 @@ Chaque ligne correspond à une issue GitHub, rangée dans le jalon du sprint.
 | ID | Tâche | Responsable | Lien | Critère de fin |
 |---|---|---|---|---|
 | S6-1 | Script d'essai unique (phases, `tc`, charge, export) et analyse (percentiles, bootstrap par essai, différences) | Luciano | D10 | Un essai complet se lance et s'analyse en une commande |
-| S6-2 | Banc d'essai k3s (D6, règle dans `spikes/s6-2-banc-k3s/`), KubeEdge mesuré en repli si k3s échoue ; banc du chiffrement (D9) ; fixation des SLO après le nominal | Luciano | D6, D9, D10 | Décisions tranchées selon les règles écrites à l'avance |
+| S6-2 | Banc du chiffrement (D9) ; fixation des SLO après le nominal (le banc k3s est passé en S2-6 le 2026-12-08) | Luciano | D9, D10 | Décisions tranchées selon les règles écrites à l'avance |
 | S6-3 | Lancer et surveiller les campagnes selon le script ; tenir le cahier d'essais (dates, incidents, anomalies) | esmirida | D10 | Campagnes de priorité 1 complètes, cahier à jour |
 | S6-4 | WER par taille de modèle sur nos vidéos ; effet du VAD sur l'énergie | Luciano | D7, D8 | Résultats avec intervalles |
 
