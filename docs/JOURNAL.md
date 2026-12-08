@@ -444,6 +444,30 @@ Analyse ayant mené à ce choix :
 - Risques de Kubernetes chez nous : trafic de contrôle sur le WAN mesuré ; expulsion des conteneurs d'un nœud injoignable après ~5 min par défaut ; ~1,6 Go pour un serveur k3s.
 - Le banc d'essai devient une section du rapport (mesures et méthodologie).
 
+#### D6 — Révision adoptée (2026-12-04)
+
+Validée par Luciano le 2026-12-04. La version d'origine ci-dessus est gardée pour la trace ; cette révision la remplace là où elles diffèrent.
+
+| Point | Décision | Raison |
+|---|---|---|
+| Orientation | **Alignement sur Kubernetes** | Outil standard et éprouvé : principe de D6 (garder l'outil éprouvé sauf gain démontré d'une alternative). L'attente du professeur pour Kubernetes est une **hypothèse de Luciano, non vérifiée** |
+| Par défaut | **k3s** en **un seul cluster** : serveur au Cloud, agents sur les Edge. k3s est une distribution Kubernetes certifiée et allégée (un seul binaire, moins de mémoire) | Le plus léger des Kubernetes complets ; un seul cluster à administrer |
+| Repli | **KubeEdge**, mesuré **seulement si k3s échoue** à la règle du banc | Conçu pour l'Edge, mais plus complexe et moins documenté |
+| Docker Compose | **Retiré des candidats au déploiement** ; reste l'outil de développement (`docker-compose.dev.yml`) | Non standard pour le déploiement |
+| Règle du banc | Écrite avant toute mesure dans [`spikes/s2-6-banc-k3s/README.md`](../spikes/s2-6-banc-k3s/README.md) : seuils validés par Luciano le 2026-12-04 ; compléments P1 à P7, deux précisions de méthode et amendements A à C validés le 2026-12-08 | Remplace la règle d'origine ci-dessus (seuil de trafic de contrôle désormais rapporté au volume vidéo nominal, plus au débit bridé) |
+| Lieu de la décision (2026-12-08) | **k3d dans le Codespace** (1 serveur, 2 agents), avec une **charge témoin** (un segment factice toutes les 6 s par Edge) ; **confirmation sur VM** dès qu'il y en a ; si elle échoue, D6 est rouvert | Pas de VM pour l'instant ; le Codespace à 2 vCPU ne peut pas faire tourner 3 nœuds et deux pipelines ; le banc teste l'orchestrateur, pas Whisper. Le banc passe ainsi de S6-2 au sprint 2 (S2-6) |
+| Trafic applicatif (2026-12-08) | Le trafic Edge → Cloud de l'application passe par **l'adresse du nœud Cloud et Nginx** (D3, D11), **pas par le réseau des pods** (flannel, le réseau virtuel que k3s tend entre les pods) | Garde le comptage des octets par destination (D8) et le mTLS de bout en bout (D9) ; sépare aussi le trafic de contrôle de Kubernetes du trafic applicatif dans les mesures |
+
+**Risque identifié, à vérifier par la mesure** : pendant une coupure, le Cloud voit l'Edge « injoignable ». Selon le type de déploiement, Kubernetes peut supprimer les conteneurs de l'Edge au retour du réseau (par défaut, un pod d'un nœud injoignable est évincé au bout de ~5 min). Parades à évaluer : DaemonSet, tolérance « unreachable » sans délai, nœud désigné (les pods de l'Edge ne peuvent tourner que sur leur nœud).
+
+**Options écartées**
+
+| Option | Raison |
+|---|---|
+| Un k3s par site (un cluster sur chaque Edge) | Le cerveau Kubernetes (serveur) tournerait sur chaque Edge, déjà chargé ; trois clusters à administrer |
+| KubeEdge d'emblée | Plus complexe, moins documenté ; gardé en repli |
+| Compose en déploiement | Non standard |
+
 ### D8 — Observabilité et énergie (2026-11-20)
 
 | Point | Décision | Options écartées | Raison |
@@ -594,9 +618,9 @@ Résolu : « vidéo 360 » = résolution 360p (et 480p). MQTT n'est pas exigé p
 - **2026-12-01 — Sprint 0** : S0-4 mesuré : préréglage `veryfast` retenu ; hypothèse de D4 confirmée (2,32 Mbit/s au pire) ; source HEVC 1080p trop coûteuse à décoder sur 2 cœurs.
 - **2026-12-01 — Sprint 0** : S0-3 mesuré : bascule 360p/480p par substitution dans la liste 480p validée (option A) avec hls.js dans Chrome et Firefox.
 - **2026-12-01 — Sprint 0** : S0-2 mesuré : `tc` et eBPF fonctionnent dans le Codespace (faux WAN `netns` + `veth`) ; une connexion TCP met ~2 s à reprendre après 10 s de coupure (à prendre en compte dans D3).
-- **2026-12-04 — Sprint 0** : S0-1 bis mesuré (langue fr/en, VAD, noms propres, small affiné en français) : aucune configuration ne passe la règle. Révision de D7 proposée (brouillon sur l'Edge, qualité finale après retranscription au Cloud), non adoptée.
-- **2026-12-04** : révision de D7 adoptée par Luciano (brouillon sur l'Edge, retranscription de tous les blocs au Cloud, seuil de 20 % inchangé, noms propres abandonnés). Modèle Cloud à choisir par S0-1 ter.
+- **2026-12-04** : révision de D6 adoptée par Luciano (alignement sur Kubernetes : k3s en un seul cluster par défaut, KubeEdge en repli, Compose retiré du déploiement) ; règle du banc k3s écrite avant la mesure.
 - **2026-12-04** : D12 — hypothèse de pire cas (2 vCPU et 4 Go par VM, repli sur 3 ou 2 machines, `tc` sur toute la carte réseau de l'Edge, dates indicatives) ; retranscription au Cloud en file d'attente avec retard affiché ; questions au professeur remplacées par ces hypothèses.
 - **2026-12-08** : D12 complété (Ubuntu 24.04 LTS, accès root supposé, aucun accès Internet à la démo, rôle de Terraform) ; risque mémoire au Cloud inscrit, règle de S0-1 ter inchangée, débat dédié ouvert (issue #58).
+- **2026-12-08** : compléments P1 à P6 de la règle du banc k3s validés, avec trois amendements (décision dans k3d confirmée sur VM, charge témoin, trafic applicatif par l'adresse du nœud Cloud et Nginx) ; banc k3s déplacé au sprint 2 (S2-6).
 - **2026-12-08 — Sprint 0** : écoute à l'aveugle des références terminée (19 passages, aucun « ? »). S0-1 ter conclu : **large-v3-turbo retenu pour le Cloud** (WER médian 19,3 % sur C1, 5 passages ; medium 20,9 %, non retenu). Règle Edge recalculée : conclusions de S0-1 et S0-1 bis inchangées.
 - **2026-12-08** : D12 — pistes à évaluer ajoutées pour les trois points hors ligne (notre CA pour la page publique, cosign avec la clé publique seule, machine d'observation comme source de temps) ; ils restent à trancher.
