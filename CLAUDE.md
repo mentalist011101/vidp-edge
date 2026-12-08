@@ -38,7 +38,7 @@ Toutes les décisions d'architecture sont dans [`docs/JOURNAL.md`](docs/JOURNAL.
 | D9 | mTLS Edge ↔ Cloud (notre CA, un certificat par Edge) ; Ansible Vault ; conteneurs non-root en lecture seule ; `tc`/eBPF isolés ; images signées (cosign) et vérifiées, désignées par empreinte |
 | D10 | Protocole : chauffe exclue, ≥ 5 répétitions, bootstrap par essai, essais alternés, définitions écrites avant de mesurer, SLO fixés après le nominal, données brutes versionnées |
 | D11 | Nginx (HTTPS public + mTLS) ; FastAPI ; PostgreSQL (métadonnées, idempotence, file de travaux `SKIP LOCKED`) ; segments sur fichiers ; pages serveur + Tailwind + htmx + hls.js |
-| D12 | Pire cas (2026-12-04) : VM de 2 vCPU et 4 Go ; repli sur 3 ou 2 machines ; `tc` sur toute la carte réseau de l'Edge (observation comprise) ; dates indicatives ; retranscription au Cloud en file d'attente, retard affiché |
+| D12 | Pire cas (2026-12-04) : VM de 2 vCPU et 4 Go ; repli sur 3 ou 2 machines ; `tc` sur toute la carte réseau de l'Edge (observation comprise) ; dates indicatives ; retranscription au Cloud en file d'attente, retard affiché ; Ubuntu 24.04 LTS ; root supposé ; pas d'Internet à la démo (images copiées par Ansible) ; Terraform pour nos VM de test |
 
 ## 3. Méthode de travail
 
