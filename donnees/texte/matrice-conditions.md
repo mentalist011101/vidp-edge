@@ -1,6 +1,6 @@
-# MATRICE DES CONDITIONS D'ENREGISREMENT
+# MATRICE DES CONDITIONS D'ENREGISTREMENT
 
-Les appareils utilisés ici seront notamment le téléphone (en position verticale et horizontale) et la webcam de l'ordianteur.
+Les appareils utilisés ici seront notamment le téléphone (en position verticale et horizontale) et la webcam de l'ordinateur.
 
 |ID|Appareil|Condition|
 |--|--------|---------|

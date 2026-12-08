@@ -1,7 +1,7 @@
 # Texte à lire pour nos vidéos
 
 <p align="justify">
-    Bonjour à tous. Aujourd'hui vingt-huit novembre deux mille vingt-six, nous, étudiants à l'Ecole Nationale Supérieure Polytechnique de Yaoundé allons vous présenter un projet scolaire.
+    Bonjour à tous. Aujourd'hui vingt-huit novembre deux mille vingt-six, nous, étudiants à l'École Nationale Supérieure Polytechnique de Yaoundé allons vous présenter un projet scolaire.
 </p>
 
 <p align="justify">
@@ -15,7 +15,7 @@
     Pour résoudre ce problème, les agences doivent traiter les vidéos directement sur place. Comment ? 
     - l'ordinateur de l'agence écoute la parole dans les vidéos d'enregistrement
     - transforme cette parole en texte
-    - crée deux version splus légères de la vidéo :
+    - crée deux versions plus légères de la vidéo :
         - une en trois cent soixante pixels
         - une autre en quatre cent vingt pixels de hauteur
 
