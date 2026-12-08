@@ -43,6 +43,16 @@ Ce document fixe **avant toute mesure** les définitions, le déroulé des essai
 - Comparaisons : mêmes vidéos, mêmes machines, essais **alternés** ; on rapporte l'intervalle de la **différence**.
 - SLO fixés après la mesure du régime nominal, puis figés.
 
+## Liste de contrôle d'une règle de décision (ajoutée le 2026-12-04)
+
+Ajoutée après S0-1 ter, dont deux règles ont dû être complétées ou interprétées après une première mesure. Avant de mesurer, vérifier que la règle écrite dit :
+
+- [ ] **Tolérance chiffrée** : à partir de quel écart une valeur est « plus rapide », « ne monte pas », etc. (ex. « +2 points de WER au plus »).
+- [ ] **Nombre de passages et façon de les combiner** : combien de répétitions, et quel résumé décide (médiane, maximum, chaque passage…).
+- [ ] **Version des références** : sur quelles références la valeur de décision est calculée (avant ou après écoute, quel fichier).
+- [ ] **Toutes les vidéos regardées pour une dégradation**, même si une seule décide : une dégradation forte sur une autre vidéo est rapportée.
+- [ ] **Cas non concluant** : ce qui se passe si la mesure ne permet pas de trancher, et le réglage gardé alors.
+
 ## Priorités
 
 1. Les 5 scénarios obligatoires (Cloud-only, Edge-first, hybride, coupure de 2 min, 5 et 10 Mbit/s).

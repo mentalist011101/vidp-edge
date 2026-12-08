@@ -1,0 +1,177 @@
+[
+ {
+  "start": 0.0,
+  "end": 5.8,
+  "text": "Bonjour à tous! Aujourd'hui, 28 novembre 2026, nous, étudiants de connaissances supérieures"
+ },
+ {
+  "start": 5.8,
+  "end": 9.5,
+  "text": "de l'Univers, allons vous présenter notre projet scolaire."
+ },
+ {
+  "start": 9.5,
+  "end": 17.9,
+  "text": "Notre projet se nomme VIDPH. Déjà, ceci est un script écrit pour tester notre système"
+ },
+ {
+  "start": 17.9,
+  "end": 23.9,
+  "text": "d'analyse des vidéos. Notre but est de vérifier si la parole est bien transcrit"
+ },
+ {
+  "start": 23.9,
+  "end": 29.9,
+  "text": "dans n'importe quelle condition d'enregistrement. Nous allons inscrire tout ceci avec un"
+ },
+ {
+  "start": 29.9,
+  "end": 34.6,
+  "text": "petit exemple. Imaginons une petite entreprise basée à"
+ },
+ {
+  "start": 34.6,
+  "end": 39.9,
+  "text": "Yaoundé et ayant des agences dans des villes différentes, Bafoussam et Douala."
+ },
+ {
+  "start": 39.9,
+  "end": 46.6,
+  "text": "Chaque agence dispose de caméras qui filment du matin au soir. Envoyer toutes les vidéos"
+ },
+ {
+  "start": 46.6,
+  "end": 53.1,
+  "text": "au siège, c'est-à-dire à Yaoundé, serait coûteux car la connexion internet est"
+ },
+ {
+  "start": 53.1,
+  "end": 57.4,
+  "text": "parfois lente et elle peut même se couper pendant plusieurs minutes. Pour résoudre"
+ },
+ {
+  "start": 57.4,
+  "end": 62.1,
+  "text": "ce problème, les agences doivent traiter les vidéos directement sur place. Comment?"
+ },
+ {
+  "start": 62.1,
+  "end": 67.1,
+  "text": "L'ordinateur de l'agence écoute la parole dans les vidéos d'enregistrement,"
+ },
+ {
+  "start": 67.1,
+  "end": 72.7,
+  "text": "transforme cette parole en texte, crée deux versions plus légères de la vidéo,"
+ },
+ {
+  "start": 72.7,
+  "end": 80.8,
+  "text": "une en 360 pixels, une autre en 480 pixels de hauteur. L'essentiel est envoyé au siège"
+ },
+ {
+  "start": 80.8,
+  "end": 89.1,
+  "text": "de Yaoundé. Quand le réseau tombe en panne, rien n'est perdu, les résultats attendent dans"
+ },
+ {
+  "start": 89.1,
+  "end": 95.7,
+  "text": "une file d'attente sur le disque comme les lettres dans une boîte. Dès que la connexion"
+ },
+ {
+  "start": 95.7,
+  "end": 99.9,
+  "text": "revient, ils partent un par un et les sièges les reçoivent sans doublons."
+ },
+ {
+  "start": 99.9,
+  "end": 108.9,
+  "text": "Voici quelques chiffres à retenir. Le système produit environ 2,3 Mbps. Une coupure de 2"
+ },
+ {
+  "start": 108.9,
+  "end": 116.3,
+  "text": "minutes représente 3,35 Mbps de données en attente. Avec un début de 5 Mbps,"
+ },
+ {
+  "start": 116.3,
+  "end": 122.2,
+  "text": "le rattrapage dure à peu près 100 secondes. Pour réaliser ce projet, nous utilisons plusieurs"
+ },
+ {
+  "start": 122.2,
+  "end": 129.2,
+  "text": "outils. Pour isoler les programmes, un cible pour installer les machines automatiquement,"
+ },
+ {
+  "start": 129.2,
+  "end": 135.2,
+  "text": "un promoter et un graffana pour les mesures et un viseur pour la transcription. Le professeur"
+ },
+ {
+  "start": 135.3,
+  "end": 141.9,
+  "text": "ralentira la connexion avec une commande appuyée TC, puis observera comment le système se rattrapent."
+ },
+ {
+  "start": 141.9,
+  "end": 147.4,
+  "text": "Le jour de la démonstration, tout doit être redémarré en quelques minutes. Enfin,"
+ },
+ {
+  "start": 147.4,
+  "end": 154.7,
+  "text": "il faut mesurer tout cela avec précision. On retrouve, on relève la latence, la mémoire"
+ },
+ {
+  "start": 154.7,
+  "end": 161.6,
+  "text": "utilisée, le processeur et l'énergie consommée. Un tableau de bord permet de voir en direct ce"
+ },
+ {
+  "start": 161.7,
+  "end": 169.7,
+  "text": "qui se passe, même pendant une panne. Une fonctionnalité qui n'est pas mesurée ne prouve rien."
+ },
+ {
+  "start": 169.7,
+  "end": 174.4,
+  "text": "Cette démarche est étudiée en Afrique, où la connexion est parfois irrégulière. Un"
+ },
+ {
+  "start": 174.4,
+  "end": 179.6,
+  "text": "hôpital à Garbois, une école à Berthoy, ou une station de radio à Boyard pourraient en profiter."
+ },
+ {
+  "start": 179.6,
+  "end": 186.3,
+  "text": "Le traitement local réduit les coûts et protège les données. Now, we will switch to English."
+ },
+ {
+  "start": 186.3,
+  "end": 192.9,
+  "text": "Le machine de la connexion analyse la vidéo localement et envoie des résultats utiles"
+ },
+ {
+  "start": 192.9,
+  "end": 198.4,
+  "text": "au cloud. Si la connexion des réseaux s'arrête pendant 2 minutes, le système"
+ },
+ {
+  "start": 198.4,
+  "end": 205.2,
+  "text": "garde tout dans un buffer et l'envoye plus tard. La latence, la mémoire et l'énergie sont"
+ },
+ {
+  "start": 205.2,
+  "end": 214.4,
+  "text": "mesurés à chaque étape. Yaoundé et Ndwara sont deux villes majeures en Cameroun. Le but est simple,"
+ },
+ {
+  "start": 214.4,
+  "end": 222.6,
+  "text": "save bandwidth, stay reliable and prove it with numbers. Merci de votre attention. Thank you for listening."
+ }
+]
