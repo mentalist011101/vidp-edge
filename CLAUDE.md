@@ -68,6 +68,7 @@ Détails dans [`CONTRIBUTING.md`](CONTRIBUTING.md).
 - Un essai se lance uniquement par script, jamais à la main.
 - Chaque essai produit un dossier de données brutes avec la configuration et la version exacte du code.
 - N'annonce jamais un chiffre de performance qui n'a pas été mesuré ; distingue toujours hypothèse et mesure.
+- `tc` ne modifie jamais le réseau du Codespace en dehors des scripts de spike ; une commande `tc` de diagnostic se lance uniquement à l'intérieur d'un espace de noms réseau de test.
 
 ## 6. Comment aider l'équipe
 
