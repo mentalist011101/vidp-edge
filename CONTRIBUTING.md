@@ -2,7 +2,7 @@
 
 ## Principe
 
-`main` contient toujours une version qui fonctionne. **Personne ne pousse directement sur `main`** : chaque changement passe par une Pull Request (PR) relue par l'autre membre de l'équipe.
+`main` contient toujours une version qui fonctionne. **Personne ne pousse directement sur `main`** : chaque changement passe par une Pull Request (PR). **Luciano approuve et fusionne toutes les PR**, les siennes comme celles de son binôme.
 
 ## Le cycle d'une tâche
 
@@ -22,16 +22,17 @@
    Pas de ligne `Co-Authored-By` ni de mention d'un assistant d'IA dans les commits ou les PR.
 4. **Vérifier localement** avant d'ouvrir la PR :
    ```bash
-   ruff check .
-   pytest
+   uv run ruff check .
+   uv run pytest
    ```
 5. **Ouvrir la PR** vers `main` en remplissant le modèle (ce qui change, comment tester, issue liée avec `Closes #14`).
-6. **Relecture** : l'autre membre relit, pose ses questions et approuve. La relecture est une vraie contribution : c'est le moyen pour chacun de comprendre tout le système.
-7. **Fusion** par l'auteur une fois la PR approuvée et l'intégration continue verte (« Squash and merge » pour garder un historique lisible).
+6. **Approbation** : Luciano relit et approuve les PR de son binôme. Pour ses propres PR, il les fusionne lui-même une fois la CI verte (exception d'administrateur du ruleset). Le binôme peut lire les PR de Luciano et commenter : c'est le moyen de comprendre tout le système, mais ce n'est pas bloquant.
+7. **Fusion par Luciano uniquement**, une fois l'intégration continue verte (et, pour les PR du binôme, après son approbation) (« Squash and merge » pour garder un historique lisible).
 
 ## Règles de la branche `main`
 
-- PR obligatoire, au moins une approbation.
+- PR obligatoire, avec une approbation, sauf pour l'administrateur du dépôt (Luciano), qui peut fusionner ses propres PR (ruleset `main`, exception « Repository admin », pour les PR uniquement).
+- Seul Luciano fusionne : règle d'équipe (GitHub ne permet pas de l'imposer techniquement sur un dépôt personnel).
 - Intégration continue verte obligatoire.
 - Pas de force-push.
 

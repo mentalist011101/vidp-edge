@@ -1,0 +1,18 @@
+Bonjour à tous. Aujourd'hui vingt-huit novembre deux mille vingt-six, nous, étudiants à l'Ecole Nationale Supérieure Polytechnique de Yaoundé allons vous présenter un projet scolaire.
+Notre projet se nomme Vidp-edge. Déjà ceci est un script écrit pour tester notre système d'analyse vidéo. Notre but est de vérifier si la parole est bien transcrite dans n'importe quelle condition d'enregistrement.
+Nous allons illustrer ceci avec un petit exemple.
+Imaginons, une petite entreprise basée à Yaoundé et ayant des agences dans des villes différentes: Bafoussam et Douala. Chaque agence dispose de caméras qui filment du matin au soir. Envoyer toutes les vidéos au siège, c'est-à-dire à Yaoundé, serait coûteux car la connexion internet est parfois lente, et elle peut même se couper pendant plusieurs minutes.
+Pour résoudre ce problème, les agences doivent traiter les vidéos directement sur place. Comment?
+l'ordinateur de l'agence écoute la parole dans les vidéos d'enregistrement
+transforme cette parole en texte
+crée deux versions plus légères de la vidéo:
+une en trois cent soixante pixels
+une autre en quatre cent vingt pixels de hauteur
+Seul l'essentiel est envoyé au siège (Yaoundé).
+Quand le réseau tombe en panne, rien n'est perdu. Les résultats attendent dans une file d'attente, sur le disque, comme les lettres dans une boîte. Dès que la connexion revient, ils partent un par un, et le siège les reçoit sans doublon.
+Voici quelques chiffres à retenir. Le système produit environ deux virgule trois mégabits par seconde. Une coupure de deux minutes représente trente-cinq mégaoctets de données en attente. Avec un débit de cinq mégabits par seconde, le rattrapage dure à peu près cent secondes.
+Pour réaliser ce projet, nous utilisons plusieurs outils: Docker pour isoler les programmes, Ansible pour installer les machines automatiquement, Prometheus et Grafana pour les mesures, et Whisper pour la transcription. Le professeur ralentira la connexion avec une commande appelée tc, puis observera comment le système se rattrape. Le jour de la démonstration, tout doit redémarrer en quelques minutes.
+Enfin, pour mesurer tout cela avec précision, on relève la latence, la mémoire utilisée, le processeur et l' énergie consommée. Un tableau de bord permet de voir en direct ce qui se passe, même pendant une panne. Une fonctionnalité qui n'est pas mesurée ne prouve rien.
+Cette démarche est utile en Afrique, où la connexion est parfois irrégulière. Un hôpital à Garoua, une école à Bertoua ou une station de radio à Buea pourraient en profiter. Le traitement local réduit les coûts et protège les données.
+Now we will switch to English. The edge machine analyzes the video locally and sends only the useful results to the cloud. If the network connection drops for two minutes, the system keeps everything in a buffer and sends it later. Latency, memory, and energy are measured at every step. Yaoundé and Douala are two major cities in Cameroon. The goal is simple: save bandwidth, stay reliable, and prove it with numbers.
+Merci de votre attention. Thank you for listening.

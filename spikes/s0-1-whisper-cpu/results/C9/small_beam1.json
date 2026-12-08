@@ -1,0 +1,104 @@
+{
+  "config": "small_beam1",
+  "model": "small",
+  "beam": 1,
+  "threads": 2,
+  "cpu": "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz",
+  "git_commit": "95e51899d49372531a8e9573752c87aa960ab0bd",
+  "measured_at_utc": "2026-12-01T14:16:58.033+00:00",
+  "faster_whisper": "1.2.1",
+  "ctranslate2": "4.9.1",
+  "load_s": 3.46,
+  "peak_mem_mb": 1236,
+  "blocks": [
+    {
+      "block": "block_000.wav",
+      "warmup": true,
+      "duration_s": 30.021,
+      "elapsed_s": 14.085,
+      "ratio": 0.469,
+      "language": "fr",
+      "language_prob": 0.466,
+      "avg_logprob": -0.506,
+      "text": "Bonjour à tous, aujourd'hui, novembre 2026, nous étudions le Connaissance Béocritique de l'Univers pendant que vous vous présentez notre projet scolaire. Notre projet sonore via IZPH, déjà, ceci est un script écrit pour tester notre système d'analyse des vidéos. Notre but est de vérifier si la parole est bien transférée dans n'importe quel condition d'enregistrement. Nous avons évisqué tout ceci avec un peu..."
+    },
+    {
+      "block": "block_001.wav",
+      "warmup": false,
+      "duration_s": 30.0,
+      "elapsed_s": 13.907,
+      "ratio": 0.464,
+      "language": "fr",
+      "language_prob": 0.65,
+      "avg_logprob": -0.545,
+      "text": "imaginons une petite entreprise de base à Yandere et ayant des agences dans des villes différentes Bafou-Sam et Doi, chaque agence est disposée de caméras qui finissent du matin au soir. Envoyer toutes les vidéos au ciel, c'est-à-dire à Yandere, sera coûteux car la connexion internet est parfaite et elle peut même se couper pendant plusieurs minutes. Pour nous recevons le problème, les ayants se barbent avec la vie."
+    },
+    {
+      "block": "block_002.wav",
+      "warmup": false,
+      "duration_s": 30.0,
+      "elapsed_s": 13.719,
+      "ratio": 0.457,
+      "language": "fr",
+      "language_prob": 0.729,
+      "avg_logprob": -0.333,
+      "text": "directement sur place. Comment? L'ordinateur de l'agence écoute la parole dans les vidéos d'un registre romain. Transfondez cette parole en texte. Faites deux versions plus légères de la vidéo. Une en 360 pixels, une autre en 480 pixels de hauteur. L'essentiel est envoyé au sergent. Quand le réseau tombe en panne, rien n'est pas assume. Les résultats attendent dans une file d'accès."
+    },
+    {
+      "block": "block_003.wav",
+      "warmup": false,
+      "duration_s": 30.0,
+      "elapsed_s": 15.005,
+      "ratio": 0.5,
+      "language": "fr",
+      "language_prob": 0.779,
+      "avg_logprob": -0.366,
+      "text": "sur le disque comme les lettres dans une boîte. Dès que la connexion revient, il part de 1 par 1 et les sièges les reçoit sans doublons. Voici quelques chiffres à retenir. Le système produit environ 2,3 Mbps. Une coupure de 2 minutes représente 3,35 Mbps au tête de données en attente. Avec un début de 5 Mbps, il aura trappage dû à peu près 100 secondes."
+    },
+    {
+      "block": "block_004.wav",
+      "warmup": false,
+      "duration_s": 30.0,
+      "elapsed_s": 13.653,
+      "ratio": 0.455,
+      "language": "fr",
+      "language_prob": 0.549,
+      "avg_logprob": -0.378,
+      "text": "Pour réaliser ce projet, nous utilisons plusieurs outils. Donc pour isoler les programmes, ainsi, il faut installer les machines automatiquement, pour motoriste et la fan à poux, les mesures et lui je peux repos la transcription. Le professeur garantira la connexion avec une commande appuie-la, puis observera comment le système se rattrape. Le jour de la démonstration, tout doit être redimarré en quelques minutes. Enfin, il faut mesurer tout cela."
+    },
+    {
+      "block": "block_005.wav",
+      "warmup": false,
+      "duration_s": 30.0,
+      "elapsed_s": 13.699,
+      "ratio": 0.457,
+      "language": "fr",
+      "language_prob": 0.849,
+      "avg_logprob": -0.314,
+      "text": "avec précision. On retrouve, on relève la latence, la mémoire utilisée, le processeur et l'énergie consommée. Un tableau de bord permet de voir en direct ce qui se passe même pendant une panne. Une fonctionnalité qui n'est pas mesurée ne couvre rien. Tête des manches à utiliser en Afrique ou la connexion est parfois irrégulière. Un hôpital agarroi, une école à bentois ou une station de randioin bruyant pour"
+    },
+    {
+      "block": "block_006.wav",
+      "warmup": false,
+      "duration_s": 30.0,
+      "elapsed_s": 178.595,
+      "ratio": 5.953,
+      "language": "yo",
+      "language_prob": 0.775,
+      "avg_logprob": -2.466,
+      "text": "chooses, and send only useful results to the cloud. If the network connection drops for 2 minutes the system keeps everything in a buffer and sending results. Latinxsim, memory and energy are nijam  Khmerera ho xor at every step .�"
+    },
+    {
+      "block": "block_007.wav",
+      "warmup": false,
+      "duration_s": 12.958,
+      "elapsed_s": 7.79,
+      "ratio": 0.601,
+      "language": "ht",
+      "language_prob": 0.489,
+      "avg_logprob": -0.661,
+      "text": "and two major cities in Camayoun. The go is simple. Save bandwidth, stay reliable and prove it with numbers. L'en si le voutre attention, thank you for listening."
+    }
+  ],
+  "transcript": "Bonjour à tous, aujourd'hui, novembre 2026, nous étudions le Connaissance Béocritique de l'Univers pendant que vous vous présentez notre projet scolaire. Notre projet sonore via IZPH, déjà, ceci est un script écrit pour tester notre système d'analyse des vidéos. Notre but est de vérifier si la parole est bien transférée dans n'importe quel condition d'enregistrement. Nous avons évisqué tout ceci avec un peu... imaginons une petite entreprise de base à Yandere et ayant des agences dans des villes différentes Bafou-Sam et Doi, chaque agence est disposée de caméras qui finissent du matin au soir. Envoyer toutes les vidéos au ciel, c'est-à-dire à Yandere, sera coûteux car la connexion internet est parfaite et elle peut même se couper pendant plusieurs minutes. Pour nous recevons le problème, les ayants se barbent avec la vie. directement sur place. Comment? L'ordinateur de l'agence écoute la parole dans les vidéos d'un registre romain. Transfondez cette parole en texte. Faites deux versions plus légères de la vidéo. Une en 360 pixels, une autre en 480 pixels de hauteur. L'essentiel est envoyé au sergent. Quand le réseau tombe en panne, rien n'est pas assume. Les résultats attendent dans une file d'accès. sur le disque comme les lettres dans une boîte. Dès que la connexion revient, il part de 1 par 1 et les sièges les reçoit sans doublons. Voici quelques chiffres à retenir. Le système produit environ 2,3 Mbps. Une coupure de 2 minutes représente 3,35 Mbps au tête de données en attente. Avec un début de 5 Mbps, il aura trappage dû à peu près 100 secondes. Pour réaliser ce projet, nous utilisons plusieurs outils. Donc pour isoler les programmes, ainsi, il faut installer les machines automatiquement, pour motoriste et la fan à poux, les mesures et lui je peux repos la transcription. Le professeur garantira la connexion avec une commande appuie-la, puis observera comment le système se rattrape. Le jour de la démonstration, tout doit être redimarré en quelques minutes. Enfin, il faut mesurer tout cela. avec précision. On retrouve, on relève la latence, la mémoire utilisée, le processeur et l'énergie consommée. Un tableau de bord permet de voir en direct ce qui se passe même pendant une panne. Une fonctionnalité qui n'est pas mesurée ne couvre rien. Tête des manches à utiliser en Afrique ou la connexion est parfois irrégulière. Un hôpital agarroi, une école à bentois ou une station de randioin bruyant pour chooses, and send only useful results to the cloud. If the network connection drops for 2 minutes the system keeps everything in a buffer and sending results. Latinxsim, memory and energy are nijam  Khmerera ho xor at every step .� and two major cities in Camayoun. The go is simple. Save bandwidth, stay reliable and prove it with numbers. L'en si le voutre attention, thank you for listening."
+}

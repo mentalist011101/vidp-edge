@@ -1,0 +1,4 @@
+ctranslate2==4.9.*
+transformers==4.*
+torch
+huggingface_hub

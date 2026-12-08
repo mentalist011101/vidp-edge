@@ -235,7 +235,7 @@ Lecture : la qualité du modèle d'IA n'est notée nulle part. La note porte sur
 | Transcription | Branche séparée, blocs audio d'environ 30 s | Morceaux de 6 s ; transcrire avant de découper | Whisper travaille par fenêtres de 30 s |
 | Extrait utile | Métadonnées + 360p + 480p ; l'original reste sur l'Edge | Abandonner la notion ; transférer l'original | « Volume évité » est une mesure exigée |
 | Priorité d'envoi | Métadonnées → 360p → 480p | File unique | Sous débit limité, le plus léger passe d'abord |
-| Lecture web (révisé) | Pendant le traitement, depuis le début, jusqu'au dernier segment arrivé dans l'ordre ; choix 360p/480p. **Corrigé le 2026-11-20 (D11)** : la bascule automatique en 360p là où le 480p manque n'est pas garantie (un lecteur HLS change de qualité selon le débit, pas selon la présence des segments) ; à prototyper avec hls.js (segment 360p substitué dans la liste 480p avec marque de discontinuité), repli : 480p proposé seulement jusqu'au dernier segment 480p continu | Lecture seulement quand une résolution est complète | HLS gère une liste qui grandit |
+| Lecture web (révisé) | Pendant le traitement, depuis le début, jusqu'au dernier segment arrivé dans l'ordre ; choix 360p/480p. **Corrigé le 2026-11-20 (D11)** : la bascule automatique en 360p là où le 480p manque n'est pas garantie (un lecteur HLS change de qualité selon le débit, pas selon la présence des segments) ; à prototyper avec hls.js (segment 360p substitué dans la liste 480p avec marque de discontinuité), repli : 480p proposé seulement jusqu'au dernier segment 480p continu. **S0-3 (2026-12-01) : substitution validée** (option A) : lecture continue dans Chrome et Firefox avec hls.js, en VOD et en liste qui grandit | Lecture seulement quand une résolution est complète | HLS gère une liste qui grandit |
 | Résultat utile | Arrivé au Cloud, une seule fois, conforme à une référence ; pas d'échéance | Échéance | Une échéance rendrait « inutile » tout résultat suivant une coupure |
 
 ### D1 bis — Cas limites du son (2026-11-13)
@@ -267,8 +267,8 @@ Limite assumée : changement de langue au milieu d'un bloc → langue dominante 
 | Machines pour les mesures | 4 | 3 avec deux Edge sur la même machine | Deux Edge sur un processeur faussent les mesures |
 | Repli | 3 machines, voire 2, sans changer le code | Architecture figée | Rôles = groupes Ansible |
 | Machines et conteneurs | VM avec conteneurs dedans | — | Imposé par l'énoncé |
-| Chemin d'observation | `tc` ne bride que le trafic vers le Cloud ; métriques conservées localement | Réseau d'administration séparé | Une seule carte réseau suffit |
-| Développement | Conteneurs sur le poste ou Codespaces ; mesures sur les vraies VM | VM locales | 8 Go de RAM |
+| Chemin d'observation | `tc` ne bride que le trafic vers le Cloud ; métriques conservées localement. **Pire cas (D12, 2026-12-04)** : `tc` peut brider toute la carte réseau de l'Edge, observation comprise ; les métriques restent conservées localement | Réseau d'administration séparé | Une seule carte réseau suffit |
+| Développement | Conteneurs sur le poste ou Codespaces ; mesures sur les vraies VM. **S0-2 (2026-12-01)** : `tc`/netem (débit, coupure, filtre par destination) et eBPF (octets par destination) fonctionnent dans le Codespace, sur un faux WAN (`netns` + `veth`) | VM locales | 8 Go de RAM |
 
 ### D3 — Communication Edge→Cloud (2026-11-18)
 
@@ -295,6 +295,8 @@ Limite assumée : changement de langue au milieu d'un bloc → langue dominante 
 | Ordre : vidéo | Priorité au direct, part fixe (ex. 30 %) au rattrapage | Récent d'abord pur | Lecture depuis le début ; éviter la famine |
 
 Ordres de grandeur (hypothèses : 360p ≈ 0,8 Mbit/s, 480p ≈ 1,5 Mbit/s) : coupure de 2 min ≈ 35 Mo ; rattrapage ≈ 100 s à 5 Mbit/s, ≈ 36 s à 10 Mbit/s ; lien < 2,3 Mbit/s → buffer qui grossit sans fin.
+
+**Mesuré par [S0-4](../spikes/s0-4-debits-ffmpeg/README.md) (2026-12-01)**, préréglage `veryfast`, plafonds vidéo 800/1 500 kbit/s, audio et enveloppe compris : C1 (webcam) **2,32 Mbit/s** → coupure de 2 min = 34,9 Mo, rattrapage 104 s à 5 Mbit/s et 36 s à 10 Mbit/s ; C6 (téléphone) 1,33 Mbit/s → 20,0 Mo, 44 s et 18 s. L'hypothèse tient : quand le plafond est atteint, c'est le pire cas.
 
 **Technologie**
 
@@ -327,22 +329,83 @@ Ordres de grandeur (hypothèses : 360p ≈ 0,8 Mbit/s, 480p ≈ 1,5 Mbit/s) : co
 | Forme | Règles simples et lisibles | Modèle appris | Explicable et mesurable |
 | Énergie | Comparer « Edge » vs « brut + Cloud » ; critère possible après D8 | — | Inconnu sans mesure |
 
+**À reprendre** (venu de la révision de D7 du 2026-12-04) : fixer le **seuil de retard cumulé** au-delà duquel l'Edge saute le brouillon et marque les blocs « à transcrire au Cloud » ; mesurer le levier « **brouillon sur l'Edge seulement pendant une coupure** ».
+
 ### D7 — Traitement : modèles et outils (2026-11-18)
 
 | Point | Décision | Options écartées | Raison |
 |---|---|---|---|
 | Moteur de transcription | faster-whisper en int8 ; whisper.cpp en alternative si la mémoire limite | openai/whisper | Benchmark du projet (small, 13 min d'audio, 8 threads) : 2 min 04 s et 995 Mo contre 10 min 31 s et 3,1 Go ; à revérifier sur nos VM |
-| Modèle Edge | base au minimum, small si la VM le permet (critère : transcription d'un bloc ≤ ~50 % de sa durée) | tiny | En français, audio long (Common Voice 17) : tiny ≈ 28 % de WER, base ≈ 19 %, small ≈ 12,5 % |
-| Variante française | Tester un small affiné en français (≈ 11,8 % de WER sur Common Voice 11), en vérifiant la détection de langue | — | Même coût CPU, meilleure qualité |
-| Modèle Cloud | medium ou distil-large-v3-fr (≈ 11 % de WER en audio long) | — | Flux déportés et retranscription |
-| Comparaison juste | Cloud-only utilise le même modèle que l'Edge-first | Gros modèle au Cloud pour la baseline | Comparer des architectures, pas des modèles |
+| Modèle Edge | **Remplacé par la révision adoptée du 2026-12-04 (ci-dessous).** Ancien texte : base au minimum, small si la VM le permet (critère : transcription d'un bloc ≤ ~50 % de sa durée). **Mesuré le 2026-12-01 ([S0-1](../spikes/s0-1-whisper-cpu/README.md)) : aucun modèle retenu sur C1** (base beam 5 : p95 0,22 mais WER 39,6 % ; small beam 5 : WER 38,5 %, p95 5,64). Cause principale : langue mal détectée (yoruba) sur les noms propres et le passage anglais, puis boucles ; même sur les blocs bien détectés, base ≈ 36-40 % et small ≈ 21-23 % de WER. **Point rouvert** (voir section 6) | tiny | En français, audio long (Common Voice 17) : tiny ≈ 28 % de WER, base ≈ 19 %, small ≈ 12,5 % |
+| Variante française | **Remplacé par la révision adoptée du 2026-12-04 (ci-dessous).** Ancien texte : Tester un small affiné en français (≈ 11,8 % de WER sur Common Voice 11), en vérifiant la détection de langue | — | Même coût CPU, meilleure qualité |
+| Modèle Cloud | **Remplacé par la révision adoptée du 2026-12-04 (ci-dessous).** Ancien texte : medium ou distil-large-v3-fr (≈ 11 % de WER en audio long) | — | Flux déportés et retranscription |
+| Comparaison juste | **Révision adoptée du 2026-12-04** : Cloud-only et Edge-first ont la même version finale des sous-titres (même modèle, au Cloud). Ancien texte : Cloud-only utilise le même modèle que l'Edge-first | Gros modèle au Cloud pour la baseline seulement | Comparer des architectures, pas des modèles |
 | Langues | Modèle multilingue obligatoire | Variantes `.en` | Détection de langue |
-| Seuil de qualité | WER ≤ 20 % sur l'Edge, mesuré sur nos vidéos ; ajustable | — | Blocs à faible confiance retranscrits au Cloud |
+| Seuil de qualité | **Remplacé par la révision adoptée du 2026-12-04 (ci-dessous).** Ancien texte : WER ≤ 20 % sur l'Edge, mesuré sur nos vidéos ; ajustable | — | Blocs à faible confiance retranscrits au Cloud |
 | VAD | Silero, via le filtre intégré de faster-whisper | WebRTC VAD | ~2 Mo, < 1 ms par morceau |
-| Transcodage | Une commande ffmpeg, un décodage, deux sorties (360p, 480p) ; image clé toutes les 2 s (en temps) ; débit plafonné ; préréglage choisi par mesure | Deux commandes ; qualité constante sans plafond | Éviter le double décodage ; segments réguliers ; débit prévisible |
+| Transcodage | Une commande ffmpeg, un décodage, deux sorties (360p, 480p) ; image clé toutes les 2 s (en temps) ; débit plafonné ; préréglage choisi par mesure. **S0-4 (2026-12-01) : `veryfast`**, CRF 23 plafonné à 800 kbit/s (360p) et 1 500 kbit/s (480p) en vidéo, segments MPEG-TS de 6 s. Attention : une source de téléphone HEVC 1080p à 30 i/s ne se transcode pas en temps réel sur 2 cœurs (décodage seul : 61 s de CPU par minute) ; point à débattre pour l'ingestion | Deux commandes ; qualité constante sans plafond | Éviter le double décodage ; segments réguliers ; débit prévisible |
 | API externes | Pas dans le pipeline ; Groq éventuellement pour produire des références hors ligne | Groq / Azure / Google dans le pipeline | Indisponible pendant la coupure ; énergie non mesurable ; données sensibles ; limites de requêtes ; dépendance en démo |
 | Ingestion | `ffprobe` puis normalisation : résolutions ≤ source ; petit côté à 360/480 ; rotation appliquée ; images/s variables gérées, plafond 30 ; audio 16 kHz mono, piste par défaut ; fichiers illisibles en quarantaine, comptés | Supposer un format de source | Robustesse à la source |
 | Vidéos de test | Enregistrées par nous à partir d'un texte écrit, conditions variées ; plus des vidéos libres de formats variés | Vidéos tierces seules | Référence exacte pour le WER ; matrice de test présentable |
+
+#### D7 — Révision adoptée (2026-12-04)
+
+Proposée dans la PR #47, validée par Luciano le 2026-12-04 avec des amendements.
+
+**Trace de l'échec de la règle initiale.** Règle du choix du modèle Edge (S0-1) : temps de transcription d'un bloc ≤ 50 % de sa durée au p95 **et** WER ≤ 20 %, sur la vidéo C1 (C6 et C9 en robustesse).
+
+| Essai | Réglages | Résultat sur C1 | Causes constatées |
+|---|---|---|---|
+| [S0-1](../spikes/s0-1-whisper-cpu/README.md) (2026-12-01) | base, small ; faisceau 1 et 5 ; langue détectée librement ; sans VAD | **Aucun modèle retenu.** Meilleur WER 38,5 % ; seul base beam 5 tient la vitesse | Langue détectée **yoruba** sur les noms propres camerounais et le passage anglais, puis boucles (2,7 à 6,3 fois la durée du bloc) ; sur les blocs en français, base 36-40 % et small 21-23 % de WER |
+| [S0-1 bis](../spikes/s0-1b-whisper-corrections/README.md) (2026-12-01 et 04) | langue choisie entre fr et en ; VAD ; `condition_on_previous_text=False` ; noms propres d'un vrai déploiement ; base, small, small affiné en français | **Aucune configuration retenue.** Meilleur WER 27,2 % (small) ; small beam 1 sans noms propres tient la vitesse (p95 0,49) à 29,0 % | Langue et boucles réglées pour base et small ; le français reste à 21,5-23,9 % de WER avec small ; le small affiné en français prend tout pour du français et boucle ; échecs de vitesse dus à des blocs isolés en faisceau 1, mais small beam 5 est lent sur tous les blocs |
+
+À retenir aussi : avec 6 blocs par vidéo, le p95 ≈ le maximum ; références corrigées sans écoute (fiche d'écoute en cours) ; sur le Codespace, les 2 vCPU peuvent être un seul cœur physique (un 2e fil n'accélère pas Whisper), et la vitesse change d'un processeur à l'autre.
+
+**Décision**
+
+| Point | Décision | Raison |
+|---|---|---|
+| Rôle de l'Edge | **Brouillon** : small, faisceau 1, langue choisie entre fr et en, VAD, `condition_on_previous_text=False`, sans noms propres. Budget : 15 s de temps réel par bloc de 30 s | Seule configuration small qui tient la vitesse dans S0-1 bis ; aucun modèle ne tient le WER sur l'Edge |
+| Rôle du Cloud | Le Cloud **retranscrit tous les blocs**. Qualité finale = **WER ≤ 20 % sur C1 après retranscription au Cloud** | La qualité ne peut pas être obtenue sur un Edge à 2 cœurs (S0-1, S0-1 bis) |
+| Seuil | **Inchangé (20 %)** : le changer après avoir vu les résultats serait décider a posteriori. Si aucun modèle Cloud ne passe : rapporter et rouvrir le débat, sans baisser le seuil | Pré-enregistrement (D10) |
+| Bloc au-delà de 15 s | WAN disponible → abandon du brouillon (le Cloud fait la version finale) ; WAN coupé → l'Edge termine le bloc. **Garde-fou** : au-delà d'un retard cumulé (seuil à fixer dans D5), l'Edge saute le brouillon et marque les blocs « à transcrire au Cloud » ; l'audio reste dans le buffer (D4 : rien n'est jeté) | Les blocs lents sont rares mais longs (jusqu'à 52 s, S0-1 bis) ; pendant une coupure, le brouillon est le seul sous-titre disponible |
+| Repli de température (Edge) | **Réglage par défaut gardé** ; `temperature=0` **non adopté** selon la règle de S0-1 ter (bloc le plus lent plus rapide sur 1 vidéo sur 3) | Sur C6, sans repli, small boucle (« I'll die… ») et le WER passe de 24,0 % à 40,5 % : le repli protège contre les boucles ; les blocs lents sont absorbés par le budget de 15 s |
+| Noms propres (`hotwords`) | **Abandonnés**, sur l'Edge comme au Cloud | Gain < 2 points de WER, mesuré sur un seul passage de 6 blocs ; boucle observée avec le small affiné |
+| Modèle Cloud | **large-v3-turbo** (int8, faisceau 5, langue choisie entre fr et en, VAD, `condition_on_previous_text=False`, sans noms propres), retenu par S0-1 ter le 2026-12-08 (voir « Résultat de S0-1 ter » ci-dessous). Choisi entre medium et large-v3-turbo selon la règle écrite avant le test dans le README de [S0-1 bis](../spikes/s0-1b-whisper-corrections/README.md) | Choix tranché par la mesure |
+
+**Effets déclarés**
+- Audio envoyé au Cloud : **compressé en Opus, ≈ 24 kbit/s**, soit ≈ 1 % du volume vidéo (2,32 Mbit/s mesurés dans S0-4). Envoyé brut (PCM 16 kHz mono, ≈ 256 kbit/s), il ferait ≈ 11 % du volume vidéo. (Opus : format de compression audio libre, efficace pour la voix.)
+- Pendant une coupure, les sous-titres restent au niveau brouillon : **dégradation déclarée**.
+- Comparaison juste : Cloud-only et Edge-first ont la même version finale (même modèle au Cloud) ; remplace la ligne « Comparaison juste » du tableau ci-dessus.
+- Edge-first paie deux transcriptions (brouillon + version finale) : **coût énergétique déclaré**, à mesurer (D8).
+- L'option « brouillon sur l'Edge seulement pendant une coupure » devient un **levier de D5**, à mesurer plus tard.
+
+**Résultat de S0-1 ter (2026-12-08) : large-v3-turbo retenu pour le Cloud**
+
+Règle appliquée sans modification, après l'écoute à l'aveugle des références (19 passages : C1 6 réponses, C6 4, C9 9 ; **aucun « ? »**). Le fichier d'écoute a été nettoyé avant le recalcul (accents mal encodés, fautes de frappe, mots hors du passage ramenés au texte écrit d'origine) : détail dans le README du spike ; fichier brut versionné (`ecoute/ecoute-brut.tsv`). **Ce nettoyage a été décidé par Luciano et Claude (chat) après avoir vu les WER du Cloud du 4 décembre** (avant écoute : turbo 19,1 %, medium 21,1 %).
+
+| C1, 5 passages alternés (Xeon 8370C, même commit) | WER après écoute : médiane [min–max] | Intervalle contient 20 % ? | Verdict | CPU s / min d'audio | Mémoire max (1 flux) |
+|---|---|---|---|---|---|
+| large-v3-turbo | **19,3 %** [19,3–19,3 %] | non | **passe, retenu** | 109,9 | ≈ 2,2 Go |
+| medium | 20,9 % [20,9–22,5 %] | non | ne passe pas | 95,5 | ≈ 3,2 Go |
+
+Hors décision (un passage) : C6 15,2 % (turbo) et 14,0 % (medium) ; C9 18,9 % et 24,3 %. Règle Edge recalculée après écoute (S0-1 et S0-1 bis) : WER de C1 modifiés de 0,2 point au plus, conclusions inchangées.
+
+Limites, à garder en tête :
+- **Marge de 3 mots** : 95 erreurs sur 493 mots, le seuil en autorise 98 ; une seule vidéo de décision.
+- **Sensibilité au nettoyage** (rapport, règle inchangée ; `sensitivity.py`) — WER médian de C1, turbo / medium : a) fiche nettoyée 95/493 = 19,3 % (passe) / 103/493 = 20,9 % ; b) sans « on relève » rétabli dans C1-02 (seule correction qui relève du jugement) 97/491 = 19,8 % (passe) / 21,4 % ; c) mots hors passage de C1-03 et C1-06 gardés 98/496 = 19,8 % (passe) / 21,4 % ; d) b et c ensemble **100/494 = 20,2 % (ne passe pas)** / 21,9 %. Les cas c et d comptent deux fois des mots déjà présents dans la référence. a, b et c ne changent pas le verdict ; d le change : **le choix de large-v3-turbo tient à 1 à 3 mots près** (point à surveiller, pas de changement de règle).
+- **Bloc 5 de C1 en anglais** : bloc à deux langues, les deux modèles choisissent l'anglais et transcrivent la fin française en anglais ; règle appliquée sans changement, expérience séparée dans l'issue #48.
+- **Écoute pas totalement à l'aveugle** : les corrections supposées restaient visibles dans les PR #42 et #47 et dans l'historique git ; seule protection : la consigne donnée au binôme.
+- **Mémoire au Cloud en pire cas non mesurée** : ≈ 2,2 à 2,7 Go mesurés pour un processus et un flux ; deux flux retranscrits en parallèle feraient ≈ 5,3 Go (calcul), plus PostgreSQL, Nginx et l'API. À mesurer sur la VM Cloud. À rapprocher de D12 (hypothèse de 4 Go par VM, retranscription en file d'attente) et du débat « déploiement du Cloud en pire cas » (issue #58).
+- **Vitesse** (rapportée, non décisive) : sur un Codespace à 2 vCPU (1 cœur), un bloc de 30 s prend ≈ 52 s ; le Cloud a besoin d'environ 3,7 vCPU occupés en continu pour 2 flux (calcul à partir de la mesure). La taille de la VM Cloud en dépend.
+
+**Options écartées**
+
+| Option | Raison |
+|---|---|
+| distil-large-v3-fr au Cloud | Entraîné sur le français seul : même risque que le small affiné (l'anglais pris pour du français) |
+| Abaisser le seuil de 20 % | Décision a posteriori, après avoir vu les résultats |
+| Noms propres (`hotwords`) | Gain < 2 points sur un seul passage de 6 blocs ; boucle observée avec le small affiné |
 
 ### D6 — Orchestration ; images et registre (2026-11-20)
 
@@ -380,6 +443,30 @@ Analyse ayant mené à ce choix :
 - Le placement Edge/Cloud de D5 n'est pas une réécriture de Kubernetes : il serait à écrire dans tous les cas.
 - Risques de Kubernetes chez nous : trafic de contrôle sur le WAN mesuré ; expulsion des conteneurs d'un nœud injoignable après ~5 min par défaut ; ~1,6 Go pour un serveur k3s.
 - Le banc d'essai devient une section du rapport (mesures et méthodologie).
+
+#### D6 — Révision adoptée (2026-12-04)
+
+Validée par Luciano le 2026-12-04. La version d'origine ci-dessus est gardée pour la trace ; cette révision la remplace là où elles diffèrent.
+
+| Point | Décision | Raison |
+|---|---|---|
+| Orientation | **Alignement sur Kubernetes** | Outil standard et éprouvé : principe de D6 (garder l'outil éprouvé sauf gain démontré d'une alternative). L'attente du professeur pour Kubernetes est une **hypothèse de Luciano, non vérifiée** |
+| Par défaut | **k3s** en **un seul cluster** : serveur au Cloud, agents sur les Edge. k3s est une distribution Kubernetes certifiée et allégée (un seul binaire, moins de mémoire) | Le plus léger des Kubernetes complets ; un seul cluster à administrer |
+| Repli | **KubeEdge**, mesuré **seulement si k3s échoue** à la règle du banc | Conçu pour l'Edge, mais plus complexe et moins documenté |
+| Docker Compose | **Retiré des candidats au déploiement** ; reste l'outil de développement (`docker-compose.dev.yml`) | Non standard pour le déploiement |
+| Règle du banc | Écrite avant toute mesure dans [`spikes/s2-6-banc-k3s/README.md`](../spikes/s2-6-banc-k3s/README.md) : seuils validés par Luciano le 2026-12-04 ; compléments P1 à P7, deux précisions de méthode et amendements A à C validés le 2026-12-08 | Remplace la règle d'origine ci-dessus (seuil de trafic de contrôle désormais rapporté au volume vidéo nominal, plus au débit bridé) |
+| Lieu de la décision (2026-12-08) | **k3d dans le Codespace** (1 serveur, 2 agents), avec une **charge témoin** (un segment factice toutes les 6 s par Edge) ; **confirmation sur VM** dès qu'il y en a ; si elle échoue, D6 est rouvert | Pas de VM pour l'instant ; le Codespace à 2 vCPU ne peut pas faire tourner 3 nœuds et deux pipelines ; le banc teste l'orchestrateur, pas Whisper. Le banc passe ainsi de S6-2 au sprint 2 (S2-6) |
+| Trafic applicatif (2026-12-08) | Le trafic Edge → Cloud de l'application passe par **l'adresse du nœud Cloud et Nginx** (D3, D11), **pas par le réseau des pods** (flannel, le réseau virtuel que k3s tend entre les pods) | Garde le comptage des octets par destination (D8) et le mTLS de bout en bout (D9) ; sépare aussi le trafic de contrôle de Kubernetes du trafic applicatif dans les mesures |
+
+**Risque identifié, à vérifier par la mesure** : pendant une coupure, le Cloud voit l'Edge « injoignable ». Selon le type de déploiement, Kubernetes peut supprimer les conteneurs de l'Edge au retour du réseau (par défaut, un pod d'un nœud injoignable est évincé au bout de ~5 min). Parades à évaluer : DaemonSet, tolérance « unreachable » sans délai, nœud désigné (les pods de l'Edge ne peuvent tourner que sur leur nœud).
+
+**Options écartées**
+
+| Option | Raison |
+|---|---|
+| Un k3s par site (un cluster sur chaque Edge) | Le cerveau Kubernetes (serveur) tournerait sur chaque Edge, déjà chargé ; trois clusters à administrer |
+| KubeEdge d'emblée | Plus complexe, moins documenté ; gardé en repli |
+| Compose en déploiement | Non standard |
 
 ### D8 — Observabilité et énergie (2026-11-20)
 
@@ -439,7 +526,7 @@ Actifs : vidéos et transcriptions (« données sensibles ») ; intégrité des 
 | File de travaux | Table PostgreSQL avec `FOR UPDATE SKIP LOCKED` ; durée limite par travail, puis remise en file | Redis, RabbitMQ | Pas de composant de plus ; un worker qui plante laisse sinon un travail « en cours » indéfiniment |
 | Stockage des vidéos | Segments HLS sur un volume de fichiers servi par le proxy, derrière une couche d'accès au stockage dans le code | MinIO / S3 d'emblée | Pas de service de plus ; passage à S3 possible sans réécriture (piste pour Terraform si le prof fournit AWS) |
 | Listes HLS | Construites par le Cloud au fil de l'eau : une par résolution + une liste maîtresse ; seulement la suite continue de segments depuis le début ; ligne de fin à la fin de la vidéo | — | Lecture pendant le traitement (D1) |
-| Bascule 360p/480p | **Correction de D1 validée** : prototyper tôt avec hls.js la substitution du segment 360p dans la liste 480p (marque de discontinuité) ; repli : 480p proposé jusqu'au dernier segment 480p continu | Supposer la bascule automatique ; balise GAP | Un lecteur change de qualité selon le débit, pas selon la présence des segments ; prise en charge inégale des discontinuités (bug WebKit sur plusieurs résolutions dans une liste) et de GAP |
+| Bascule 360p/480p | **Correction de D1 validée** : prototyper tôt avec hls.js la substitution du segment 360p dans la liste 480p (marque de discontinuité) ; repli : 480p proposé jusqu'au dernier segment 480p continu. **S0-3 (2026-12-01) : option A retenue** : la liste 480p porte le segment 360p à la place du 480p manquant, encadré de `#EXT-X-DISCONTINUITY` ; segments MPEG-TS ; lecture continue dans Chrome et Firefox (12/12 essais) ; WebKit saute ~0,17 s au retour en 480p ; Safari non testé | Supposer la bascule automatique ; balise GAP | Un lecteur change de qualité selon le débit, pas selon la présence des segments ; prise en charge inégale des discontinuités (bug WebKit sur plusieurs résolutions dans une liste) et de GAP |
 | Export | Sous-titres en SRT et WebVTT générés depuis la base | — | Fonction demandée |
 | HTTPS public | Certificat Let's Encrypt pour adresse IP (160 h, renouvellement automatique) ; à vérifier sur les machines de démo (joignables depuis Internet ?) ; repli : certificat auto-signé | Certificat auto-signé d'emblée | Pas de nom de domaine à la démo ; éviter l'avertissement du navigateur |
 | Workers | Conteneurs séparés de l'API, alimentés par la file PostgreSQL : Cloud-only, flux déportés, retranscription ; nombre et limites CPU par configuration | Traitement dans l'API | Capacité mesurable ; l'API reste réactive |
@@ -472,22 +559,49 @@ Ordre de grandeur : 3 modes × 3 perturbations × 5 répétitions × 25 min ≈ 
 
 Point à trancher avant la mesure du chiffrement : **où est la clé**. Sur le même disque, le chiffrement ne protège pas d'un vol. Avec une clé fournie par le réseau au démarrage (principe Clevis/Tang), un Edge qui redémarre pendant une coupure WAN ne peut plus déverrouiller ses données : conflit avec la résilience. Avec une puce TPM (ou vTPM de la VM, si disponible), la clé reste locale mais liée à la machine. À examiner avec la mesure.
 
+
+### D12 — Hypothèse de pire cas sur les machines (2026-12-04)
+
+Décision de Luciano : on ne pose pas la question au professeur ; **on construit pour le pire cas**, et le système doit mieux se comporter si les machines sont meilleures.
+
+| Point | Hypothèse | Raison |
+|---|---|---|
+| Machines | Chaque VM a **2 vCPU et 4 Go** de mémoire | Pire cas plausible ; c'est aussi le Codespace où les spikes ont été mesurés |
+| Nombre de machines | Repli sur 3 ou 2 machines selon D2 (rôles = groupes Ansible) | Déjà prévu par D2 |
+| `tc` | Appliqué sur **toute la carte réseau de l'Edge** : le trafic vers l'observation est aussi bridé | Pire cas pour la démo. **Écart avec D2** (« `tc` ne bride que le trafic vers le Cloud ») : D2 est mis à jour en conséquence |
+| Dates | Les dates des sprints sont indicatives ; l'ordre fait foi | Date limite inconnue |
+| Système (ajouté le 2026-12-08) | **Ubuntu 24.04 LTS** sur toutes les VM | Le système le plus documenté pour k3s ; noyau récent (6.8) pour eBPF |
+| Accès root (ajouté le 2026-12-08) | **Accès root (sudo) supposé** sur toutes les VM | `tc`, eBPF et k3s l'exigent. Sans root, l'énoncé est infaisable : c'est une **hypothèse non contournable**, déclarée comme telle |
+| Internet (ajouté le 2026-12-08) | **Aucun accès Internet à la démo** | Pire cas. Le plan B de D6 (images exportées et copiées par Ansible, modèles inclus) devient le **chemin principal** et doit être testé |
+| Terraform (ajouté le 2026-12-08) | Terraform crée **nos VM de test** ; si les VM de démo sont fournies, **Ansible seul** | Les rôles restent des groupes Ansible (D2), donc le déploiement ne dépend pas de qui a créé les machines |
+
+**Conséquences**
+- **D7** : dans le pire cas, la retranscription au Cloud (medium ou large-v3-turbo) **ne suit pas 2 flux en temps réel**. Mesure de S0-1 ter (PR #47, C1, Xeon 8370C) : 95 à 110 s de CPU par minute d'audio, soit ≈ 3,2 à 3,7 vCPU pour 2 flux, sur 2 vCPU qui partagent un cœur physique. Elle fonctionne donc comme une **file d'attente** : le retard des sous-titres définitifs est **affiché et déclaré** ; le brouillon de l'Edge reste visible en attendant.
+- **D8** : les métriques restent conservées localement sur l'Edge (Prometheus en mode agent), donc rien n'est perdu pendant le bridage ; mais le trafic d'observation consomme une part du débit bridé (à mesurer, et à soustraire du débit utile).
+- **Mémoire au Cloud** (risque, à mesurer) : medium a utilisé ≈ 3,2 Go sur C1 dans S0-1 ter ; sur une VM Cloud de 4 Go, avec PostgreSQL, l'API et le serveur k3s, la marge est faible ou nulle. **La règle de S0-1 ter n'est pas modifiée** à cause de ce risque. Un débat dédié, « déploiement du Cloud en pire cas » (issue #58), sera ouvert **après la conclusion de S0-1 ter**. Options : whisper.cpp, modèle plus petit, retranscription désactivée en pire cas.
+- **Sans Internet** (ajouté le 2026-12-08) : tout ce qui se télécharge doit être apporté par Ansible et testé hors ligne : images des services (avec les modèles), binaire et images de k3s (installation « air-gap », c'est-à-dire sans réseau extérieur), paquets du système. Le redéploiement par registre (GHCR) reste la voie normale de développement ; la voie par copie est celle de la démo, et elle est chronométrée (D6).
+- **Points touchés par « sans Internet », à trancher plus tard** (pas tranchés ici) : le certificat HTTPS public de Let's Encrypt (D11) demande Internet ; la vérification des signatures cosign (D9) doit marcher sans le journal public de transparence ; chrony (D8) a besoin d'une source de temps locale (par exemple la machine d'observation).
+- Énergie : sans accès supposé à l'hyperviseur, l'énergie est estimée selon SCI (D8) ; Scaphandre seulement si un accès apparaît.
+
 ---
 
 ## 6. Questions ouvertes
 
-Pour le prof :
-- Les trois traitements (langue, sous-titres, 360p/480p) sont-ils imposés, ou la « détection locale » est-elle libre ?
-- Lecture limitée à 360p/480p sans transfert de l'original : acceptable ?
-- Qui applique `tc` pendant la démo, sur quelle machine, et sur toute la carte réseau ou vers une destination ?
-- Énergie : les VM tournent-elles sur un hyperviseur QEMU/KVM où Scaphandre pourrait être installé ? Sinon, une estimation selon la norme SCI avec les modèles Cloud Carbon Footprint et Boavizta est-elle acceptée ?
-- Démo : combien de machines fournies, caractéristiques (vCPU, RAM), OS, accès root, accès Internet ?
-- Terraform le jour de la démo : les machines existent déjà, donc à quoi sert-il ?
-- Kubernetes est-il attendu, ou un orchestrateur plus léger justifié par la mesure est-il accepté ?
+**Hypothèses de travail (2026-12-04)** : les questions au professeur ne sont plus envoyées. On construit pour le pire cas (D12) :
+- chaque VM a 2 vCPU et 4 Go ; repli sur 3 ou 2 machines selon D2 ;
+- `tc` est appliqué sur toute la carte réseau de l'Edge (le trafic vers l'observation est aussi bridé) ;
+- les dates des sprints sont indicatives ;
+- (ajouté le 2026-12-08) Ubuntu 24.04 LTS ; accès root supposé (hypothèse non contournable) ; aucun accès Internet à la démo (copie des images par Ansible = chemin principal) ; Terraform pour nos VM de test, Ansible seul si les VM de démo sont fournies.
+
+Anciennes questions déjà couvertes par une décision : les trois traitements (langue, sous-titres, 360p/480p) sont tous faits (D1, D7) ; l'original reste sur l'Edge et la lecture se fait en 360p/480p (D1) ; énergie estimée selon SCI faute d'accès supposé à l'hyperviseur (D8) ; orchestrateur choisi par banc d'essai (D6).
+
+Points restant ouverts après D12 : déploiement du Cloud en pire cas (mémoire, issue #58, après S0-1 ter) ; certificat HTTPS public, vérification cosign et source de temps sans Internet.
 
 Résolu : « vidéo 360 » = résolution 360p (et 480p). MQTT n'est pas exigé par l'énoncé du projet 1. Vidéos de test en français.
 
-À tester / mesurer : `tc` et eBPF dans un Codespace ; durée des segments et des blocs audio ; débits réels ; seuils des paliers et de D5 ; flux simultanés par Edge ; coût de l'interrogation de la page web ; réglage de durabilité SQLite ; envois simultanés ; énergie Edge vs Cloud ; vitesse et WER de base / small / small français sur la VM Edge ; préréglage ffmpeg ; utilité de la normalisation du volume ; banc d'essai des orchestrateurs ; durée de redéploiement par registre et par copie locale ; coût du mTLS (octets WAN, CPU) ; coût du chiffrement LUKS des volumes sensibles de l'Edge ; présence d'un vTPM sur les VM.
+**D7 rouvert par S0-1 (2026-12-01)** : aucun modèle ne tient la règle (vitesse ≤ 50 % au p95 et WER ≤ 20 %) sur C1. Pistes à débattre : langue choisie parmi fr/en seulement ; limiter les boucles de Whisper ; VAD activé ; small affiné en français ; blocs à langue douteuse envoyés au Cloud (D5) ; mesure sur une vidéo plus longue.
+
+À tester / mesurer : durée des segments et des blocs audio ; débits réels ; seuils des paliers et de D5 ; flux simultanés par Edge ; coût de l'interrogation de la page web ; réglage de durabilité SQLite ; envois simultanés ; énergie Edge vs Cloud ; vitesse et WER de base / small / small français sur la VM Edge ; préréglage ffmpeg ; utilité de la normalisation du volume ; banc d'essai des orchestrateurs ; durée de redéploiement par registre et par copie locale ; coût du mTLS (octets WAN, CPU) ; coût du chiffrement LUKS des volumes sensibles de l'Edge ; présence d'un vTPM sur les VM.
 
 ---
 
@@ -497,3 +611,11 @@ Résolu : « vidéo 360 » = résolution 360p (et 480p). MQTT n'est pas exigé p
 - **2026-11-16 / 2026-11-18 — Séance 2** : D3 clos (HTTP, idempotence, backoff, pas de broker). D1 révisé (lecture pendant le traitement, interface). D4 clos (politique, état de l'art, lecture du code de NATS JetStream, fichiers + SQLite, originaux). D5 clos (leviers, signaux, hystérésis, règles simples). Schéma « décidé / à décider ». D11 ajouté. D7 clos (faster-whisper, base/small en français, seuil WER 20 %, ffmpeg, ingestion robuste, vidéos enregistrées par nous, pas d'API externe).
 - **2026-11-19** : document « point d'étape » (LaTeX/PDF) pour le second membre du groupe.
 - **2026-11-20 — Séance 3** : D6 — comparaison Kubernetes / Compose, découverte de KubeEdge ; décision de trancher l'orchestrateur par banc d'essai avec règle fixée à l'avance ; services indépendants de l'orchestrateur ; images et registre décidés. D8 clos (agents Prometheus sur les Edge, eBPF par destination, Fluent Bit/Loki, traces par horodatages maison, chrony, énergie selon SCI avec deux modèles reconnus, Scaphandre si hyperviseur accessible). D9 clos (modèle de menace, mTLS, secrets par Ansible Vault, moindre privilège, images signées et vérifiées ; chiffrement du disque Edge décidé par mesure). D11 clos (interface : pages serveur + Tailwind + htmx + hls.js ; Nginx, FastAPI, PostgreSQL avec file SKIP LOCKED, fichiers, listes HLS, certificat IP Let's Encrypt, workers) ; correction de D1 sur la bascule 360p/480p. D10 clos (chronologie, balayage du débit + délai et pertes, bootstrap par essai, pré-enregistrement, SLO fixés après le nominal, données brutes versionnées, priorités). Toutes les décisions d'architecture sont prises.
+- **2026-12-01 — Sprint 0** : S0-1 mesuré (base/small, beam 1/5, vidéos C1, C6, C9) : aucun modèle retenu, D7 rouvert.
+- **2026-12-01 — Sprint 0** : S0-4 mesuré : préréglage `veryfast` retenu ; hypothèse de D4 confirmée (2,32 Mbit/s au pire) ; source HEVC 1080p trop coûteuse à décoder sur 2 cœurs.
+- **2026-12-01 — Sprint 0** : S0-3 mesuré : bascule 360p/480p par substitution dans la liste 480p validée (option A) avec hls.js dans Chrome et Firefox.
+- **2026-12-01 — Sprint 0** : S0-2 mesuré : `tc` et eBPF fonctionnent dans le Codespace (faux WAN `netns` + `veth`) ; une connexion TCP met ~2 s à reprendre après 10 s de coupure (à prendre en compte dans D3).
+- **2026-12-04** : révision de D6 adoptée par Luciano (alignement sur Kubernetes : k3s en un seul cluster par défaut, KubeEdge en repli, Compose retiré du déploiement) ; règle du banc k3s écrite avant la mesure.
+- **2026-12-04** : D12 — hypothèse de pire cas (2 vCPU et 4 Go par VM, repli sur 3 ou 2 machines, `tc` sur toute la carte réseau de l'Edge, dates indicatives) ; retranscription au Cloud en file d'attente avec retard affiché ; questions au professeur remplacées par ces hypothèses.
+- **2026-12-08** : D12 complété (Ubuntu 24.04 LTS, accès root supposé, aucun accès Internet à la démo, rôle de Terraform) ; risque mémoire au Cloud inscrit, règle de S0-1 ter inchangée, débat dédié ouvert (issue #58).
+- **2026-12-08** : compléments P1 à P6 de la règle du banc k3s validés, avec trois amendements (décision dans k3d confirmée sur VM, charge témoin, trafic applicatif par l'adresse du nœud Cloud et Nginx) ; banc k3s déplacé au sprint 2 (S2-6).

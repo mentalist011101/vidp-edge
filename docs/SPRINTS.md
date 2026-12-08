@@ -1,8 +1,8 @@
 # Plan de travail par sprint
 
-Sprints d'une semaine, à partir du lundi 23 novembre 2026. La date limite du projet n'est pas encore connue : **les dates sont indicatives, l'ordre des sprints fait foi.**
+Sprints d'une semaine, à partir du lundi 23 novembre 2026. **Plan décalé d'une semaine le 2026-12-04** : le sprint 0 est prolongé jusqu'au 6 décembre et les sprints 1 à 7 commencent une semaine plus tard. La date limite du projet n'est pas connue : **les dates sont indicatives, l'ordre des sprints fait foi.**
 
-Répartition : **Luciano** ([mentalist011101](https://github.com/mentalist011101)) porte les tâches complexes ; **esmirida** ([esmirida](https://github.com/esmirida)) prend des tâches plus légères et relit les PR de Luciano. La relecture est une vraie tâche : c'est ce qui permet à chacun de comprendre tout le système et de le présenter à la démo.
+Répartition : **Luciano** ([mentalist011101](https://github.com/mentalist011101)) porte les tâches complexes ; **esmirida** ([esmirida](https://github.com/esmirida)) prend des tâches plus légères. **Luciano approuve et fusionne toutes les PR.** Le binôme est encouragé à lire les PR de Luciano pour comprendre le système et pouvoir le présenter à la démo, sans que ce soit bloquant.
 
 Chaque ligne correspond à une issue GitHub, rangée dans le jalon du sprint.
 
@@ -10,14 +10,14 @@ Chaque ligne correspond à une issue GitHub, rangée dans le jalon du sprint.
 
 | Sprint | Dates | Objectif | Livrable de fin de sprint |
 |---|---|---|---|
-| S0 | 23 – 29 nov. | Fondations et levée des risques | Hypothèses critiques vérifiées ; squelette du dépôt et CI ; premières vidéos de test |
-| S1 | 30 nov. – 6 déc. | Tranche verticale en régime nominal | Une vidéo traverse tout le pipeline (un Edge → Cloud → page web) |
-| S2 | 7 – 13 déc. | Buffer et mode déconnecté | Coupure de 2 min sans perte, prouvée par un test |
-| S3 | 14 – 20 déc. | Politique adaptative et traitement au Cloud | Les 3 modes (Cloud-only, Edge-first, hybride) fonctionnent |
-| S4 | 21 – 27 déc. | Observabilité et énergie | Métriques, journaux, horodatages et énergie visibles dans Grafana |
-| S5 | 28 déc. – 3 janv. | Sécurité et déploiement automatisé | Redéploiement complet depuis une machine vierge, chronométré |
-| S6 | 4 – 10 janv. | Campagnes de mesure | Données brutes et résultats des scénarios obligatoires |
-| S7 | 11 – 17 janv. | Rapport et démo | Rapport technique, vidéo, démo répétée |
+| S0 | 23 nov. – 6 déc. (prolongé d'une semaine) | Fondations et levée des risques | Hypothèses critiques vérifiées ; squelette du dépôt et CI ; premières vidéos de test |
+| S1 | 7 – 13 déc. | Tranche verticale en régime nominal | Une vidéo traverse tout le pipeline (un Edge → Cloud → page web) |
+| S2 | 14 – 20 déc. | Buffer et mode déconnecté | Coupure de 2 min sans perte, prouvée par un test |
+| S3 | 21 – 27 déc. | Politique adaptative et traitement au Cloud | Les 3 modes (Cloud-only, Edge-first, hybride) fonctionnent |
+| S4 | 28 déc. – 3 janv. | Observabilité et énergie | Métriques, journaux, horodatages et énergie visibles dans Grafana |
+| S5 | 4 – 10 janv. | Sécurité et déploiement automatisé | Redéploiement complet depuis une machine vierge, chronométré |
+| S6 | 11 – 17 janv. | Campagnes de mesure | Données brutes et résultats des scénarios obligatoires |
+| S7 | 18 – 24 janv. | Rapport et démo | Rapport technique, vidéo, démo répétée |
 
 ## Détail des tâches
 
@@ -43,7 +43,9 @@ Chaque ligne correspond à une issue GitHub, rangée dans le jalon du sprint.
 | S1-4 | Cloud : API FastAPI + PostgreSQL (schéma, identifiants uniques, réponse « déjà reçu ») + construction des listes HLS | Luciano | D3, D11 | Un envoi rejoué ne crée pas de doublon ; listes HLS valides |
 | S1-5 | Edge : envoi HTTP simple vers le Cloud (sans buffer avancé) pour relier la chaîne de bout en bout | Luciano | D3 | Une vidéo traverse le pipeline et devient lisible |
 | S1-6 | Page web v0 : gabarits HTML avec Tailwind (liste des vidéos, page de lecture avec hls.js et transcription à côté), sur données d'exemple | esmirida | D11 | Pages statiques propres, prêtes à être branchées sur l'API |
-| S1-7 | Enregistrer les vidéos de test restantes (voix lointaine, passage en anglais, longs silences) | esmirida | D7 | Matrice complète, empreintes listées |
+| S1-7 | Fabriquer avec ffmpeg, à partir de C1, C6 et C9, les cas de test manquants (vidéo sans piste son, longs silences insérés, bruit ajouté), par script, avec empreintes SHA-256 | esmirida | D7 | Un script versionné produit les cas de test à partir des vidéos C1, C6, C9 ; empreintes SHA-256 des sources et des fichiers produits listées |
+
+Aucune nouvelle vidéo n'est enregistrée pour l'instant (décision du 2026-12-04) ; si un besoin apparaît, on en discutera.
 
 ### Sprint 2 — Buffer et mode déconnecté
 
@@ -54,6 +56,7 @@ Chaque ligne correspond à une issue GitHub, rangée dans le jalon du sprint.
 | S2-3 | Paliers de dégradation, rattrapage depuis l'original, conservation des originaux (protection, suppression, refus visible) | Luciano | D4 | Lien plus lent que la production : paliers activés puis rattrapage |
 | S2-4 | Tests de panne : coupure de 2 min, confirmation perdue, coupure pendant une écriture | Luciano | D4, D10 | Tests automatisés verts ; pertes = 0 |
 | S2-5 | Export des sous-titres en SRT et WebVTT (point d'API + bouton sur la page) | esmirida | D11 | Fichiers exportés valides, lus par un lecteur vidéo |
+| S2-6 | Banc d'essai k3s dans k3d avec une charge témoin (D6, règle dans `spikes/s2-6-banc-k3s/`), KubeEdge mesuré en repli si k3s échoue ; confirmation sur VM dès qu'il y en a | Luciano | D6, D10 | Décision tranchée selon la règle écrite à l'avance ; si la confirmation sur VM échoue, D6 rouvert |
 
 ### Sprint 3 — Politique adaptative et traitement au Cloud
 
@@ -89,7 +92,7 @@ Chaque ligne correspond à une issue GitHub, rangée dans le jalon du sprint.
 | ID | Tâche | Responsable | Lien | Critère de fin |
 |---|---|---|---|---|
 | S6-1 | Script d'essai unique (phases, `tc`, charge, export) et analyse (percentiles, bootstrap par essai, différences) | Luciano | D10 | Un essai complet se lance et s'analyse en une commande |
-| S6-2 | Bancs d'essai des orchestrateurs (D6) et du chiffrement (D9) ; fixation des SLO après le nominal | Luciano | D6, D9, D10 | Décisions tranchées selon les règles écrites à l'avance |
+| S6-2 | Banc du chiffrement (D9) ; fixation des SLO après le nominal (le banc k3s est passé en S2-6 le 2026-12-08) | Luciano | D9, D10 | Décisions tranchées selon les règles écrites à l'avance |
 | S6-3 | Lancer et surveiller les campagnes selon le script ; tenir le cahier d'essais (dates, incidents, anomalies) | esmirida | D10 | Campagnes de priorité 1 complètes, cahier à jour |
 | S6-4 | WER par taille de modèle sur nos vidéos ; effet du VAD sur l'énergie | Luciano | D7, D8 | Résultats avec intervalles |
 
@@ -105,4 +108,4 @@ Chaque ligne correspond à une issue GitHub, rangée dans le jalon du sprint.
 
 | ID | Tâche | Responsable | Critère de fin |
 |---|---|---|---|
-| R-1 | Relire chaque PR de Luciano : poser des questions, tester la branche, approuver | esmirida | Aucune PR fusionnée sans relecture |
+| R-1 | Lire les PR de Luciano et poser ses questions en commentaire (non bloquant) | esmirida | Le binôme sait expliquer chaque partie du système à la démo |
