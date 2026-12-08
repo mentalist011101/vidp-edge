@@ -1,0 +1,748 @@
+{
+  "config": "small_beam1_nohot_temp0_r1",
+  "model": "small",
+  "beam": 1,
+  "hotwords": null,
+  "revision": "536b0662742c02347bc0e980a01041f333bce120",
+  "temperature": "0",
+  "settings": {
+    "allowed_languages": [
+      "fr",
+      "en"
+    ],
+    "vad_filter": true,
+    "condition_on_previous_text": false,
+    "compute_type": "int8"
+  },
+  "threads": 2,
+  "cpu": "INTEL(R) XEON(R) PLATINUM 8573C",
+  "git_commit": "5ee45092eb7235a12129a1b073a12e7824a2ae6f",
+  "measured_at_utc": "2026-12-04T08:41:14.450+00:00",
+  "faster_whisper": "1.2.1",
+  "ctranslate2": "4.9.1",
+  "load_s": 2.61,
+  "peak_mem_mb": 822,
+  "blocks": [
+    {
+      "block": "block_000.wav",
+      "warmup": true,
+      "duration_s": 30.021,
+      "elapsed_s": 12.222,
+      "cpu_s": 13.031,
+      "ratio": 0.407,
+      "language": "fr",
+      "p_fr": 0.671,
+      "p_en": 0.09,
+      "free_language": "fr",
+      "free_language_prob": 0.671,
+      "avg_logprob": -0.402,
+      "text": "Bonjour à tous. Aujourd'hui, 28 novembre 2026, nous étudiants écoles nationales supérieurs politiques de Yannondé allons vous présenter un projet scolaire. Notre projet se nomme VIDPH. Déjà, ceci est inscrit et crée pour tester notre système d'analyse vidéo. Notre but est de vérifier si la parole est bien transcrite dans n'importe quelle condition d'enregistrement. Nous allons illustrer ceci avec un petit exemple. Imaginez-vous.",
+      "segments": [
+        {
+          "start": 0.43,
+          "end": 6.67,
+          "temperature": 0.0,
+          "compression_ratio": 1.447,
+          "avg_logprob": -0.324,
+          "no_speech_prob": 0.369
+        },
+        {
+          "start": 6.67,
+          "end": 10.27,
+          "temperature": 0.0,
+          "compression_ratio": 1.447,
+          "avg_logprob": -0.324,
+          "no_speech_prob": 0.369
+        },
+        {
+          "start": 10.27,
+          "end": 16.83,
+          "temperature": 0.0,
+          "compression_ratio": 1.447,
+          "avg_logprob": -0.324,
+          "no_speech_prob": 0.369
+        },
+        {
+          "start": 16.83,
+          "end": 21.47,
+          "temperature": 0.0,
+          "compression_ratio": 1.447,
+          "avg_logprob": -0.324,
+          "no_speech_prob": 0.369
+        },
+        {
+          "start": 21.47,
+          "end": 25.19,
+          "temperature": 0.0,
+          "compression_ratio": 1.447,
+          "avg_logprob": -0.324,
+          "no_speech_prob": 0.369
+        },
+        {
+          "start": 25.19,
+          "end": 28.59,
+          "temperature": 0.0,
+          "compression_ratio": 0.914,
+          "avg_logprob": -0.597,
+          "no_speech_prob": 0.135
+        },
+        {
+          "start": 28.59,
+          "end": 29.99,
+          "temperature": 0.0,
+          "compression_ratio": 0.914,
+          "avg_logprob": -0.597,
+          "no_speech_prob": 0.135
+        }
+      ]
+    },
+    {
+      "block": "block_001.wav",
+      "warmup": false,
+      "duration_s": 30.0,
+      "elapsed_s": 11.271,
+      "cpu_s": 12.054,
+      "ratio": 0.376,
+      "language": "fr",
+      "p_fr": 0.53,
+      "p_en": 0.026,
+      "free_language": "fr",
+      "free_language_prob": 0.53,
+      "avg_logprob": -0.322,
+      "text": "Une petite entreprise basée à Yaoundé et un des agences dans des villes différentes, Bafu Sam et Doala. Chaque agence dispose de caméras qui filment du matin au soir. Envoyer toutes les vidéos au CHCTAD à Yaoundé sera coûteux car la connection internet est parfois lente et elle peut même se couper pendant plusieurs minutes. Pour résoudre ce problème, les agences doivent traiter les vidéos directement sur place. Comment ?",
+      "segments": [
+        {
+          "start": 0.0,
+          "end": 7.1,
+          "temperature": 0.0,
+          "compression_ratio": 1.539,
+          "avg_logprob": -0.322,
+          "no_speech_prob": 0.216
+        },
+        {
+          "start": 7.1,
+          "end": 12.0,
+          "temperature": 0.0,
+          "compression_ratio": 1.539,
+          "avg_logprob": -0.322,
+          "no_speech_prob": 0.216
+        },
+        {
+          "start": 12.0,
+          "end": 23.0,
+          "temperature": 0.0,
+          "compression_ratio": 1.539,
+          "avg_logprob": -0.322,
+          "no_speech_prob": 0.216
+        },
+        {
+          "start": 23.0,
+          "end": 29.0,
+          "temperature": 0.0,
+          "compression_ratio": 1.539,
+          "avg_logprob": -0.322,
+          "no_speech_prob": 0.216
+        }
+      ]
+    },
+    {
+      "block": "block_002.wav",
+      "warmup": false,
+      "duration_s": 30.0,
+      "elapsed_s": 11.074,
+      "cpu_s": 12.06,
+      "ratio": 0.369,
+      "language": "fr",
+      "p_fr": 0.863,
+      "p_en": 0.036,
+      "free_language": "fr",
+      "free_language_prob": 0.863,
+      "avg_logprob": -0.38,
+      "text": "Le moteur de l'agence écoute la parole dans les vidéos d'un registrement, transforme cette parole en texte crée de version plus légère de la vidéo. Une en 360 pixels, une autre en 420 pixels de hauteur. Seul l'essentiel est envoyé au siège, il y a un dé. Quand le réseau tombe en panne, rien n'est perdu. Les résultats attendent dans une sille d'attente sur le disque comme les les...",
+      "segments": [
+        {
+          "start": 0.0,
+          "end": 5.88,
+          "temperature": 0.0,
+          "compression_ratio": 1.46,
+          "avg_logprob": -0.371,
+          "no_speech_prob": 0.446
+        },
+        {
+          "start": 5.88,
+          "end": 10.92,
+          "temperature": 0.0,
+          "compression_ratio": 1.46,
+          "avg_logprob": -0.371,
+          "no_speech_prob": 0.446
+        },
+        {
+          "start": 10.92,
+          "end": 16.88,
+          "temperature": 0.0,
+          "compression_ratio": 1.46,
+          "avg_logprob": -0.371,
+          "no_speech_prob": 0.446
+        },
+        {
+          "start": 16.88,
+          "end": 21.4,
+          "temperature": 0.0,
+          "compression_ratio": 1.46,
+          "avg_logprob": -0.371,
+          "no_speech_prob": 0.446
+        },
+        {
+          "start": 21.4,
+          "end": 24.88,
+          "temperature": 0.0,
+          "compression_ratio": 1.46,
+          "avg_logprob": -0.371,
+          "no_speech_prob": 0.446
+        },
+        {
+          "start": 24.88,
+          "end": 29.88,
+          "temperature": 0.0,
+          "compression_ratio": 1.067,
+          "avg_logprob": -0.429,
+          "no_speech_prob": 0.127
+        }
+      ]
+    },
+    {
+      "block": "block_003.wav",
+      "warmup": false,
+      "duration_s": 30.0,
+      "elapsed_s": 11.137,
+      "cpu_s": 11.925,
+      "ratio": 0.371,
+      "language": "fr",
+      "p_fr": 0.961,
+      "p_en": 0.014,
+      "free_language": "fr",
+      "free_language_prob": 0.961,
+      "avg_logprob": -0.266,
+      "text": "dans une boîte. Dès que la connexion revient, il part un par un et le siège de l'air reçoit sans doublon. Voici quelques chiffres à retenir. Le système produit environ 2,3 Mbps, une coupure de deux minutes représente 35 MHz au tête de donner en attente. Avec un débit de 5 Mbps, le rattrapage dure à peu près 100 secondes. pour réaliser ce projet.",
+      "segments": [
+        {
+          "start": 0.0,
+          "end": 7.2,
+          "temperature": 0.0,
+          "compression_ratio": 1.393,
+          "avg_logprob": -0.27,
+          "no_speech_prob": 0.462
+        },
+        {
+          "start": 7.2,
+          "end": 16.08,
+          "temperature": 0.0,
+          "compression_ratio": 1.393,
+          "avg_logprob": -0.27,
+          "no_speech_prob": 0.462
+        },
+        {
+          "start": 16.08,
+          "end": 22.72,
+          "temperature": 0.0,
+          "compression_ratio": 1.393,
+          "avg_logprob": -0.27,
+          "no_speech_prob": 0.462
+        },
+        {
+          "start": 22.72,
+          "end": 28.08,
+          "temperature": 0.0,
+          "compression_ratio": 1.393,
+          "avg_logprob": -0.27,
+          "no_speech_prob": 0.462
+        },
+        {
+          "start": 28.08,
+          "end": 30.08,
+          "temperature": 0.0,
+          "compression_ratio": 0.758,
+          "avg_logprob": -0.251,
+          "no_speech_prob": 0.486
+        }
+      ]
+    },
+    {
+      "block": "block_004.wav",
+      "warmup": false,
+      "duration_s": 30.0,
+      "elapsed_s": 11.28,
+      "cpu_s": 12.089,
+      "ratio": 0.376,
+      "language": "fr",
+      "p_fr": 0.755,
+      "p_en": 0.013,
+      "free_language": "fr",
+      "free_language_prob": 0.755,
+      "avg_logprob": -0.448,
+      "text": "Nous utilisons plusieurs outils. Dockers pour isoler les pôles, Ansibles pour installer les machines automatiquement, Promoteuses et Grafana pour les mesures, et Wishp pour la transcription. Le professeur ralentirait la connexion avec une commande appellée TISSI pour observer comment le système se rattrape. Le jour de la démonstration, tout doit redémarrer en quelques minutes. Enfin, pour mesurer tout cela avec précision.",
+      "segments": [
+        {
+          "start": 0.0,
+          "end": 2.84,
+          "temperature": 0.0,
+          "compression_ratio": 1.5,
+          "avg_logprob": -0.451,
+          "no_speech_prob": 0.273
+        },
+        {
+          "start": 2.84,
+          "end": 5.16,
+          "temperature": 0.0,
+          "compression_ratio": 1.5,
+          "avg_logprob": -0.451,
+          "no_speech_prob": 0.273
+        },
+        {
+          "start": 5.16,
+          "end": 8.54,
+          "temperature": 0.0,
+          "compression_ratio": 1.5,
+          "avg_logprob": -0.451,
+          "no_speech_prob": 0.273
+        },
+        {
+          "start": 8.54,
+          "end": 11.6,
+          "temperature": 0.0,
+          "compression_ratio": 1.5,
+          "avg_logprob": -0.451,
+          "no_speech_prob": 0.273
+        },
+        {
+          "start": 11.6,
+          "end": 14.4,
+          "temperature": 0.0,
+          "compression_ratio": 1.5,
+          "avg_logprob": -0.451,
+          "no_speech_prob": 0.273
+        },
+        {
+          "start": 14.4,
+          "end": 19.34,
+          "temperature": 0.0,
+          "compression_ratio": 1.5,
+          "avg_logprob": -0.451,
+          "no_speech_prob": 0.273
+        },
+        {
+          "start": 19.34,
+          "end": 21.74,
+          "temperature": 0.0,
+          "compression_ratio": 1.5,
+          "avg_logprob": -0.451,
+          "no_speech_prob": 0.273
+        },
+        {
+          "start": 21.74,
+          "end": 27.24,
+          "temperature": 0.0,
+          "compression_ratio": 1.5,
+          "avg_logprob": -0.451,
+          "no_speech_prob": 0.273
+        },
+        {
+          "start": 27.24,
+          "end": 30.24,
+          "temperature": 0.0,
+          "compression_ratio": 0.852,
+          "avg_logprob": -0.422,
+          "no_speech_prob": 0.317
+        }
+      ]
+    },
+    {
+      "block": "block_005.wav",
+      "warmup": false,
+      "duration_s": 30.0,
+      "elapsed_s": 11.648,
+      "cpu_s": 12.367,
+      "ratio": 0.388,
+      "language": "fr",
+      "p_fr": 0.662,
+      "p_en": 0.084,
+      "free_language": "fr",
+      "free_language_prob": 0.662,
+      "avg_logprob": -0.332,
+      "text": "on relève la latence, l'amiement utilisé, le processus et l'énergie consommée. Un tableau de bord permet de voir en direct ce qui se passe même pendant une panne. Une fonctionnalité qui n'est pas mesurée ne prouve rien. Cette démage est utile en Afrique pour la connexion et parfois irrégulière, un hôpital agro-en, une école abertoire ou une station de radio à bouillard pour profiter. Le traitement local réduit les coûts et protège les données.",
+      "segments": [
+        {
+          "start": 0.0,
+          "end": 4.92,
+          "temperature": 0.0,
+          "compression_ratio": 1.496,
+          "avg_logprob": -0.33,
+          "no_speech_prob": 0.649
+        },
+        {
+          "start": 4.92,
+          "end": 10.56,
+          "temperature": 0.0,
+          "compression_ratio": 1.496,
+          "avg_logprob": -0.33,
+          "no_speech_prob": 0.649
+        },
+        {
+          "start": 10.56,
+          "end": 14.16,
+          "temperature": 0.0,
+          "compression_ratio": 1.496,
+          "avg_logprob": -0.33,
+          "no_speech_prob": 0.649
+        },
+        {
+          "start": 14.16,
+          "end": 18.48,
+          "temperature": 0.0,
+          "compression_ratio": 1.496,
+          "avg_logprob": -0.33,
+          "no_speech_prob": 0.649
+        },
+        {
+          "start": 18.48,
+          "end": 24.04,
+          "temperature": 0.0,
+          "compression_ratio": 1.496,
+          "avg_logprob": -0.33,
+          "no_speech_prob": 0.649
+        },
+        {
+          "start": 24.04,
+          "end": 29.04,
+          "temperature": 0.0,
+          "compression_ratio": 0.974,
+          "avg_logprob": -0.341,
+          "no_speech_prob": 0.359
+        }
+      ]
+    },
+    {
+      "block": "block_006.wav",
+      "warmup": false,
+      "duration_s": 30.0,
+      "elapsed_s": 13.953,
+      "cpu_s": 14.518,
+      "ratio": 0.465,
+      "language": "en",
+      "p_fr": 0.003,
+      "p_en": 0.042,
+      "free_language": "yo",
+      "free_language_prob": 0.815,
+      "avg_logprob": -0.189,
+      "text": "research to English. The edge machine analyzes the video locally and sends only the useful results to the cloud. If the network connection drops for two minutes, the system keeps everything in the buffer and sends it later. Latency, memory and energy are measured at every step. Y'all don't die. I'll die. I'll die. I'll die. I'll die. I'll die. I'll die. I'll die. I'll die. I'll die. I'll die. I'll die. I'll die. I'll die. I'll die. I'll die. I'll die. I'll die. I'll die. I'll die. I'll die. I'll die. I'll die. I'll die. I'll die. I'll die. I'll die. I'll die.",
+      "segments": [
+        {
+          "start": 0.0,
+          "end": 7.0,
+          "temperature": 0.0,
+          "compression_ratio": 1.478,
+          "avg_logprob": -0.313,
+          "no_speech_prob": 0.295
+        },
+        {
+          "start": 7.0,
+          "end": 16.72,
+          "temperature": 0.0,
+          "compression_ratio": 1.478,
+          "avg_logprob": -0.313,
+          "no_speech_prob": 0.295
+        },
+        {
+          "start": 16.72,
+          "end": 27.24,
+          "temperature": 0.0,
+          "compression_ratio": 1.478,
+          "avg_logprob": -0.313,
+          "no_speech_prob": 0.295
+        },
+        {
+          "start": 27.24,
+          "end": 28.24,
+          "temperature": 0.0,
+          "compression_ratio": 7.684,
+          "avg_logprob": -0.176,
+          "no_speech_prob": 0.579
+        },
+        {
+          "start": 28.24,
+          "end": 29.24,
+          "temperature": 0.0,
+          "compression_ratio": 7.684,
+          "avg_logprob": -0.176,
+          "no_speech_prob": 0.579
+        },
+        {
+          "start": 29.24,
+          "end": 30.24,
+          "temperature": 0.0,
+          "compression_ratio": 7.684,
+          "avg_logprob": -0.176,
+          "no_speech_prob": 0.579
+        },
+        {
+          "start": 30.24,
+          "end": 31.24,
+          "temperature": 0.0,
+          "compression_ratio": 7.684,
+          "avg_logprob": -0.176,
+          "no_speech_prob": 0.579
+        },
+        {
+          "start": 31.24,
+          "end": 32.24,
+          "temperature": 0.0,
+          "compression_ratio": 7.684,
+          "avg_logprob": -0.176,
+          "no_speech_prob": 0.579
+        },
+        {
+          "start": 32.24,
+          "end": 33.24,
+          "temperature": 0.0,
+          "compression_ratio": 7.684,
+          "avg_logprob": -0.176,
+          "no_speech_prob": 0.579
+        },
+        {
+          "start": 33.24,
+          "end": 34.24,
+          "temperature": 0.0,
+          "compression_ratio": 7.684,
+          "avg_logprob": -0.176,
+          "no_speech_prob": 0.579
+        },
+        {
+          "start": 34.24,
+          "end": 35.24,
+          "temperature": 0.0,
+          "compression_ratio": 7.684,
+          "avg_logprob": -0.176,
+          "no_speech_prob": 0.579
+        },
+        {
+          "start": 35.24,
+          "end": 36.24,
+          "temperature": 0.0,
+          "compression_ratio": 7.684,
+          "avg_logprob": -0.176,
+          "no_speech_prob": 0.579
+        },
+        {
+          "start": 36.24,
+          "end": 37.24,
+          "temperature": 0.0,
+          "compression_ratio": 7.684,
+          "avg_logprob": -0.176,
+          "no_speech_prob": 0.579
+        },
+        {
+          "start": 37.24,
+          "end": 38.24,
+          "temperature": 0.0,
+          "compression_ratio": 7.684,
+          "avg_logprob": -0.176,
+          "no_speech_prob": 0.579
+        },
+        {
+          "start": 38.24,
+          "end": 39.24,
+          "temperature": 0.0,
+          "compression_ratio": 7.684,
+          "avg_logprob": -0.176,
+          "no_speech_prob": 0.579
+        },
+        {
+          "start": 39.24,
+          "end": 40.24,
+          "temperature": 0.0,
+          "compression_ratio": 7.684,
+          "avg_logprob": -0.176,
+          "no_speech_prob": 0.579
+        },
+        {
+          "start": 40.24,
+          "end": 41.24,
+          "temperature": 0.0,
+          "compression_ratio": 7.684,
+          "avg_logprob": -0.176,
+          "no_speech_prob": 0.579
+        },
+        {
+          "start": 41.24,
+          "end": 42.24,
+          "temperature": 0.0,
+          "compression_ratio": 7.684,
+          "avg_logprob": -0.176,
+          "no_speech_prob": 0.579
+        },
+        {
+          "start": 42.24,
+          "end": 43.24,
+          "temperature": 0.0,
+          "compression_ratio": 7.684,
+          "avg_logprob": -0.176,
+          "no_speech_prob": 0.579
+        },
+        {
+          "start": 43.24,
+          "end": 44.24,
+          "temperature": 0.0,
+          "compression_ratio": 7.684,
+          "avg_logprob": -0.176,
+          "no_speech_prob": 0.579
+        },
+        {
+          "start": 44.24,
+          "end": 45.24,
+          "temperature": 0.0,
+          "compression_ratio": 7.684,
+          "avg_logprob": -0.176,
+          "no_speech_prob": 0.579
+        },
+        {
+          "start": 45.24,
+          "end": 46.24,
+          "temperature": 0.0,
+          "compression_ratio": 7.684,
+          "avg_logprob": -0.176,
+          "no_speech_prob": 0.579
+        },
+        {
+          "start": 46.24,
+          "end": 47.24,
+          "temperature": 0.0,
+          "compression_ratio": 7.684,
+          "avg_logprob": -0.176,
+          "no_speech_prob": 0.579
+        },
+        {
+          "start": 47.24,
+          "end": 48.24,
+          "temperature": 0.0,
+          "compression_ratio": 7.684,
+          "avg_logprob": -0.176,
+          "no_speech_prob": 0.579
+        },
+        {
+          "start": 48.24,
+          "end": 49.24,
+          "temperature": 0.0,
+          "compression_ratio": 7.684,
+          "avg_logprob": -0.176,
+          "no_speech_prob": 0.579
+        },
+        {
+          "start": 49.24,
+          "end": 50.24,
+          "temperature": 0.0,
+          "compression_ratio": 7.684,
+          "avg_logprob": -0.176,
+          "no_speech_prob": 0.579
+        },
+        {
+          "start": 50.24,
+          "end": 51.24,
+          "temperature": 0.0,
+          "compression_ratio": 7.684,
+          "avg_logprob": -0.176,
+          "no_speech_prob": 0.579
+        },
+        {
+          "start": 51.24,
+          "end": 52.24,
+          "temperature": 0.0,
+          "compression_ratio": 7.684,
+          "avg_logprob": -0.176,
+          "no_speech_prob": 0.579
+        },
+        {
+          "start": 52.24,
+          "end": 53.24,
+          "temperature": 0.0,
+          "compression_ratio": 7.684,
+          "avg_logprob": -0.176,
+          "no_speech_prob": 0.579
+        },
+        {
+          "start": 53.24,
+          "end": 54.24,
+          "temperature": 0.0,
+          "compression_ratio": 7.684,
+          "avg_logprob": -0.176,
+          "no_speech_prob": 0.579
+        },
+        {
+          "start": 54.24,
+          "end": 55.24,
+          "temperature": 0.0,
+          "compression_ratio": 7.684,
+          "avg_logprob": -0.176,
+          "no_speech_prob": 0.579
+        },
+        {
+          "start": 55.24,
+          "end": 56.24,
+          "temperature": 0.0,
+          "compression_ratio": 7.684,
+          "avg_logprob": -0.176,
+          "no_speech_prob": 0.579
+        }
+      ]
+    },
+    {
+      "block": "block_007.wav",
+      "warmup": false,
+      "duration_s": 14.49,
+      "elapsed_s": 6.278,
+      "cpu_s": 6.964,
+      "ratio": 0.433,
+      "language": "en",
+      "p_fr": 0.065,
+      "p_en": 0.105,
+      "free_language": "yo",
+      "free_language_prob": 0.348,
+      "avg_logprob": -0.369,
+      "text": "Major cities in Cameroon. The goal is simple. Save bandwidth, stay reliable and prove it with numbers. Thank you for listening.",
+      "segments": [
+        {
+          "start": 0.0,
+          "end": 3.0,
+          "temperature": 0.0,
+          "compression_ratio": 1.165,
+          "avg_logprob": -0.369,
+          "no_speech_prob": 0.296
+        },
+        {
+          "start": 3.0,
+          "end": 5.0,
+          "temperature": 0.0,
+          "compression_ratio": 1.165,
+          "avg_logprob": -0.369,
+          "no_speech_prob": 0.296
+        },
+        {
+          "start": 5.0,
+          "end": 11.0,
+          "temperature": 0.0,
+          "compression_ratio": 1.165,
+          "avg_logprob": -0.369,
+          "no_speech_prob": 0.296
+        },
+        {
+          "start": 11.0,
+          "end": 13.0,
+          "temperature": 0.0,
+          "compression_ratio": 1.165,
+          "avg_logprob": -0.369,
+          "no_speech_prob": 0.296
+        }
+      ]
+    }
+  ],
+  "transcript": "Bonjour à tous. Aujourd'hui, 28 novembre 2026, nous étudiants écoles nationales supérieurs politiques de Yannondé allons vous présenter un projet scolaire. Notre projet se nomme VIDPH. Déjà, ceci est inscrit et crée pour tester notre système d'analyse vidéo. Notre but est de vérifier si la parole est bien transcrite dans n'importe quelle condition d'enregistrement. Nous allons illustrer ceci avec un petit exemple. Imaginez-vous. Une petite entreprise basée à Yaoundé et un des agences dans des villes différentes, Bafu Sam et Doala. Chaque agence dispose de caméras qui filment du matin au soir. Envoyer toutes les vidéos au CHCTAD à Yaoundé sera coûteux car la connection internet est parfois lente et elle peut même se couper pendant plusieurs minutes. Pour résoudre ce problème, les agences doivent traiter les vidéos directement sur place. Comment ? Le moteur de l'agence écoute la parole dans les vidéos d'un registrement, transforme cette parole en texte crée de version plus légère de la vidéo. Une en 360 pixels, une autre en 420 pixels de hauteur. Seul l'essentiel est envoyé au siège, il y a un dé. Quand le réseau tombe en panne, rien n'est perdu. Les résultats attendent dans une sille d'attente sur le disque comme les les... dans une boîte. Dès que la connexion revient, il part un par un et le siège de l'air reçoit sans doublon. Voici quelques chiffres à retenir. Le système produit environ 2,3 Mbps, une coupure de deux minutes représente 35 MHz au tête de donner en attente. Avec un débit de 5 Mbps, le rattrapage dure à peu près 100 secondes. pour réaliser ce projet. Nous utilisons plusieurs outils. Dockers pour isoler les pôles, Ansibles pour installer les machines automatiquement, Promoteuses et Grafana pour les mesures, et Wishp pour la transcription. Le professeur ralentirait la connexion avec une commande appellée TISSI pour observer comment le système se rattrape. Le jour de la démonstration, tout doit redémarrer en quelques minutes. Enfin, pour mesurer tout cela avec précision. on relève la latence, l'amiement utilisé, le processus et l'énergie consommée. Un tableau de bord permet de voir en direct ce qui se passe même pendant une panne. Une fonctionnalité qui n'est pas mesurée ne prouve rien. Cette démage est utile en Afrique pour la connexion et parfois irrégulière, un hôpital agro-en, une école abertoire ou une station de radio à bouillard pour profiter. Le traitement local réduit les coûts et protège les données. research to English. The edge machine analyzes the video locally and sends only the useful results to the cloud. If the network connection drops for two minutes, the system keeps everything in the buffer and sends it later. Latency, memory and energy are measured at every step. Y'all don't die. I'll die. I'll die. I'll die. I'll die. I'll die. I'll die. I'll die. I'll die. I'll die. I'll die. I'll die. I'll die. I'll die. I'll die. I'll die. I'll die. I'll die. I'll die. I'll die. I'll die. I'll die. I'll die. I'll die. I'll die. I'll die. I'll die. I'll die. Major cities in Cameroon. The goal is simple. Save bandwidth, stay reliable and prove it with numbers. Thank you for listening."
+}

@@ -329,22 +329,83 @@ Ordres de grandeur (hypothèses : 360p ≈ 0,8 Mbit/s, 480p ≈ 1,5 Mbit/s) : co
 | Forme | Règles simples et lisibles | Modèle appris | Explicable et mesurable |
 | Énergie | Comparer « Edge » vs « brut + Cloud » ; critère possible après D8 | — | Inconnu sans mesure |
 
+**À reprendre** (venu de la révision de D7 du 2026-12-04) : fixer le **seuil de retard cumulé** au-delà duquel l'Edge saute le brouillon et marque les blocs « à transcrire au Cloud » ; mesurer le levier « **brouillon sur l'Edge seulement pendant une coupure** ».
+
 ### D7 — Traitement : modèles et outils (2026-11-18)
 
 | Point | Décision | Options écartées | Raison |
 |---|---|---|---|
 | Moteur de transcription | faster-whisper en int8 ; whisper.cpp en alternative si la mémoire limite | openai/whisper | Benchmark du projet (small, 13 min d'audio, 8 threads) : 2 min 04 s et 995 Mo contre 10 min 31 s et 3,1 Go ; à revérifier sur nos VM |
-| Modèle Edge | base au minimum, small si la VM le permet (critère : transcription d'un bloc ≤ ~50 % de sa durée). **Mesuré le 2026-12-01 ([S0-1](../spikes/s0-1-whisper-cpu/README.md)) : aucun modèle retenu sur C1** (base beam 5 : p95 0,22 mais WER 39,6 % ; small beam 5 : WER 38,5 %, p95 5,64). Cause principale : langue mal détectée (yoruba) sur les noms propres et le passage anglais, puis boucles ; même sur les blocs bien détectés, base ≈ 36-40 % et small ≈ 21-23 % de WER. **Point rouvert** (voir section 6) | tiny | En français, audio long (Common Voice 17) : tiny ≈ 28 % de WER, base ≈ 19 %, small ≈ 12,5 % |
-| Variante française | Tester un small affiné en français (≈ 11,8 % de WER sur Common Voice 11), en vérifiant la détection de langue | — | Même coût CPU, meilleure qualité |
-| Modèle Cloud | medium ou distil-large-v3-fr (≈ 11 % de WER en audio long) | — | Flux déportés et retranscription |
-| Comparaison juste | Cloud-only utilise le même modèle que l'Edge-first | Gros modèle au Cloud pour la baseline | Comparer des architectures, pas des modèles |
+| Modèle Edge | **Remplacé par la révision adoptée du 2026-12-04 (ci-dessous).** Ancien texte : base au minimum, small si la VM le permet (critère : transcription d'un bloc ≤ ~50 % de sa durée). **Mesuré le 2026-12-01 ([S0-1](../spikes/s0-1-whisper-cpu/README.md)) : aucun modèle retenu sur C1** (base beam 5 : p95 0,22 mais WER 39,6 % ; small beam 5 : WER 38,5 %, p95 5,64). Cause principale : langue mal détectée (yoruba) sur les noms propres et le passage anglais, puis boucles ; même sur les blocs bien détectés, base ≈ 36-40 % et small ≈ 21-23 % de WER. **Point rouvert** (voir section 6) | tiny | En français, audio long (Common Voice 17) : tiny ≈ 28 % de WER, base ≈ 19 %, small ≈ 12,5 % |
+| Variante française | **Remplacé par la révision adoptée du 2026-12-04 (ci-dessous).** Ancien texte : Tester un small affiné en français (≈ 11,8 % de WER sur Common Voice 11), en vérifiant la détection de langue | — | Même coût CPU, meilleure qualité |
+| Modèle Cloud | **Remplacé par la révision adoptée du 2026-12-04 (ci-dessous).** Ancien texte : medium ou distil-large-v3-fr (≈ 11 % de WER en audio long) | — | Flux déportés et retranscription |
+| Comparaison juste | **Révision adoptée du 2026-12-04** : Cloud-only et Edge-first ont la même version finale des sous-titres (même modèle, au Cloud). Ancien texte : Cloud-only utilise le même modèle que l'Edge-first | Gros modèle au Cloud pour la baseline seulement | Comparer des architectures, pas des modèles |
 | Langues | Modèle multilingue obligatoire | Variantes `.en` | Détection de langue |
-| Seuil de qualité | WER ≤ 20 % sur l'Edge, mesuré sur nos vidéos ; ajustable | — | Blocs à faible confiance retranscrits au Cloud |
+| Seuil de qualité | **Remplacé par la révision adoptée du 2026-12-04 (ci-dessous).** Ancien texte : WER ≤ 20 % sur l'Edge, mesuré sur nos vidéos ; ajustable | — | Blocs à faible confiance retranscrits au Cloud |
 | VAD | Silero, via le filtre intégré de faster-whisper | WebRTC VAD | ~2 Mo, < 1 ms par morceau |
 | Transcodage | Une commande ffmpeg, un décodage, deux sorties (360p, 480p) ; image clé toutes les 2 s (en temps) ; débit plafonné ; préréglage choisi par mesure. **S0-4 (2026-12-01) : `veryfast`**, CRF 23 plafonné à 800 kbit/s (360p) et 1 500 kbit/s (480p) en vidéo, segments MPEG-TS de 6 s. Attention : une source de téléphone HEVC 1080p à 30 i/s ne se transcode pas en temps réel sur 2 cœurs (décodage seul : 61 s de CPU par minute) ; point à débattre pour l'ingestion | Deux commandes ; qualité constante sans plafond | Éviter le double décodage ; segments réguliers ; débit prévisible |
 | API externes | Pas dans le pipeline ; Groq éventuellement pour produire des références hors ligne | Groq / Azure / Google dans le pipeline | Indisponible pendant la coupure ; énergie non mesurable ; données sensibles ; limites de requêtes ; dépendance en démo |
 | Ingestion | `ffprobe` puis normalisation : résolutions ≤ source ; petit côté à 360/480 ; rotation appliquée ; images/s variables gérées, plafond 30 ; audio 16 kHz mono, piste par défaut ; fichiers illisibles en quarantaine, comptés | Supposer un format de source | Robustesse à la source |
 | Vidéos de test | Enregistrées par nous à partir d'un texte écrit, conditions variées ; plus des vidéos libres de formats variés | Vidéos tierces seules | Référence exacte pour le WER ; matrice de test présentable |
+
+#### D7 — Révision adoptée (2026-12-04)
+
+Proposée dans la PR #47, validée par Luciano le 2026-12-04 avec des amendements.
+
+**Trace de l'échec de la règle initiale.** Règle du choix du modèle Edge (S0-1) : temps de transcription d'un bloc ≤ 50 % de sa durée au p95 **et** WER ≤ 20 %, sur la vidéo C1 (C6 et C9 en robustesse).
+
+| Essai | Réglages | Résultat sur C1 | Causes constatées |
+|---|---|---|---|
+| [S0-1](../spikes/s0-1-whisper-cpu/README.md) (2026-12-01) | base, small ; faisceau 1 et 5 ; langue détectée librement ; sans VAD | **Aucun modèle retenu.** Meilleur WER 38,5 % ; seul base beam 5 tient la vitesse | Langue détectée **yoruba** sur les noms propres camerounais et le passage anglais, puis boucles (2,7 à 6,3 fois la durée du bloc) ; sur les blocs en français, base 36-40 % et small 21-23 % de WER |
+| [S0-1 bis](../spikes/s0-1b-whisper-corrections/README.md) (2026-12-01 et 04) | langue choisie entre fr et en ; VAD ; `condition_on_previous_text=False` ; noms propres d'un vrai déploiement ; base, small, small affiné en français | **Aucune configuration retenue.** Meilleur WER 27,2 % (small) ; small beam 1 sans noms propres tient la vitesse (p95 0,49) à 29,0 % | Langue et boucles réglées pour base et small ; le français reste à 21,5-23,9 % de WER avec small ; le small affiné en français prend tout pour du français et boucle ; échecs de vitesse dus à des blocs isolés en faisceau 1, mais small beam 5 est lent sur tous les blocs |
+
+À retenir aussi : avec 6 blocs par vidéo, le p95 ≈ le maximum ; références corrigées sans écoute (fiche d'écoute en cours) ; sur le Codespace, les 2 vCPU peuvent être un seul cœur physique (un 2e fil n'accélère pas Whisper), et la vitesse change d'un processeur à l'autre.
+
+**Décision**
+
+| Point | Décision | Raison |
+|---|---|---|
+| Rôle de l'Edge | **Brouillon** : small, faisceau 1, langue choisie entre fr et en, VAD, `condition_on_previous_text=False`, sans noms propres. Budget : 15 s de temps réel par bloc de 30 s | Seule configuration small qui tient la vitesse dans S0-1 bis ; aucun modèle ne tient le WER sur l'Edge |
+| Rôle du Cloud | Le Cloud **retranscrit tous les blocs**. Qualité finale = **WER ≤ 20 % sur C1 après retranscription au Cloud** | La qualité ne peut pas être obtenue sur un Edge à 2 cœurs (S0-1, S0-1 bis) |
+| Seuil | **Inchangé (20 %)** : le changer après avoir vu les résultats serait décider a posteriori. Si aucun modèle Cloud ne passe : rapporter et rouvrir le débat, sans baisser le seuil | Pré-enregistrement (D10) |
+| Bloc au-delà de 15 s | WAN disponible → abandon du brouillon (le Cloud fait la version finale) ; WAN coupé → l'Edge termine le bloc. **Garde-fou** : au-delà d'un retard cumulé (seuil à fixer dans D5), l'Edge saute le brouillon et marque les blocs « à transcrire au Cloud » ; l'audio reste dans le buffer (D4 : rien n'est jeté) | Les blocs lents sont rares mais longs (jusqu'à 52 s, S0-1 bis) ; pendant une coupure, le brouillon est le seul sous-titre disponible |
+| Repli de température (Edge) | **Réglage par défaut gardé** ; `temperature=0` **non adopté** selon la règle de S0-1 ter (bloc le plus lent plus rapide sur 1 vidéo sur 3) | Sur C6, sans repli, small boucle (« I'll die… ») et le WER passe de 24,0 % à 40,5 % : le repli protège contre les boucles ; les blocs lents sont absorbés par le budget de 15 s |
+| Noms propres (`hotwords`) | **Abandonnés**, sur l'Edge comme au Cloud | Gain < 2 points de WER, mesuré sur un seul passage de 6 blocs ; boucle observée avec le small affiné |
+| Modèle Cloud | **large-v3-turbo** (int8, faisceau 5, langue choisie entre fr et en, VAD, `condition_on_previous_text=False`, sans noms propres), retenu par S0-1 ter le 2026-12-08 (voir « Résultat de S0-1 ter » ci-dessous). Choisi entre medium et large-v3-turbo selon la règle écrite avant le test dans le README de [S0-1 bis](../spikes/s0-1b-whisper-corrections/README.md) | Choix tranché par la mesure |
+
+**Effets déclarés**
+- Audio envoyé au Cloud : **compressé en Opus, ≈ 24 kbit/s**, soit ≈ 1 % du volume vidéo (2,32 Mbit/s mesurés dans S0-4). Envoyé brut (PCM 16 kHz mono, ≈ 256 kbit/s), il ferait ≈ 11 % du volume vidéo. (Opus : format de compression audio libre, efficace pour la voix.)
+- Pendant une coupure, les sous-titres restent au niveau brouillon : **dégradation déclarée**.
+- Comparaison juste : Cloud-only et Edge-first ont la même version finale (même modèle au Cloud) ; remplace la ligne « Comparaison juste » du tableau ci-dessus.
+- Edge-first paie deux transcriptions (brouillon + version finale) : **coût énergétique déclaré**, à mesurer (D8).
+- L'option « brouillon sur l'Edge seulement pendant une coupure » devient un **levier de D5**, à mesurer plus tard.
+
+**Résultat de S0-1 ter (2026-12-08) : large-v3-turbo retenu pour le Cloud**
+
+Règle appliquée sans modification, après l'écoute à l'aveugle des références (19 passages : C1 6 réponses, C6 4, C9 9 ; **aucun « ? »**). Le fichier d'écoute a été nettoyé avant le recalcul (accents mal encodés, fautes de frappe, mots hors du passage ramenés au texte écrit d'origine) : détail dans le README du spike ; fichier brut versionné (`ecoute/ecoute-brut.tsv`). **Ce nettoyage a été décidé par Luciano et Claude (chat) après avoir vu les WER du Cloud du 4 décembre** (avant écoute : turbo 19,1 %, medium 21,1 %).
+
+| C1, 5 passages alternés (Xeon 8370C, même commit) | WER après écoute : médiane [min–max] | Intervalle contient 20 % ? | Verdict | CPU s / min d'audio | Mémoire max (1 flux) |
+|---|---|---|---|---|---|
+| large-v3-turbo | **19,3 %** [19,3–19,3 %] | non | **passe, retenu** | 109,9 | ≈ 2,2 Go |
+| medium | 20,9 % [20,9–22,5 %] | non | ne passe pas | 95,5 | ≈ 3,2 Go |
+
+Hors décision (un passage) : C6 15,2 % (turbo) et 14,0 % (medium) ; C9 18,9 % et 24,3 %. Règle Edge recalculée après écoute (S0-1 et S0-1 bis) : WER de C1 modifiés de 0,2 point au plus, conclusions inchangées.
+
+Limites, à garder en tête :
+- **Marge de 3 mots** : 95 erreurs sur 493 mots, le seuil en autorise 98 ; une seule vidéo de décision.
+- **Sensibilité au nettoyage** (rapport, règle inchangée ; `sensitivity.py`) — WER médian de C1, turbo / medium : a) fiche nettoyée 95/493 = 19,3 % (passe) / 103/493 = 20,9 % ; b) sans « on relève » rétabli dans C1-02 (seule correction qui relève du jugement) 97/491 = 19,8 % (passe) / 21,4 % ; c) mots hors passage de C1-03 et C1-06 gardés 98/496 = 19,8 % (passe) / 21,4 % ; d) b et c ensemble **100/494 = 20,2 % (ne passe pas)** / 21,9 %. Les cas c et d comptent deux fois des mots déjà présents dans la référence. a, b et c ne changent pas le verdict ; d le change : **le choix de large-v3-turbo tient à 1 à 3 mots près** (point à surveiller, pas de changement de règle).
+- **Bloc 5 de C1 en anglais** : bloc à deux langues, les deux modèles choisissent l'anglais et transcrivent la fin française en anglais ; règle appliquée sans changement, expérience séparée dans l'issue #48.
+- **Écoute pas totalement à l'aveugle** : les corrections supposées restaient visibles dans les PR #42 et #47 et dans l'historique git ; seule protection : la consigne donnée au binôme.
+- **Mémoire au Cloud en pire cas non mesurée** : ≈ 2,2 à 2,7 Go mesurés pour un processus et un flux ; deux flux retranscrits en parallèle feraient ≈ 5,3 Go (calcul), plus PostgreSQL, Nginx et l'API. À mesurer sur la VM Cloud. À rapprocher de D12 (hypothèse de 4 Go par VM, retranscription en file d'attente) et du débat « déploiement du Cloud en pire cas » (issue #58).
+- **Vitesse** (rapportée, non décisive) : sur un Codespace à 2 vCPU (1 cœur), un bloc de 30 s prend ≈ 52 s ; le Cloud a besoin d'environ 3,7 vCPU occupés en continu pour 2 flux (calcul à partir de la mesure). La taille de la VM Cloud en dépend.
+
+**Options écartées**
+
+| Option | Raison |
+|---|---|
+| distil-large-v3-fr au Cloud | Entraîné sur le français seul : même risque que le small affiné (l'anglais pris pour du français) |
+| Abaisser le seuil de 20 % | Décision a posteriori, après avoir vu les résultats |
+| Noms propres (`hotwords`) | Gain < 2 points sur un seul passage de 6 blocs ; boucle observée avec le small affiné |
 
 ### D6 — Orchestration ; images et registre (2026-11-20)
 
@@ -533,6 +594,9 @@ Résolu : « vidéo 360 » = résolution 360p (et 480p). MQTT n'est pas exigé p
 - **2026-12-01 — Sprint 0** : S0-4 mesuré : préréglage `veryfast` retenu ; hypothèse de D4 confirmée (2,32 Mbit/s au pire) ; source HEVC 1080p trop coûteuse à décoder sur 2 cœurs.
 - **2026-12-01 — Sprint 0** : S0-3 mesuré : bascule 360p/480p par substitution dans la liste 480p validée (option A) avec hls.js dans Chrome et Firefox.
 - **2026-12-01 — Sprint 0** : S0-2 mesuré : `tc` et eBPF fonctionnent dans le Codespace (faux WAN `netns` + `veth`) ; une connexion TCP met ~2 s à reprendre après 10 s de coupure (à prendre en compte dans D3).
+- **2026-12-04 — Sprint 0** : S0-1 bis mesuré (langue fr/en, VAD, noms propres, small affiné en français) : aucune configuration ne passe la règle. Révision de D7 proposée (brouillon sur l'Edge, qualité finale après retranscription au Cloud), non adoptée.
+- **2026-12-04** : révision de D7 adoptée par Luciano (brouillon sur l'Edge, retranscription de tous les blocs au Cloud, seuil de 20 % inchangé, noms propres abandonnés). Modèle Cloud à choisir par S0-1 ter.
 - **2026-12-04** : D12 — hypothèse de pire cas (2 vCPU et 4 Go par VM, repli sur 3 ou 2 machines, `tc` sur toute la carte réseau de l'Edge, dates indicatives) ; retranscription au Cloud en file d'attente avec retard affiché ; questions au professeur remplacées par ces hypothèses.
 - **2026-12-08** : D12 complété (Ubuntu 24.04 LTS, accès root supposé, aucun accès Internet à la démo, rôle de Terraform) ; risque mémoire au Cloud inscrit, règle de S0-1 ter inchangée, débat dédié ouvert (issue #58).
+- **2026-12-08 — Sprint 0** : écoute à l'aveugle des références terminée (19 passages, aucun « ? »). S0-1 ter conclu : **large-v3-turbo retenu pour le Cloud** (WER médian 19,3 % sur C1, 5 passages ; medium 20,9 %, non retenu). Règle Edge recalculée : conclusions de S0-1 et S0-1 bis inchangées.
 - **2026-12-08** : D12 — pistes à évaluer ajoutées pour les trois points hors ligne (notre CA pour la page publique, cosign avec la clé publique seule, machine d'observation comme source de temps) ; ils restent à trancher.

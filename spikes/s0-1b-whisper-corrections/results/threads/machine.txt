@@ -1,0 +1,10 @@
+# Noté le 2026-12-04T07:43:13Z, même session que la mesure des fils (2026-12-04 07:33–07:39 UTC)
+git_commit: a33ee4c4b7e620961c831f1ff49ac40ecb3ac75d
+2
+Model name:                              INTEL(R) XEON(R) PLATINUM 8573C
+Thread(s) per core:                      2
+Core(s) per socket:                      1
+Socket(s):                               1
+CPU max MHz:                             2300.0000
+               total        used        free      shared  buff/cache   available
+Mem:      8327024640  2843131904   174886912    69017600  5708513280  5483892736
