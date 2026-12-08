@@ -6,7 +6,9 @@ N'utilise que la bibliothèque standard : rescore.py ne charge jiwer qu'au calcu
 from __future__ import annotations
 
 import importlib.util
+import re
 import sys
+from collections import Counter
 from pathlib import Path
 
 import pytest
@@ -92,3 +94,66 @@ def test_cloud_choice_takes_lightest_passing_candidate():
     assert rescore.cloud_choice({"medium": (0.19, 88.0), "turbo": (0.18, 103.0)}) == "medium"
     assert rescore.cloud_choice({"medium": (0.21, 88.0), "turbo": (0.19, 103.0)}) == "turbo"
     assert rescore.cloud_choice({"medium": (0.21, 88.0), "turbo": (0.22, 103.0)}) is None
+
+
+# --- Frontières du passage, sur le fichier d'écoute réel (ecoute/ecoute.tsv) ---------------
+# rescore.py remplace exactement l'extrait de la référence par la réponse d'écoute. Si la
+# réponse déborde sur le texte voisin (« cinq mégabits » alors que « mégabits par seconde »
+# suit déjà l'extrait), le mot est compté deux fois. Contrôle : un mot que la réponse ajoute
+# par rapport à l'extrait ne doit pas se trouver parmi les mots voisins de l'extrait (4 avant,
+# 4 après). Le « s » final est ignoré (« secondes » = « seconde »).
+
+SPIKE = SCRIPT.parent
+WORD = re.compile(r"[\w']+")
+CONTEXT_WORDS = 4
+
+
+def _words(text: str) -> list[str]:
+    return [w.removesuffix("s") for w in WORD.findall(text.lower())]
+
+
+def _boundary_duplicates(reference: str, old: str, new: str) -> set[str]:
+    """Mots ajoutés par `new` (par rapport à `old`) déjà présents juste autour de `old`."""
+    start = reference.index(old)
+    neighbours = set(_words(reference[:start])[-CONTEXT_WORDS:])
+    neighbours |= set(_words(reference[start + len(old) :])[:CONTEXT_WORDS])
+    added = Counter(_words(new)) - Counter(_words(old))
+    return set(added) & neighbours
+
+
+# Réponses qui débordent, de la forme relevée au nettoyage du fichier brut (illustration).
+OVERFLOW = {
+    "C1-03": "serait coûteux car la connexion est lente",
+    "C1-06": "avec un débit de cinq mégabits",
+    "C6-04": "Avec un dé, un débit de cinq mégabits par secondes",
+}
+
+
+def _real_inputs() -> tuple[dict[str, str], list[dict], dict[str, str]]:
+    references = {
+        p.stem: p.read_text(encoding="utf-8") for p in (SPIKE / "references").glob("*.txt")
+    }
+    passages = rescore.read_tsv(SPIKE / "ecoute" / "passages.tsv")
+    sheet = rescore.read_tsv(SPIKE / "ecoute" / "ecoute.tsv")
+    return references, passages, {r["id"]: r["entendu"].strip() for r in sheet}
+
+
+def test_boundary_check_detects_overflowing_answers():
+    references, passages, _ = _real_inputs()
+    by_id = {p["id"]: p for p in passages}
+    for pid, answer in OVERFLOW.items():
+        p = by_id[pid]
+        assert _boundary_duplicates(references[p["video"]], p["reference"], answer), pid
+
+
+def test_listening_answers_create_no_duplicate_word_at_boundaries():
+    references, passages, answers = _real_inputs()
+    problems = {}
+    for p in passages:
+        heard = answers.get(p["id"], "")
+        new = p["texte_ecrit"] if heard == rescore.INAUDIBLE else heard
+        assert new, f"{p['id']} : réponse vide"
+        dup = _boundary_duplicates(references[p["video"]], p["reference"], new)
+        if dup:
+            problems[p["id"]] = sorted(dup)
+    assert not problems
