@@ -1,0 +1,35 @@
+# Image du rôle « edge » : n'installe que les dépendances communes et le groupe « edge ».
+# Construire depuis la racine du dépôt :
+#   docker build -f edge/Dockerfile -t vidp-edge .
+FROM python:3.12.16-slim-bookworm
+
+COPY --from=ghcr.io/astral-sh/uv:0.13.9 /uv /usr/local/bin/uv
+
+ENV UV_COMPILE_BYTECODE=1 \
+    UV_LINK_MODE=copy \
+    UV_PROJECT_ENVIRONMENT=/app/.venv \
+    UV_PYTHON_DOWNLOADS=never \
+    PATH=/app/.venv/bin:$PATH \
+    PYTHONPATH=/app \
+    PYTHONUNBUFFERED=1
+
+WORKDIR /app
+
+# Dépendances d'abord (couche mise en cache tant que le verrou ne change pas).
+COPY pyproject.toml uv.lock .python-version ./
+RUN uv sync --frozen --no-dev --extra edge
+
+# Code : seulement le paquet commun et celui du rôle.
+COPY common ./common
+COPY edge ./edge
+RUN python -m compileall -q common edge
+
+# Dossier du buffer : monté comme volume dédié (D4), seul endroit où le service écrit.
+RUN mkdir -p /data/buffer && chown 10001:10001 /data/buffer
+
+# Utilisateur non-root (D9) ; le système de fichiers peut être monté en lecture seule.
+RUN useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin app
+USER 10001
+
+EXPOSE 8000
+CMD ["python", "-m", "edge"]

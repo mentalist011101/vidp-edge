@@ -40,6 +40,7 @@ Des vidéos arrivent en flux continu sur deux nœuds Edge aux ressources limité
 ## Arborescence
 
 ```
+common/            Code partagé : identifiants d'événement, horodatages UTC, journaux JSON, santé
 edge/              Services du nœud Edge (ingestion, transcodage, transcription, buffer, envoi, politique)
 cloud/             Services du Cloud (API de réception, workers, page web)
 deploy/ansible/    Configuration et déploiement des machines
@@ -50,6 +51,31 @@ spikes/            Tests rapides du sprint 0 (levée des risques)
 tests/             Tests automatisés
 docs/              Documentation et journal de décisions
 ```
+
+## Développement
+
+Un seul `pyproject.toml` à la racine, avec un groupe de dépendances optionnel par rôle (`edge`, `cloud`) et un groupe `dev` (ruff, pytest). Les versions exactes sont verrouillées par [uv](https://docs.astral.sh/uv/) dans `uv.lock`, versionné.
+
+```bash
+pip install "uv==0.13.9"          # une fois
+uv sync --all-extras              # crée .venv avec Python 3.12 et les versions du verrou
+uv run ruff check .               # style
+uv run pytest                     # tests
+uv lock                           # après un changement de dépendances dans pyproject.toml
+```
+
+Chaque service se configure **uniquement par variables d'environnement** (préfixes `EDGE_` et `CLOUD_`, voir `edge/settings.py` et `cloud/settings.py`), expose `/healthz` (le processus est vivant) et `/readyz` (il est prêt : buffer accessible pour l'Edge, base joignable pour le Cloud), et écrit ses journaux en JSON sur la sortie standard.
+
+Conteneurs de développement (Codespace ou poste) : un Edge, le Cloud et PostgreSQL.
+
+```bash
+docker compose -f docker-compose.dev.yml up --build
+curl localhost:8000/readyz        # Edge
+curl localhost:8001/readyz        # Cloud
+docker compose -f docker-compose.dev.yml down -v
+```
+
+**Compose sert au développement seulement.** L'orchestrateur de déploiement est en cours de débat (D6 : Compose, k3s ou KubeEdge, choisi par banc d'essai) ; les services n'en dépendent pas. Un `Dockerfile` par rôle (`edge/Dockerfile`, `cloud/Dockerfile`) n'installe que le groupe de ce rôle et tourne avec un utilisateur non-root.
 
 ## Redéploiement
 
