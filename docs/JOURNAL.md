@@ -124,6 +124,9 @@ Lecture : la qualité du modèle d'IA n'est notée nulle part. La note porte sur
 | p50 / p95 / p99 | Valeur sous laquelle tombent 50/95/99 % des mesures ; un p99 fiable exige des milliers de points | vu |
 | Transcodage | Réencoder une vidéo dans une autre qualité pour réduire son poids | vu |
 | HLS | Streaming par segments + liste de lecture ; la liste peut grandir ; le lecteur choisit la qualité segment par segment | vu |
+| RTSP | Protocole de diffusion en direct des caméras IP : le client se connecte à une adresse `rtsp://…` et reçoit le flux vidéo et audio. Il peut passer par UDP ou par TCP (plus fiable, choisi en S1-a) | vu |
+| MediaMTX | Serveur RTSP libre et léger : un programme y publie un flux, d'autres viennent le lire. Sert de caméra simulée (S1-a) | vu |
+| Muxer de segments | Partie de ffmpeg qui range le flux encodé dans une suite de petits fichiers de durée fixe (segments HLS de 6 s, blocs audio de 30 s) | vu |
 | Image clé (GOP) | Image complète à partir de laquelle on peut décoder ; on ne peut couper un segment que sur une image clé | vu |
 | Débit plafonné | Limite maximale du débit vidéo ; rend la taille des segments prévisible | vu |
 | Granularité | Taille des morceaux dans lesquels on découpe un flux | vu |
@@ -230,7 +233,7 @@ Lecture : la qualité du modèle d'IA n'est notée nulle part. La note porte sur
 
 | Point | Décision | Options écartées | Raison |
 |---|---|---|---|
-| Source | Flux continu, simulé par rejeu de fichiers à vitesse réelle ; fichiers importés possibles | Fichier entier traité d'un bloc ; webcam réelle | Plus représentatif ; les VM de démo n'ont pas de caméra ; mesures reproductibles |
+| Source | Flux continu, simulé par rejeu de fichiers à vitesse réelle ; fichiers importés possibles. **Précisé par S1-a (2026-12-08)** : le rejeu passe par une caméra simulée (MediaMTX, RTSP par TCP) ; direct et import de fichier sont deux chemins séparés | Fichier entier traité d'un bloc ; webcam réelle | Plus représentatif ; les VM de démo n'ont pas de caméra ; mesures reproductibles |
 | Segment vidéo | 6 s | 10 s | Recommandation HLS d'Apple ; à confirmer par test |
 | Transcription | Branche séparée, blocs audio d'environ 30 s | Morceaux de 6 s ; transcrire avant de découper | Whisper travaille par fenêtres de 30 s |
 | Extrait utile | Métadonnées + 360p + 480p ; l'original reste sur l'Edge | Abandonner la notion ; transférer l'original | « Volume évité » est une mesure exigée |
@@ -343,7 +346,7 @@ Ordres de grandeur (hypothèses : 360p ≈ 0,8 Mbit/s, 480p ≈ 1,5 Mbit/s) : co
 | Langues | Modèle multilingue obligatoire | Variantes `.en` | Détection de langue |
 | Seuil de qualité | **Remplacé par la révision adoptée du 2026-12-04 (ci-dessous).** Ancien texte : WER ≤ 20 % sur l'Edge, mesuré sur nos vidéos ; ajustable | — | Blocs à faible confiance retranscrits au Cloud |
 | VAD | Silero, via le filtre intégré de faster-whisper | WebRTC VAD | ~2 Mo, < 1 ms par morceau |
-| Transcodage | Une commande ffmpeg, un décodage, deux sorties (360p, 480p) ; image clé toutes les 2 s (en temps) ; débit plafonné ; préréglage choisi par mesure. **S0-4 (2026-12-01) : `veryfast`**, CRF 23 plafonné à 800 kbit/s (360p) et 1 500 kbit/s (480p) en vidéo, segments MPEG-TS de 6 s. Attention : une source de téléphone HEVC 1080p à 30 i/s ne se transcode pas en temps réel sur 2 cœurs (décodage seul : 61 s de CPU par minute) ; point à débattre pour l'ingestion | Deux commandes ; qualité constante sans plafond | Éviter le double décodage ; segments réguliers ; débit prévisible |
+| Transcodage | Une commande ffmpeg, un décodage, deux sorties (360p, 480p). **Complété par S1-a (2026-12-08)** : trois sorties (360p, 480p et audio 16 kHz mono en blocs de 30 s), toujours un seul décodage ; image clé toutes les 2 s (en temps) ; débit plafonné ; préréglage choisi par mesure. **S0-4 (2026-12-01) : `veryfast`**, CRF 23 plafonné à 800 kbit/s (360p) et 1 500 kbit/s (480p) en vidéo, segments MPEG-TS de 6 s. Attention : une source de téléphone HEVC 1080p à 30 i/s ne se transcode pas en temps réel sur 2 cœurs (décodage seul : 61 s de CPU par minute) ; point à débattre pour l'ingestion. **Traité par S1-a** : en direct, la caméra émet du H.264 ≤ 720p (C6 converti une fois, à l'avance) ; un fichier importé n'a pas d'exigence de temps réel | Deux commandes ; qualité constante sans plafond | Éviter le double décodage ; segments réguliers ; débit prévisible |
 | API externes | Pas dans le pipeline ; Groq éventuellement pour produire des références hors ligne | Groq / Azure / Google dans le pipeline | Indisponible pendant la coupure ; énergie non mesurable ; données sensibles ; limites de requêtes ; dépendance en démo |
 | Ingestion | `ffprobe` puis normalisation : résolutions ≤ source ; petit côté à 360/480 ; rotation appliquée ; images/s variables gérées, plafond 30 ; audio 16 kHz mono, piste par défaut ; fichiers illisibles en quarantaine, comptés | Supposer un format de source | Robustesse à la source |
 | Vidéos de test | Enregistrées par nous à partir d'un texte écrit, conditions variées ; plus des vidéos libres de formats variés | Vidéos tierces seules | Référence exacte pour le WER ; matrice de test présentable |
@@ -586,6 +589,20 @@ Décision de Luciano : on ne pose pas la question au professeur ; **on construit
   - **Source de temps de chrony** (D8) : sans Internet, pas de serveur de temps public. *Piste à évaluer* : **la machine d'observation** sert de source de temps locale aux autres machines.
 - Énergie : sans accès supposé à l'hyperviseur, l'énergie est estimée selon SCI (D8) ; Scaphandre seulement si un accès apparaît.
 
+### S1-a — Source vidéo et découpage sur l'Edge (2026-12-08)
+
+Décision de Luciano du 2026-12-08, au début du sprint 1. Elle précise D1 (source) et complète D7 (transcodage : trois sorties au lieu de deux).
+
+| Point | Décision | Options écartées | Raison |
+|---|---|---|---|
+| Caméra simulée | **MediaMTX** (serveur RTSP) rediffuse nos vidéos **en boucle à vitesse réelle** ; l'Edge s'y connecte comme à une **caméra IP**. **RTSP par TCP** | Lecture directe d'un fichier par l'Edge | Pas réaliste ; aucune panne de caméra testable. TCP (raison proposée, à confirmer par Luciano) : pas de paquets perdus entre la caméra et l'Edge, qui fausseraient les mesures |
+| Découpage | **Un seul ffmpeg** sur l'Edge, **trois sorties** : HLS 360p et 480p (segments de 6 s, réglages de S0-4 : `veryfast`, CRF 23 plafonné à 800 et 1 500 kbit/s, image clé toutes les 2 s) et **audio 16 kHz mono en blocs de 30 s** | Deux ffmpeg (un pour la vidéo, un pour le son) | Un seul décodage ; vidéo et sous-titres sur **la même horloge**, sans recalage des sous-titres |
+| Arrêt de ffmpeg | **Relancé automatiquement** s'il s'arrête | — | Une coupure de la caméra ou un plantage ne doit pas arrêter l'Edge |
+| Direct | La caméra simulée émet du **H.264 ≤ 720p**. **Hypothèse déclarée** : les caméras IP se règlent ainsi. La vidéo C6 (téléphone, HEVC 1080p) est **convertie une fois, à l'avance**, pour la simulation | Accepter tout format en direct | S0-4 : une source HEVC 1080p ne se décode pas en temps réel sur 2 cœurs |
+| Import de fichier complet | **Tout format accepté** (ingestion robuste de D7 : `ffprobe`, normalisation, quarantaine des fichiers illisibles), **sans exigence de temps réel**, avec **progression affichée** (D1 ter) | Un seul chemin pour le direct et l'import | Les deux cas n'ont pas les mêmes contraintes : le direct doit suivre le temps réel, l'import doit accepter n'importe quel fichier |
+
+**Points ouverts, à trancher avant la mise en œuvre concernée** (pas tranchés ici) : numérotation des segments et des blocs après une coupure de la caméra ; format des blocs audio (qui traversent le WAN, puisque le Cloud retranscrit tous les blocs, D7) ; machine où tourne la caméra simulée au déploiement (avec D12, `tc` bride toute la carte réseau de l'Edge).
+
 ---
 
 ## 6. Questions ouvertes
@@ -624,3 +641,4 @@ Résolu : « vidéo 360 » = résolution 360p (et 480p). MQTT n'est pas exigé p
 - **2026-12-08** : compléments P1 à P6 de la règle du banc k3s validés, avec trois amendements (décision dans k3d confirmée sur VM, charge témoin, trafic applicatif par l'adresse du nœud Cloud et Nginx) ; banc k3s déplacé au sprint 2 (S2-6).
 - **2026-12-08 — Sprint 0** : écoute à l'aveugle des références terminée (19 passages, aucun « ? »). S0-1 ter conclu : **large-v3-turbo retenu pour le Cloud** (WER médian 19,3 % sur C1, 5 passages ; medium 20,9 %, non retenu). Règle Edge recalculée : conclusions de S0-1 et S0-1 bis inchangées.
 - **2026-12-08** : D12 — pistes à évaluer ajoutées pour les trois points hors ligne (notre CA pour la page publique, cosign avec la clé publique seule, machine d'observation comme source de temps) ; ils restent à trancher.
+- **2026-12-08** : décision S1-a (caméra simulée MediaMTX en RTSP par TCP ; un seul ffmpeg à trois sorties sur l'Edge, relancé automatiquement ; direct en H.264 ≤ 720p et import de tout format séparés) ; écarts avec D1 et D7 annotés.
