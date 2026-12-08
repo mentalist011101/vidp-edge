@@ -2,6 +2,10 @@
 
 |ID|Fichier|SHA-256|
 |--|------|-------|
-|C1|C1-webcam-piece-calme|02E7B7344B44039572F6FFDD98650BC18A693AD989195C1E822882B5FDEEB3D2|
-|C6|C6-telephone-vertical-piece-bruyante|0FD1EA1AAA3528E0DD0F36D17CC5FE07B113E4E97C479743210FB16E7B0CF27D|
-|C9|C9-telephone-vertical-voix-lointaine|E1BB828AA699FCB5158717E53BE10D40DFCC43BE641BE4BE311D8201DD106AF1|
+|C1|C1-webcam-piece-calme.mp4|02e7b7344b44039572f6ffdd98650bc18a693ad989195c1e822882b5fdeeb3d2|
+|C6|C6-telephone-vertical-piece-bruyante.MOV|0fd1ea1aaa3528e0dd0f36d17cc5fe07b113e4e97c479743210fb16e7b0cf27d|
+|C9|C9-telephone-vertical-voix-lointaine.mov|e1bb828aa699fcb5158717e53be10d40dfcc43be641be4be311d8201dd106af1|
+
+Les empreintes sont identiques à celles enregistrées par S0-1 (`spikes/s0-1-whisper-cpu/results/videos.txt`).
+
+Pour vérifier une empreinte, depuis le dossier qui contient la vidéo téléchargée : sous Linux, `sha256sum C1-webcam-piece-calme.mp4` ; sous Windows (PowerShell), `Get-FileHash .\C1-webcam-piece-calme.mp4 -Algorithm SHA256` (Windows affiche l'empreinte en majuscules : la casse ne compte pas). Les 64 caractères doivent être identiques à ceux du tableau.
