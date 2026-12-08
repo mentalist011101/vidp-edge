@@ -382,7 +382,7 @@ Proposée dans la PR #47, validée par Luciano le 2026-12-04 avec des amendement
 
 **Résultat de S0-1 ter (2026-12-08) : large-v3-turbo retenu pour le Cloud**
 
-Règle appliquée sans modification, après l'écoute à l'aveugle des références (19 passages : C1 6 réponses, C6 4, C9 9 ; **aucun « ? »**). Le fichier d'écoute a été nettoyé avant tout recalcul (accents, fautes de frappe, mots hors du passage ramenés au texte écrit d'origine) : détail dans le README du spike.
+Règle appliquée sans modification, après l'écoute à l'aveugle des références (19 passages : C1 6 réponses, C6 4, C9 9 ; **aucun « ? »**). Le fichier d'écoute a été nettoyé avant le recalcul (accents mal encodés, fautes de frappe, mots hors du passage ramenés au texte écrit d'origine) : détail dans le README du spike ; fichier brut versionné (`ecoute/ecoute-brut.tsv`). **Ce nettoyage a été décidé par Luciano et Claude (chat) après avoir vu les WER du Cloud du 4 décembre** (avant écoute : turbo 19,1 %, medium 21,1 %).
 
 | C1, 5 passages alternés (Xeon 8370C, même commit) | WER après écoute : médiane [min–max] | Intervalle contient 20 % ? | Verdict | CPU s / min d'audio | Mémoire max (1 flux) |
 |---|---|---|---|---|---|
@@ -393,6 +393,7 @@ Hors décision (un passage) : C6 15,2 % (turbo) et 14,0 % (medium) ; C9 18,9 % e
 
 Limites, à garder en tête :
 - **Marge de 3 mots** : 95 erreurs sur 493 mots, le seuil en autorise 98 ; une seule vidéo de décision.
+- **Sensibilité au nettoyage** (rapport, règle inchangée ; `sensitivity.py`) — WER médian de C1, turbo / medium : a) fiche nettoyée 95/493 = 19,3 % (passe) / 103/493 = 20,9 % ; b) sans « on relève » rétabli dans C1-02 (seule correction qui relève du jugement) 97/491 = 19,8 % (passe) / 21,4 % ; c) mots hors passage de C1-03 et C1-06 gardés 98/496 = 19,8 % (passe) / 21,4 % ; d) b et c ensemble **100/494 = 20,2 % (ne passe pas)** / 21,9 %. Les cas c et d comptent deux fois des mots déjà présents dans la référence. a, b et c ne changent pas le verdict ; d le change : **le choix de large-v3-turbo tient à 1 à 3 mots près** (point à surveiller, pas de changement de règle).
 - **Bloc 5 de C1 en anglais** : bloc à deux langues, les deux modèles choisissent l'anglais et transcrivent la fin française en anglais ; règle appliquée sans changement, expérience séparée dans l'issue #48.
 - **Écoute pas totalement à l'aveugle** : les corrections supposées restaient visibles dans les PR #42 et #47 et dans l'historique git ; seule protection : la consigne donnée au binôme.
 - **Mémoire au Cloud en pire cas non mesurée** : ≈ 2,2 à 2,7 Go mesurés pour un processus et un flux ; deux flux retranscrits en parallèle feraient ≈ 5,3 Go (calcul), plus PostgreSQL, Nginx et l'API. À mesurer sur la VM Cloud.

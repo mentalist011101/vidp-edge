@@ -68,15 +68,17 @@ Pour l'analyse, après l'écoute :
 - `ecoute/FICHE.md` : fiche complète, avec références et transcriptions medium et small, pour l'analyse.
 - `ecoute/diag/*.json` : transcriptions horodatées (medium, français imposé, `ecoute/transcribe_diag.py`), qui servent seulement à trouver l'heure des passages. `python ecoute/make_sheet.py [--blind] [--write-tsv]` régénère les fiches et `ecoute.tsv` (sans jamais écraser des réponses).
 
-### Écoute faite : nettoyage du fichier brut, avant tout recalcul (2026-12-08)
+### Écoute faite : nettoyage du fichier brut (2026-12-08)
 
-Le binôme a rempli les 19 lignes. Le fichier brut a été nettoyé **avant le premier recalcul**, sans regarder aucun WER ; `ecoute/ecoute.tsv` est le fichier nettoyé, commité tel quel. Le fichier brut n'est pas versionné.
+Le binôme a rempli les 19 lignes. Fichier brut, tel que reçu (donnée brute, D10) : `ecoute/ecoute-brut.tsv` ; fichier nettoyé : `ecoute/ecoute.tsv`.
 
-- **Accents** : 23 lettres accentuées perdues à l'enregistrement du fichier (remplacées par le caractère U+FFFD, « caractère de remplacement » qu'un logiciel met quand il ne sait pas lire un octet) ont été restaurées.
+**Qui a décidé le nettoyage, et quand** : le nettoyage a été décidé par Luciano et Claude (chat) **après avoir vu les WER du Cloud du 4 décembre** (calculés sur les références d'avant l'écoute : large-v3-turbo 19,1 %, medium 21,1 %), mais avant le premier recalcul avec les réponses d'écoute. Ce n'est donc pas une décision prise à l'aveugle des résultats : son effet sur le verdict est rapporté dans l'analyse de sensibilité (Limites de S0-1 ter).
+
+- **Accents** : dans la colonne `entendu` du fichier brut, 23 lettres accentuées sont écrites en **Windows-1252** (un octet par lettre), alors que le reste du fichier est en UTF-8. Un lecteur UTF-8 les affiche comme « � » (U+FFFD, le caractère qu'il met quand il ne sait pas lire un octet), d'où l'impression qu'elles étaient perdues. Elles ne l'étaient pas : décoder ces octets en Windows-1252 redonne exactement les lettres restaurées (vérifié). (Un **encodage** est la façon d'écrire les lettres en octets ; UTF-8 et Windows-1252 n'écrivent pas « é » de la même manière.)
 - **Fautes de frappe** : « quatre vint » → « quatre-vingts » (C1-01, C9-03) ; « commes » → « comme » (C9-05) ; « être redémarrer » → « être redémarré » (C9-06 ; les deux se prononcent de la même façon, seule l'orthographe change).
 - **Mots hors du passage ramenés au texte écrit d'origine.** `rescore.py` remplace **exactement** l'extrait de la référence par la réponse : un mot ajouté au-delà de l'extrait serait compté deux fois, un mot de l'extrait oublié serait compté comme une erreur du modèle. Corrigé : C1-06 (« mégabits » retiré, il suit déjà l'extrait), C1-03 (« est lente » retiré), C6-04 (« secondes » retiré), C1-02 et C6-03 (« on relève », dernier mot de l'extrait, rétabli). Règle appliquée : en dehors de ce qui a été clairement entendu dans le passage, on garde le texte écrit d'origine, comme pour une réponse « ? ».
 - **Gardés tels quels** : hésitations et mots coupés (« Avec un dé, un débit », « on retrou.. On relève », « représente trois.. Trente-cinq »), conformément à la consigne « mot pour mot ».
-- Contrôle automatique : `tests/spikes/test_rescore.py` vérifie qu'aucune réponse de `ecoute.tsv` n'ajoute un mot déjà présent juste avant ou juste après son extrait (4 mots de chaque côté), et que ce contrôle détecte bien des réponses de la forme de C1-03, C1-06 et C6-04 avant nettoyage.
+- Contrôle automatique : `tests/spikes/test_rescore.py` vérifie qu'aucune réponse de `ecoute.tsv` n'ajoute un mot déjà présent juste avant ou juste après son extrait (4 mots de chaque côté), et que ce contrôle détecte bien les réponses brutes de C1-03, C1-06 et C6-04 (lues dans `ecoute-brut.tsv`). Il ne détecte pas un mot oublié (« on relève » dans C1-02 et C6-03).
 
 Bilan des réponses (sortie de `rescore.py`) :
 
@@ -159,7 +161,7 @@ Les résumés de `results/cloud/summary.md` et `results/cloud_reps/rescore-avant
 Hors décision (un passage, Xeon 8573C) : C6 large-v3-turbo 15,2 %, medium 14,0 % ; C9 large-v3-turbo 18,9 %, medium 24,3 %.
 
 À lire avec ces chiffres :
-- **Marge faible** : 19,3 % correspond à 95 erreurs sur 493 mots de référence ; le seuil de 20 % en autorise 98. La marge est de **3 mots**.
+- **Marge faible** : 19,3 % correspond à 95 erreurs sur 493 mots de référence ; le seuil de 20 % en autorise 98. La marge est de **3 mots**. Le verdict dépend du nettoyage de la fiche : voir l'analyse de sensibilité dans les limites.
 - **large-v3-turbo a donné 5 transcriptions identiques** sur C1 (min = max) : sur ces blocs, le repli de température n'a pas introduit de hasard. medium a donné 3 transcriptions différentes (deux à 20,9 %, une à 22,5 %).
 - **Effet de l'écoute** : +0,2 point pour large-v3-turbo (19,1 % → 19,3 %), −0,2 point pour medium (21,1 % → 20,9 %). L'écoute ne change pas le classement.
 - **Vitesse, rapportée et non décisive** (règle) : sur ce Codespace (2 vCPU = 1 cœur), un bloc de 30 s prend ≈ 52 s avec large-v3-turbo. Le Cloud **ne suit pas le temps réel** d'un seul flux sur cette machine ; il en faudrait une plus grosse (≈ 3,7 vCPU occupés en continu pour 2 flux, calcul à partir de la mesure).
@@ -172,6 +174,16 @@ Hors décision (un passage, Xeon 8573C) : C6 large-v3-turbo 15,2 %, medium 14,0 
 - Un seul passage pour C6 et C9, sur une autre machine que les 5 passages de C1.
 - **Mémoire au Cloud en pire cas, non mesurée** : la mémoire maximale mesurée est celle d'**un** processus qui transcrit **un** flux (large-v3-turbo : 2 164–2 169 Mo sur le 8370C, jusqu'à 2 674 Mo sur le 8573C). Si les 2 flux sont retranscrits en parallèle par deux processus, ce serait ≈ 2 × 2,7 ≈ 5,3 Go (calcul, pas mesure), sans compter PostgreSQL, Nginx et l'API. À mesurer sur la VM Cloud, avec les 2 flux en même temps.
 - Une seule vidéo de décision (C1, 493 mots) : avec 3 mots de marge, une autre lecture ou une autre vidéo peut faire passer large-v3-turbo au-dessus de 20 %.
+- **Sensibilité au nettoyage de la fiche d'écoute** (rapport seulement, la règle n'est pas modifiée). Le nettoyage a été décidé par Luciano et Claude (chat) après avoir vu les WER du Cloud du 4 décembre. WER médian des 5 passages de C1, en remettant certaines réponses telles que le binôme les a écrites (`python sensitivity.py`, sortie brute : [`results/cloud_reps/sensibilite-ecoute.md`](results/cloud_reps/sensibilite-ecoute.md)) :
+
+  | Cas | large-v3-turbo : erreurs / mots, WER | Verdict | medium : erreurs / mots, WER | Verdict |
+  |---|---|---|---|---|
+  | a) fiche nettoyée (résultat retenu) | 95 / 493, 19,3 % | passe | 103 / 493, 20,9 % | ne passe pas |
+  | b) C1-02 sans « on relève » rétabli (seule correction qui relève du jugement) | 97 / 491, 19,8 % | passe | 105 / 491, 21,4 % | ne passe pas |
+  | c) C1-03 et C1-06 avec les mots hors passage du binôme (« est lente », « mégabits ») | 98 / 496, 19,8 % | passe | 106 / 496, 21,4 % | ne passe pas |
+  | d) b et c ensemble | 100 / 494, **20,2 %** | **ne passe pas** | 108 / 494, 21,9 % | ne passe pas |
+
+  Les cas **c et d comptent deux fois des mots déjà présents dans la référence** (« est … lente » et « mégabits » suivent déjà l'extrait) : ils mesurent la fragilité du résultat, pas une lecture plus juste de l'audio. Aucun des cas a, b, c ne change le verdict ; le cas d le change (aucun modèle ne passerait). large-v3-turbo a 1 à 3 mots de marge selon le cas ; medium ne passe dans aucun.
 
 ## Résultat
 

@@ -121,12 +121,15 @@ def _boundary_duplicates(reference: str, old: str, new: str) -> set[str]:
     return set(added) & neighbours
 
 
-# Réponses qui débordent, de la forme relevée au nettoyage du fichier brut (illustration).
-OVERFLOW = {
-    "C1-03": "serait coûteux car la connexion est lente",
-    "C1-06": "avec un débit de cinq mégabits",
-    "C6-04": "Avec un dé, un débit de cinq mégabits par secondes",
-}
+# Réponses du binôme qui débordaient, prises dans le fichier brut (Windows-1252, tel que reçu).
+OVERFLOW_IDS = ["C1-03", "C1-06", "C6-04"]
+
+
+def _raw_answers() -> dict[str, str]:
+    lines = (SPIKE / "ecoute" / "ecoute-brut.tsv").read_bytes().decode("cp1252").splitlines()
+    header = lines[0].split("\t")
+    rows = [dict(zip(header, line.split("\t"), strict=True)) for line in lines[1:] if line]
+    return {r["id"]: r["entendu"] for r in rows}
 
 
 def _real_inputs() -> tuple[dict[str, str], list[dict], dict[str, str]]:
@@ -141,9 +144,10 @@ def _real_inputs() -> tuple[dict[str, str], list[dict], dict[str, str]]:
 def test_boundary_check_detects_overflowing_answers():
     references, passages, _ = _real_inputs()
     by_id = {p["id"]: p for p in passages}
-    for pid, answer in OVERFLOW.items():
+    raw = _raw_answers()
+    for pid in OVERFLOW_IDS:
         p = by_id[pid]
-        assert _boundary_duplicates(references[p["video"]], p["reference"], answer), pid
+        assert _boundary_duplicates(references[p["video"]], p["reference"], raw[pid]), pid
 
 
 def test_listening_answers_create_no_duplicate_word_at_boundaries():
