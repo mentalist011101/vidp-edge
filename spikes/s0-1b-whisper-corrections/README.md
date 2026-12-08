@@ -63,10 +63,32 @@ Les références ont été corrigées sans écoute dans S0-1. Le binôme les vé
 **Pour le binôme : seulement [`ecoute/FICHE-aveugle.md`](ecoute/FICHE-aveugle.md) (marche à suivre et heures) et `ecoute/ecoute.tsv` (colonne `entendu` à remplir, toutes les lignes).** Ne pas ouvrir les autres fichiers avant d'avoir fini.
 
 Pour l'analyse, après l'écoute :
-- `python rescore.py` recalcule le WER à partir des transcriptions enregistrées, **sans relancer Whisper**. Il applique la règle Edge (S0-1, S0-1 bis) ; avec `--results ../s0-1-whisper-cpu/results`, il traite S0-1 ; avec `--results results/cloud --rule cloud`, il applique la règle Cloud de S0-1 ter. Tant qu'une ligne de `ecoute.tsv` est vide, il affiche « écoute incomplète : ne pas conclure ».
+- `python rescore.py` recalcule le WER à partir des transcriptions enregistrées, **sans relancer Whisper**. Il applique la règle Edge (S0-1, S0-1 bis) ; avec `--results ../s0-1-whisper-cpu/results`, il traite S0-1 ; avec `--rule cloud`, il applique la règle Cloud de S0-1 ter (5 passages de C1 dans `results/cloud_reps/`, C6 et C9 dans `results/cloud/`). Tant qu'une ligne de `ecoute.tsv` est vide, il affiche « écoute incomplète : ne pas conclure ».
 - `ecoute/passages.tsv` (interne) : pour chaque passage, l'extrait de la référence actuelle, le statut (corrigé ou laissé) et la même portion dans le texte écrit d'origine.
 - `ecoute/FICHE.md` : fiche complète, avec références et transcriptions medium et small, pour l'analyse.
 - `ecoute/diag/*.json` : transcriptions horodatées (medium, français imposé, `ecoute/transcribe_diag.py`), qui servent seulement à trouver l'heure des passages. `python ecoute/make_sheet.py [--blind] [--write-tsv]` régénère les fiches et `ecoute.tsv` (sans jamais écraser des réponses).
+
+### Écoute faite : nettoyage du fichier brut, avant tout recalcul (2026-12-08)
+
+Le binôme a rempli les 19 lignes. Le fichier brut a été nettoyé **avant le premier recalcul**, sans regarder aucun WER ; `ecoute/ecoute.tsv` est le fichier nettoyé, commité tel quel. Le fichier brut n'est pas versionné.
+
+- **Accents** : 23 lettres accentuées perdues à l'enregistrement du fichier (remplacées par le caractère U+FFFD, « caractère de remplacement » qu'un logiciel met quand il ne sait pas lire un octet) ont été restaurées.
+- **Fautes de frappe** : « quatre vint » → « quatre-vingts » (C1-01, C9-03) ; « commes » → « comme » (C9-05) ; « être redémarrer » → « être redémarré » (C9-06 ; les deux se prononcent de la même façon, seule l'orthographe change).
+- **Mots hors du passage ramenés au texte écrit d'origine.** `rescore.py` remplace **exactement** l'extrait de la référence par la réponse : un mot ajouté au-delà de l'extrait serait compté deux fois, un mot de l'extrait oublié serait compté comme une erreur du modèle. Corrigé : C1-06 (« mégabits » retiré, il suit déjà l'extrait), C1-03 (« est lente » retiré), C6-04 (« secondes » retiré), C1-02 et C6-03 (« on relève », dernier mot de l'extrait, rétabli). Règle appliquée : en dehors de ce qui a été clairement entendu dans le passage, on garde le texte écrit d'origine, comme pour une réponse « ? ».
+- **Gardés tels quels** : hésitations et mots coupés (« Avec un dé, un débit », « on retrou.. On relève », « représente trois.. Trente-cinq »), conformément à la consigne « mot pour mot ».
+- Contrôle automatique : `tests/spikes/test_rescore.py` vérifie qu'aucune réponse de `ecoute.tsv` n'ajoute un mot déjà présent juste avant ou juste après son extrait (4 mots de chaque côté), et que ce contrôle détecte bien des réponses de la forme de C1-03, C1-06 et C6-04 avant nettoyage.
+
+Bilan des réponses (sortie de `rescore.py`) :
+
+| Vidéo | Passages | Réponses entendues | « ? » | Non remplies |
+|---|---|---|---|---|
+| C1 | 6 | 6 | 0 | 0 |
+| C6 | 4 | 4 | 0 | 0 |
+| C9 | 9 | 9 | 0 | 0 |
+
+Recalculs (sorties brutes de `rescore.py`, commitées) : S0-1 bis, règle Edge → [`results/rescore-apres-ecoute.md`](results/rescore-apres-ecoute.md) ; S0-1, règle Edge → [`results/rescore-apres-ecoute-s0-1.md`](results/rescore-apres-ecoute-s0-1.md) ; S0-1 ter, règle Cloud → [`results/cloud_reps/rescore-apres-ecoute.md`](results/cloud_reps/rescore-apres-ecoute.md). Aucune règle n'a été modifiée.
+
+**Règle Edge (S0-1 et S0-1 bis) après écoute : conclusions inchangées, aucune configuration retenue.** Les WER de C1 bougent de 0,2 point au plus (par exemple small beam 1 sans noms propres : 29,0 % → 29,2 % ; small beam 5 : 27,2 % → 27,4 % ; S0-1 base beam 5 : 39,6 % → 39,8 %).
 
 ## S0-1 ter — modèle Cloud et `temperature=0` (règles écrites avant la mesure, 2026-12-04)
 
@@ -117,13 +139,30 @@ La clause « non concluant » ne s'applique pas : avec le réglage par défaut, 
 
 **Observation** : sur C6, sans repli de température, small **boucle** sur le bloc 6 (« I'll die. I'll die. … », 32 segments, taux de compression 7,7) et le WER de C6 passe de **24,0 % à 40,5 %**. Le repli détecte la boucle et recommence le passage avec plus de hasard : il **protège contre les boucles**. Les blocs lents qu'il provoque (jusqu'à 26 s) sont absorbés par le budget de 15 s par bloc de la révision de D7 (au-delà, le brouillon est abandonné quand le WAN est disponible).
 
-### État de S0-1 ter (2026-12-04)
+### Conditions de mesure de S0-1 ter (2026-12-04)
 
 Mesures faites par script le 2026-12-04, sur la même machine (Xeon Platinum 8573C, 2 vCPU = 1 cœur, 2 fils matériels), au commit `5ee4509` : `run_temperature.sh` puis `run_cloud.sh`. Modèles épinglés : small `Systran/faster-whisper-small@536b066`, medium `Systran/faster-whisper-medium@08e178d`, large-v3-turbo `dropbox-dash/faster-whisper-large-v3-turbo@0a363e9` (nom actuel du dépôt `mobiuslabsgmbh/faster-whisper-large-v3-turbo` utilisé par faster-whisper ; licence MIT). Données brutes : `results/cloud/` et `results/temperature/`.
 
 Règle complétée (5 passages sur C1) : le Codespace a redémarré à 12:20 UTC sur un autre processeur (Xeon Platinum **8370C**, 2 vCPU = 1 cœur, 2 fils matériels). Le passage de `run_cloud.sh` sur C1 (8573C) ne remplit donc pas la condition « même machine » : les 5 passages sont refaits sur le 8370C par `run_cloud_reps.sh` (`results/cloud_reps/`). C6 et C9 gardent leur passage unique du 8573C, hors décision ; leurs vitesses ne se comparent pas à celles de C1.
 
-**Pas de conclusion avant l'écoute à l'aveugle.** Les résumés de `results/` sont calculés sur les références actuelles, non vérifiées. Après l'écoute : `python rescore.py --rule cloud`.
+Les résumés de `results/cloud/summary.md` et `results/cloud_reps/rescore-avant-ecoute.md` sont calculés sur les références d'avant l'écoute ; seul le résultat ci-dessous compte pour la décision.
+
+### Résultat de S0-1 ter (2026-12-08, après l'écoute)
+
+**Modèle Cloud retenu selon la règle : large-v3-turbo** (int8, faisceau 5, langue choisie entre fr et en, VAD, `condition_on_previous_text=False`, sans noms propres). C'est le seul candidat dont le WER médian sur C1 est ≤ 20 % ; la règle « le plus léger parmi ceux qui passent » n'a donc pas à départager. Calcul : `python rescore.py --rule cloud`, sortie brute dans [`results/cloud_reps/rescore-apres-ecoute.md`](results/cloud_reps/rescore-apres-ecoute.md) ; écoute : 19 réponses entendues, 0 « ? » (détail par vidéo plus haut).
+
+| C1, 5 passages (Xeon 8370C) | WER après écoute : médiane [min–max] | Intervalle contient 20 % ? | Verdict | CPU s / min d'audio (médiane) | vCPU pour 2 flux | Temps par bloc : médiane / max | Mémoire max |
+|---|---|---|---|---|---|---|---|
+| large-v3-turbo | **19,3 %** [19,3 %–19,3 %] | non | **passe** | 109,9 | 3,7 | 51,9 / 69,4 s | 2 164–2 169 Mo |
+| medium | 20,9 % [20,9 %–22,5 %] | non | ne passe pas | 95,5 | 3,2 | 44,9 / 58,8 s | 3 185–3 284 Mo |
+
+Hors décision (un passage, Xeon 8573C) : C6 large-v3-turbo 15,2 %, medium 14,0 % ; C9 large-v3-turbo 18,9 %, medium 24,3 %.
+
+À lire avec ces chiffres :
+- **Marge faible** : 19,3 % correspond à 95 erreurs sur 493 mots de référence ; le seuil de 20 % en autorise 98. La marge est de **3 mots**.
+- **large-v3-turbo a donné 5 transcriptions identiques** sur C1 (min = max) : sur ces blocs, le repli de température n'a pas introduit de hasard. medium a donné 3 transcriptions différentes (deux à 20,9 %, une à 22,5 %).
+- **Effet de l'écoute** : +0,2 point pour large-v3-turbo (19,1 % → 19,3 %), −0,2 point pour medium (21,1 % → 20,9 %). L'écoute ne change pas le classement.
+- **Vitesse, rapportée et non décisive** (règle) : sur ce Codespace (2 vCPU = 1 cœur), un bloc de 30 s prend ≈ 52 s avec large-v3-turbo. Le Cloud **ne suit pas le temps réel** d'un seul flux sur cette machine ; il en faudrait une plus grosse (≈ 3,7 vCPU occupés en continu pour 2 flux, calcul à partir de la mesure).
 
 ### Limites de S0-1 ter
 
@@ -131,6 +170,8 @@ Règle complétée (5 passages sur C1) : le Codespace a redémarré à 12:20 UTC
 - **« vCPU pour 2 flux »** : mesuré sur 2 vCPU qui partagent un seul cœur physique (2 fils matériels). Ce chiffre ne se transpose pas tel quel à une VM Cloud dont les vCPU seraient de vrais cœurs, ni d'un processeur à l'autre.
 - **Écoute pas totalement à l'aveugle** : les corrections supposées des références restent visibles dans les PR #42 et #47, dans la partie S0-1 bis de ce README et dans l'historique git. La seule protection est la consigne donnée au binôme (n'ouvrir que `ecoute/FICHE-aveugle.md` et `ecoute/ecoute.tsv`).
 - Un seul passage pour C6 et C9, sur une autre machine que les 5 passages de C1.
+- **Mémoire au Cloud en pire cas, non mesurée** : la mémoire maximale mesurée est celle d'**un** processus qui transcrit **un** flux (large-v3-turbo : 2 164–2 169 Mo sur le 8370C, jusqu'à 2 674 Mo sur le 8573C). Si les 2 flux sont retranscrits en parallèle par deux processus, ce serait ≈ 2 × 2,7 ≈ 5,3 Go (calcul, pas mesure), sans compter PostgreSQL, Nginx et l'API. À mesurer sur la VM Cloud, avec les 2 flux en même temps.
+- Une seule vidéo de décision (C1, 493 mots) : avec 3 mots de marge, une autre lecture ou une autre vidéo peut faire passer large-v3-turbo au-dessus de 20 %.
 
 ## Résultat
 
