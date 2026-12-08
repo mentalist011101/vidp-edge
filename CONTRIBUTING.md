@@ -44,6 +44,6 @@ Une PR qui change une décision du journal ([`docs/JOURNAL.md`](docs/JOURNAL.md)
 
 ## Données et fichiers lourds
 
-- Les vidéos de test et les modèles ne vont **pas** dans Git : trop lourds. Ils sont stockés à part (Releases GitHub ou espace partagé) et référencés par leur empreinte SHA-256 dans `experiments/videos.md`.
+- Les vidéos de test et les modèles ne vont **pas** dans Git : trop lourds. Ils sont stockés à part (Releases GitHub ou espace partagé) et référencés par leur empreinte SHA-256 dans `donnees/videos/empreinte-sha-256.md`.
 - Les données brutes d'expérience (CSV, JSON, exports de métriques) vont dans `experiments/runs/`, une fois compressées si besoin.
 - Jamais de secret, de clé ou de certificat privé dans le dépôt.
