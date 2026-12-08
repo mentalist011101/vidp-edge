@@ -371,7 +371,7 @@ Proposée dans la PR #47, validée par Luciano le 2026-12-04 avec des amendement
 | Bloc au-delà de 15 s | WAN disponible → abandon du brouillon (le Cloud fait la version finale) ; WAN coupé → l'Edge termine le bloc. **Garde-fou** : au-delà d'un retard cumulé (seuil à fixer dans D5), l'Edge saute le brouillon et marque les blocs « à transcrire au Cloud » ; l'audio reste dans le buffer (D4 : rien n'est jeté) | Les blocs lents sont rares mais longs (jusqu'à 52 s, S0-1 bis) ; pendant une coupure, le brouillon est le seul sous-titre disponible |
 | Repli de température (Edge) | **Réglage par défaut gardé** ; `temperature=0` **non adopté** selon la règle de S0-1 ter (bloc le plus lent plus rapide sur 1 vidéo sur 3) | Sur C6, sans repli, small boucle (« I'll die… ») et le WER passe de 24,0 % à 40,5 % : le repli protège contre les boucles ; les blocs lents sont absorbés par le budget de 15 s |
 | Noms propres (`hotwords`) | **Abandonnés**, sur l'Edge comme au Cloud | Gain < 2 points de WER, mesuré sur un seul passage de 6 blocs ; boucle observée avec le small affiné |
-| Modèle Cloud | Choisi par mesure (S0-1 ter) entre medium et large-v3-turbo, selon la règle écrite avant le test dans le README de [S0-1 bis](../spikes/s0-1b-whisper-corrections/README.md) | Choix tranché par la mesure |
+| Modèle Cloud | **large-v3-turbo** (int8, faisceau 5, langue choisie entre fr et en, VAD, `condition_on_previous_text=False`, sans noms propres), retenu par S0-1 ter le 2026-12-08 (voir « Résultat de S0-1 ter » ci-dessous). Choisi entre medium et large-v3-turbo selon la règle écrite avant le test dans le README de [S0-1 bis](../spikes/s0-1b-whisper-corrections/README.md) | Choix tranché par la mesure |
 
 **Effets déclarés**
 - Audio envoyé au Cloud : **compressé en Opus, ≈ 24 kbit/s**, soit ≈ 1 % du volume vidéo (2,32 Mbit/s mesurés dans S0-4). Envoyé brut (PCM 16 kHz mono, ≈ 256 kbit/s), il ferait ≈ 11 % du volume vidéo. (Opus : format de compression audio libre, efficace pour la voix.)
@@ -379,6 +379,24 @@ Proposée dans la PR #47, validée par Luciano le 2026-12-04 avec des amendement
 - Comparaison juste : Cloud-only et Edge-first ont la même version finale (même modèle au Cloud) ; remplace la ligne « Comparaison juste » du tableau ci-dessus.
 - Edge-first paie deux transcriptions (brouillon + version finale) : **coût énergétique déclaré**, à mesurer (D8).
 - L'option « brouillon sur l'Edge seulement pendant une coupure » devient un **levier de D5**, à mesurer plus tard.
+
+**Résultat de S0-1 ter (2026-12-08) : large-v3-turbo retenu pour le Cloud**
+
+Règle appliquée sans modification, après l'écoute à l'aveugle des références (19 passages : C1 6 réponses, C6 4, C9 9 ; **aucun « ? »**). Le fichier d'écoute a été nettoyé avant tout recalcul (accents, fautes de frappe, mots hors du passage ramenés au texte écrit d'origine) : détail dans le README du spike.
+
+| C1, 5 passages alternés (Xeon 8370C, même commit) | WER après écoute : médiane [min–max] | Intervalle contient 20 % ? | Verdict | CPU s / min d'audio | Mémoire max (1 flux) |
+|---|---|---|---|---|---|
+| large-v3-turbo | **19,3 %** [19,3–19,3 %] | non | **passe, retenu** | 109,9 | ≈ 2,2 Go |
+| medium | 20,9 % [20,9–22,5 %] | non | ne passe pas | 95,5 | ≈ 3,2 Go |
+
+Hors décision (un passage) : C6 15,2 % (turbo) et 14,0 % (medium) ; C9 18,9 % et 24,3 %. Règle Edge recalculée après écoute (S0-1 et S0-1 bis) : WER de C1 modifiés de 0,2 point au plus, conclusions inchangées.
+
+Limites, à garder en tête :
+- **Marge de 3 mots** : 95 erreurs sur 493 mots, le seuil en autorise 98 ; une seule vidéo de décision.
+- **Bloc 5 de C1 en anglais** : bloc à deux langues, les deux modèles choisissent l'anglais et transcrivent la fin française en anglais ; règle appliquée sans changement, expérience séparée dans l'issue #48.
+- **Écoute pas totalement à l'aveugle** : les corrections supposées restaient visibles dans les PR #42 et #47 et dans l'historique git ; seule protection : la consigne donnée au binôme.
+- **Mémoire au Cloud en pire cas non mesurée** : ≈ 2,2 à 2,7 Go mesurés pour un processus et un flux ; deux flux retranscrits en parallèle feraient ≈ 5,3 Go (calcul), plus PostgreSQL, Nginx et l'API. À mesurer sur la VM Cloud.
+- **Vitesse** (rapportée, non décisive) : sur un Codespace à 2 vCPU (1 cœur), un bloc de 30 s prend ≈ 52 s ; le Cloud a besoin d'environ 3,7 vCPU occupés en continu pour 2 flux (calcul à partir de la mesure). La taille de la VM Cloud en dépend.
 
 **Options écartées**
 
@@ -549,3 +567,4 @@ Résolu : « vidéo 360 » = résolution 360p (et 480p). MQTT n'est pas exigé p
 - **2026-12-01 — Sprint 0** : S0-2 mesuré : `tc` et eBPF fonctionnent dans le Codespace (faux WAN `netns` + `veth`) ; une connexion TCP met ~2 s à reprendre après 10 s de coupure (à prendre en compte dans D3).
 - **2026-12-04 — Sprint 0** : S0-1 bis mesuré (langue fr/en, VAD, noms propres, small affiné en français) : aucune configuration ne passe la règle. Révision de D7 proposée (brouillon sur l'Edge, qualité finale après retranscription au Cloud), non adoptée.
 - **2026-12-04** : révision de D7 adoptée par Luciano (brouillon sur l'Edge, retranscription de tous les blocs au Cloud, seuil de 20 % inchangé, noms propres abandonnés). Modèle Cloud à choisir par S0-1 ter.
+- **2026-12-08 — Sprint 0** : écoute à l'aveugle des références terminée (19 passages, aucun « ? »). S0-1 ter conclu : **large-v3-turbo retenu pour le Cloud** (WER médian 19,3 % sur C1, 5 passages ; medium 20,9 %, non retenu). Règle Edge recalculée : conclusions de S0-1 et S0-1 bis inchangées.
