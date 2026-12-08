@@ -31,9 +31,9 @@ k3s, en un seul cluster (serveur au Cloud, agents sur les Edge), garde-t-il les 
 
 **C — Chemin du trafic applicatif.** Le trafic applicatif Edge → Cloud passe par **l'adresse du nœud Cloud et Nginx** (D3, D11), **pas par le réseau des pods** (flannel). Cela garde le comptage des octets par destination (D8) et le mTLS (D9). Inscrit aussi dans la révision de D6 du journal.
 
-## Compléments de la règle (P1 à P6 validés par Luciano le 2026-12-08, avec les amendements A à C)
+## Compléments de la règle (P1 à P7 validés par Luciano le 2026-12-08, avec les amendements A à C)
 
-Rédigés selon la liste de contrôle d'une règle de décision (`docs/PROTOCOLE.md`, ajoutée par la PR #47). Les passages marqués « **précision à relire** » ont été ajoutés le 2026-12-08 pour appliquer les amendements ; ils doivent être relus par Luciano **avant la première mesure**.
+Rédigés selon la liste de contrôle d'une règle de décision (`docs/PROTOCOLE.md`, ajoutée par la PR #47). Les deux « **précisions** » ont été ajoutées le 2026-12-08 pour appliquer les amendements ; elles ont été **validées par Luciano le 2026-12-08**, avant toute mesure, ainsi que P7.
 
 **P1 — Configuration mesurée.** Écrite et versionnée avant la mesure :
 - les pods de l'Edge (ici, le producteur factice de l'amendement B) sont déployés en **DaemonSet**, sur un **nœud désigné** (étiquette `vidp/role=edge` et nom du nœud) ;
@@ -52,7 +52,7 @@ Témoin hors décision : un déploiement ordinaire sans tolérance, pour montrer
 
 **P3 — Tolérances chiffrées.**
 - Coupures : comptes exacts, sans tolérance (0 redémarrage, UID inchangé, pertes = 0). « **Traitement continu** » = aucune interruption de plus de **12 s** (deux segments de 6 s) dans la production du producteur factice (amendement B), pendant la coupure et après, d'après ses horodatages UTC à la milliseconde.
-- **Précision à relire — « zéro perte » avec la charge témoin** : le producteur numérote ses segments ; à la fin de la fenêtre « après », la suite des numéros écrits sur le volume de l'Edge ne doit avoir **aucun trou**, et chaque fichier doit avoir la taille attendue. C'est la définition des pertes de `docs/PROTOCOLE.md` (produits − reçus), appliquée au volume local, puisque la charge témoin n'envoie rien au Cloud.
+- **Précision (validée par Luciano le 2026-12-08) — « zéro perte » avec la charge témoin** : le producteur numérote ses segments ; à la fin de la fenêtre « après », la suite des numéros écrits sur le volume de l'Edge ne doit avoir **aucun trou**, et chaque fichier doit avoir la taille attendue. C'est la définition des pertes de `docs/PROTOCOLE.md` (produits − reçus), appliquée au volume local, puisque la charge témoin n'envoie rien au Cloud.
 - Fenêtre « après » : **10 min** après le rétablissement. Elle couvre le délai d'éviction par défaut (~5 min) et la resynchronisation du nœud.
 - Trafic de contrôle et coût au repos : seuils stricts (≤ 23 kbit/s ; ≤ 10 % d'un vCPU et ≤ 500 Mo), sans marge.
 
@@ -67,7 +67,7 @@ Témoin hors décision : un déploiement ordinaire sans tolérance, pour montrer
 - 10 min de chauffe, puis 30 min de mesure.
 - CPU : utilisation moyenne du cgroup de l'agent k3s (kubelet, containerd, flannel et kube-proxy), **hors conteneurs applicatifs**, en part d'un vCPU.
 - Mémoire : maximum de `memory.current` du même cgroup.
-- **Précision à relire — application dans k3d (amendement A)** : un nœud k3d est un conteneur Docker ; l'agent k3s y tourne avec ses pods dans des cgroups imbriqués. Le coût de l'agent = cgroup du conteneur du nœud **moins** son sous-groupe `kubepods` (les pods). Sur VM, le cgroup est `k3s-agent.service`, comme prévu.
+- **Précision (validée par Luciano le 2026-12-08) — application dans k3d (amendement A)** : un nœud k3d est un conteneur Docker ; l'agent k3s y tourne avec ses pods dans des cgroups imbriqués. Le coût de l'agent = cgroup du conteneur du nœud **moins** son sous-groupe `kubepods` (les pods). Sur VM, le cgroup est `k3s-agent.service`, comme prévu.
 
 **P6 — Cas non concluants et cas particuliers.**
 - **Incident d'outillage** (coupure `tc` non vérifiée par `ping`, compteur absent, horloge décalée) : passage invalide, noté dans le cahier d'essais et refait.
@@ -75,7 +75,7 @@ Témoin hors décision : un déploiement ordinaire sans tolérance, pour montrer
 - **Confirmation sur VM** (amendement A) : mêmes critères et mêmes passages. Si elle échoue, D6 est rouvert.
 - **Si KubeEdge échoue aussi** : rapporter les chiffres et rouvrir D6, sans retour automatique à Compose.
 
-**P7 — Tout regarder, même ce qui ne décide pas (encore à valider par Luciano).** Les deux Edge sont observés, et les redémarrages des pods du Cloud sont rapportés, hors décision. Le redéploiement depuis une machine vierge, critère de la règle d'origine de D6, n'est plus dans la règle : il est chronométré par S5-5 et rapporté.
+**P7 — Tout regarder, même ce qui ne décide pas (validé par Luciano le 2026-12-08).** Les deux Edge sont observés, et les redémarrages des pods du Cloud sont rapportés, hors décision. Le redéploiement depuis une machine vierge, critère de la règle d'origine de D6, n'est plus dans la règle : il est chronométré par S5-5 et rapporté.
 
 ## Méthode dans le Codespace (lieu de la décision, amendement A)
 
@@ -89,4 +89,4 @@ Témoin hors décision : un déploiement ordinaire sans tolérance, pour montrer
 **Limites de k3d, déclarées** : les nœuds partagent le noyau et les 2 vCPU du Codespace, le réseau Docker n'est pas un WAN, et le coût de l'agent n'y est pas celui d'une VM. C'est pourquoi la décision prise dans k3d est **confirmée sur VM** dès qu'on en a ; si la confirmation échoue, D6 est rouvert (amendement A).
 
 ## Résultat
-_Aucune mesure avant la relecture des deux « précisions à relire » et la validation de P7 par Luciano._
+_Règle complète et validée le 2026-12-08 ; aucune mesure lancée._
