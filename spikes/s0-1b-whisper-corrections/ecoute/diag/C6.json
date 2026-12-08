@@ -1,0 +1,162 @@
+[
+ {
+  "start": 0.0,
+  "end": 6.4,
+  "text": "Bonjour à tous. Aujourd'hui, 28 novembre 2026, nous, étudiants de l'Ecole nationale supérieure"
+ },
+ {
+  "start": 6.4,
+  "end": 10.0,
+  "text": "politique de Yaoundé, allons vous présenter un projet scolaire."
+ },
+ {
+  "start": 10.0,
+  "end": 17.2,
+  "text": "Notre projet se nomme VIDPH. Déjà, ceci est un script écrit pour tester notre système"
+ },
+ {
+  "start": 17.2,
+  "end": 23.0,
+  "text": "d'analyse vidéo. Notre but est de vérifier si la parole est bien transcrite dans n'importe"
+ },
+ {
+  "start": 23.0,
+  "end": 27.8,
+  "text": "quelle condition d'enregistrement. Nous allons illustrer ceci avec un petit"
+ },
+ {
+  "start": 27.8,
+  "end": 33.9,
+  "text": "exemple. Imaginons une petite entreprise basée à Yaoundé et ayant des agences dans"
+ },
+ {
+  "start": 33.9,
+  "end": 39.9,
+  "text": "des villes différentes, Bafoussam et Douala. Chaque agence dispose de caméras qui filment"
+ },
+ {
+  "start": 39.9,
+  "end": 45.3,
+  "text": "du matin au soir. Envoyer toutes les vidéos au CH, c'est-à-dire à Yaoundé,"
+ },
+ {
+  "start": 45.3,
+  "end": 50.4,
+  "text": "serait coûteux car la connexion internet est parfois lente et elle peut même se"
+ },
+ {
+  "start": 50.4,
+  "end": 56.2,
+  "text": "couper pendant plusieurs minutes. Pour résoudre ce problème, les agences doivent traiter"
+ },
+ {
+  "start": 56.2,
+  "end": 61.7,
+  "text": "les vidéos directement sur place. Comment ? L'ordinateur de l'agence écoute la parole"
+ },
+ {
+  "start": 61.7,
+  "end": 69.4,
+  "text": "dans les vidéos d'enregistrement, transforme cette parole en texte, crée deux versions"
+ },
+ {
+  "start": 69.4,
+  "end": 77.8,
+  "text": "plus légères de la vidéo, une en 360 pixels, une autre en 420 pixels de hauteur. Seul"
+ },
+ {
+  "start": 77.8,
+  "end": 84.0,
+  "text": "l'essentiel est envoyé au CH, Yaoundé. Quand le réseau tombe en panne, rien n'est"
+ },
+ {
+  "start": 84.0,
+  "end": 90.3,
+  "text": "perdu. Les résultats attendent dans une file d'attente sur le disque, comme les lettres dans"
+ },
+ {
+  "start": 90.3,
+  "end": 98.1,
+  "text": "une boîte. Dès que la connexion revient, ils partent un par un et le CH reçoit sans doublons."
+ },
+ {
+  "start": 98.1,
+  "end": 106.0,
+  "text": "Voici quelques chiffres à retenir. Le système produit environ 2,3 Mbps. Une"
+ },
+ {
+  "start": 106.0,
+  "end": 113.5,
+  "text": "coupure de deux minutes représente 35 Mbps de données en attente, avec un débit de 5 Mbps."
+ },
+ {
+  "start": 114.5,
+  "end": 122.0,
+  "text": "Le rattrapage dure à peu près 100 secondes. Pour réaliser ce projet, nous utilisons plusieurs"
+ },
+ {
+  "start": 122.0,
+  "end": 128.3,
+  "text": "outils. Docker pour isoler les programmes, Encible pour installer les machines automatiquement,"
+ },
+ {
+  "start": 128.3,
+  "end": 135.2,
+  "text": "Promoterus et Grafana pour les mesures et Wishper pour la transcription. Le professeur"
+ },
+ {
+  "start": 135.2,
+  "end": 140.5,
+  "text": "ralentira la connexion avec une commande appelée TC, puis observera comment le"
+ },
+ {
+  "start": 140.5,
+  "end": 147.0,
+  "text": "système se rattrape. Le jour de la démonstration, tout doit redémarrer en quelques minutes."
+ },
+ {
+  "start": 147.0,
+  "end": 152.8,
+  "text": "Enfin, pour mesurer tout cela avec précision, on relève l'adaptance, la mémoire utilisée,"
+ },
+ {
+  "start": 152.8,
+  "end": 158.3,
+  "text": "le processus et l'énergie consommée. Un tableau de bord permet de voir en direct ce"
+ },
+ {
+  "start": 158.3,
+  "end": 163.6,
+  "text": "qui se passe, même pendant une panne. Une fonctionnalité qui n'est pas mesurée ne"
+ },
+ {
+  "start": 163.6,
+  "end": 168.6,
+  "text": "prouve rien. Cette démarche est utile en Afrique où la connexion est parfois irrégulière."
+ },
+ {
+  "start": 168.6,
+  "end": 174.2,
+  "text": "Un hôpital à Garoua, une école à Berthouin ou une station de radio à Boya pourraient en"
+ },
+ {
+  "start": 174.2,
+  "end": 178.2,
+  "text": "profiter. Le traitement local réduit les coûts et protège les données."
+ },
+ {
+  "start": 199.6,
+  "end": 209.2,
+  "text": "L'attention, la mémoire et l'énergie sont majeures à chaque étape. Yaoundé et Nduala sont"
+ },
+ {
+  "start": 209.2,
+  "end": 215.6,
+  "text": "deux des plus grandes villes en Cameroon. Le but est simple. La banque est sûre,"
+ },
+ {
+  "start": 215.6,
+  "end": 221.8,
+  "text": "restez confiables et prouvez-le avec des chiffres. Merci de votre attention."
+ }
+]
