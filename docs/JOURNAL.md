@@ -267,7 +267,7 @@ Limite assumée : changement de langue au milieu d'un bloc → langue dominante 
 | Machines pour les mesures | 4 | 3 avec deux Edge sur la même machine | Deux Edge sur un processeur faussent les mesures |
 | Repli | 3 machines, voire 2, sans changer le code | Architecture figée | Rôles = groupes Ansible |
 | Machines et conteneurs | VM avec conteneurs dedans | — | Imposé par l'énoncé |
-| Chemin d'observation | `tc` ne bride que le trafic vers le Cloud ; métriques conservées localement | Réseau d'administration séparé | Une seule carte réseau suffit |
+| Chemin d'observation | `tc` ne bride que le trafic vers le Cloud ; métriques conservées localement. **Pire cas (D12, 2026-12-04)** : `tc` peut brider toute la carte réseau de l'Edge, observation comprise ; les métriques restent conservées localement | Réseau d'administration séparé | Une seule carte réseau suffit |
 | Développement | Conteneurs sur le poste ou Codespaces ; mesures sur les vraies VM. **S0-2 (2026-12-01)** : `tc`/netem (débit, coupure, filtre par destination) et eBPF (octets par destination) fonctionnent dans le Codespace, sur un faux WAN (`netns` + `veth`) | VM locales | 8 Go de RAM |
 
 ### D3 — Communication Edge→Cloud (2026-11-18)
@@ -498,18 +498,43 @@ Ordre de grandeur : 3 modes × 3 perturbations × 5 répétitions × 25 min ≈ 
 
 Point à trancher avant la mesure du chiffrement : **où est la clé**. Sur le même disque, le chiffrement ne protège pas d'un vol. Avec une clé fournie par le réseau au démarrage (principe Clevis/Tang), un Edge qui redémarre pendant une coupure WAN ne peut plus déverrouiller ses données : conflit avec la résilience. Avec une puce TPM (ou vTPM de la VM, si disponible), la clé reste locale mais liée à la machine. À examiner avec la mesure.
 
+
+### D12 — Hypothèse de pire cas sur les machines (2026-12-04)
+
+Décision de Luciano : on ne pose pas la question au professeur ; **on construit pour le pire cas**, et le système doit mieux se comporter si les machines sont meilleures.
+
+| Point | Hypothèse | Raison |
+|---|---|---|
+| Machines | Chaque VM a **2 vCPU et 4 Go** de mémoire | Pire cas plausible ; c'est aussi le Codespace où les spikes ont été mesurés |
+| Nombre de machines | Repli sur 3 ou 2 machines selon D2 (rôles = groupes Ansible) | Déjà prévu par D2 |
+| `tc` | Appliqué sur **toute la carte réseau de l'Edge** : le trafic vers l'observation est aussi bridé | Pire cas pour la démo. **Écart avec D2** (« `tc` ne bride que le trafic vers le Cloud ») : D2 est mis à jour en conséquence |
+| Dates | Les dates des sprints sont indicatives ; l'ordre fait foi | Date limite inconnue |
+| Système (ajouté le 2026-12-08) | **Ubuntu 24.04 LTS** sur toutes les VM | Le système le plus documenté pour k3s ; noyau récent (6.8) pour eBPF |
+| Accès root (ajouté le 2026-12-08) | **Accès root (sudo) supposé** sur toutes les VM | `tc`, eBPF et k3s l'exigent. Sans root, l'énoncé est infaisable : c'est une **hypothèse non contournable**, déclarée comme telle |
+| Internet (ajouté le 2026-12-08) | **Aucun accès Internet à la démo** | Pire cas. Le plan B de D6 (images exportées et copiées par Ansible, modèles inclus) devient le **chemin principal** et doit être testé |
+| Terraform (ajouté le 2026-12-08) | Terraform crée **nos VM de test** ; si les VM de démo sont fournies, **Ansible seul** | Les rôles restent des groupes Ansible (D2), donc le déploiement ne dépend pas de qui a créé les machines |
+
+**Conséquences**
+- **D7** : dans le pire cas, la retranscription au Cloud (medium ou large-v3-turbo) **ne suit pas 2 flux en temps réel**. Mesure de S0-1 ter (PR #47, C1, Xeon 8370C) : 95 à 110 s de CPU par minute d'audio, soit ≈ 3,2 à 3,7 vCPU pour 2 flux, sur 2 vCPU qui partagent un cœur physique. Elle fonctionne donc comme une **file d'attente** : le retard des sous-titres définitifs est **affiché et déclaré** ; le brouillon de l'Edge reste visible en attendant.
+- **D8** : les métriques restent conservées localement sur l'Edge (Prometheus en mode agent), donc rien n'est perdu pendant le bridage ; mais le trafic d'observation consomme une part du débit bridé (à mesurer, et à soustraire du débit utile).
+- **Mémoire au Cloud** (risque, à mesurer) : medium a utilisé ≈ 3,2 Go sur C1 dans S0-1 ter ; sur une VM Cloud de 4 Go, avec PostgreSQL, l'API et le serveur k3s, la marge est faible ou nulle. **La règle de S0-1 ter n'est pas modifiée** à cause de ce risque. Un débat dédié, « déploiement du Cloud en pire cas » (issue #58), sera ouvert **après la conclusion de S0-1 ter**. Options : whisper.cpp, modèle plus petit, retranscription désactivée en pire cas.
+- **Sans Internet** (ajouté le 2026-12-08) : tout ce qui se télécharge doit être apporté par Ansible et testé hors ligne : images des services (avec les modèles), binaire et images de k3s (installation « air-gap », c'est-à-dire sans réseau extérieur), paquets du système. Le redéploiement par registre (GHCR) reste la voie normale de développement ; la voie par copie est celle de la démo, et elle est chronométrée (D6).
+- **Points touchés par « sans Internet », à trancher plus tard** (pas tranchés ici) : le certificat HTTPS public de Let's Encrypt (D11) demande Internet ; la vérification des signatures cosign (D9) doit marcher sans le journal public de transparence ; chrony (D8) a besoin d'une source de temps locale (par exemple la machine d'observation).
+- Énergie : sans accès supposé à l'hyperviseur, l'énergie est estimée selon SCI (D8) ; Scaphandre seulement si un accès apparaît.
+
 ---
 
 ## 6. Questions ouvertes
 
-Pour le prof :
-- Les trois traitements (langue, sous-titres, 360p/480p) sont-ils imposés, ou la « détection locale » est-elle libre ?
-- Lecture limitée à 360p/480p sans transfert de l'original : acceptable ?
-- Qui applique `tc` pendant la démo, sur quelle machine, et sur toute la carte réseau ou vers une destination ?
-- Énergie : les VM tournent-elles sur un hyperviseur QEMU/KVM où Scaphandre pourrait être installé ? Sinon, une estimation selon la norme SCI avec les modèles Cloud Carbon Footprint et Boavizta est-elle acceptée ?
-- Démo : combien de machines fournies, caractéristiques (vCPU, RAM), OS, accès root, accès Internet ?
-- Terraform le jour de la démo : les machines existent déjà, donc à quoi sert-il ?
-- Kubernetes est-il attendu, ou un orchestrateur plus léger justifié par la mesure est-il accepté ?
+**Hypothèses de travail (2026-12-04)** : les questions au professeur ne sont plus envoyées. On construit pour le pire cas (D12) :
+- chaque VM a 2 vCPU et 4 Go ; repli sur 3 ou 2 machines selon D2 ;
+- `tc` est appliqué sur toute la carte réseau de l'Edge (le trafic vers l'observation est aussi bridé) ;
+- les dates des sprints sont indicatives ;
+- (ajouté le 2026-12-08) Ubuntu 24.04 LTS ; accès root supposé (hypothèse non contournable) ; aucun accès Internet à la démo (copie des images par Ansible = chemin principal) ; Terraform pour nos VM de test, Ansible seul si les VM de démo sont fournies.
+
+Anciennes questions déjà couvertes par une décision : les trois traitements (langue, sous-titres, 360p/480p) sont tous faits (D1, D7) ; l'original reste sur l'Edge et la lecture se fait en 360p/480p (D1) ; énergie estimée selon SCI faute d'accès supposé à l'hyperviseur (D8) ; orchestrateur choisi par banc d'essai (D6).
+
+Points restant ouverts après D12 : déploiement du Cloud en pire cas (mémoire, issue #58, après S0-1 ter) ; certificat HTTPS public, vérification cosign et source de temps sans Internet.
 
 Résolu : « vidéo 360 » = résolution 360p (et 480p). MQTT n'est pas exigé par l'énoncé du projet 1. Vidéos de test en français.
 
@@ -530,4 +555,6 @@ Résolu : « vidéo 360 » = résolution 360p (et 480p). MQTT n'est pas exigé p
 - **2026-12-01 — Sprint 0** : S0-3 mesuré : bascule 360p/480p par substitution dans la liste 480p validée (option A) avec hls.js dans Chrome et Firefox.
 - **2026-12-01 — Sprint 0** : S0-2 mesuré : `tc` et eBPF fonctionnent dans le Codespace (faux WAN `netns` + `veth`) ; une connexion TCP met ~2 s à reprendre après 10 s de coupure (à prendre en compte dans D3).
 - **2026-12-04** : révision de D6 adoptée par Luciano (alignement sur Kubernetes : k3s en un seul cluster par défaut, KubeEdge en repli, Compose retiré du déploiement) ; règle du banc k3s écrite avant la mesure.
+- **2026-12-04** : D12 — hypothèse de pire cas (2 vCPU et 4 Go par VM, repli sur 3 ou 2 machines, `tc` sur toute la carte réseau de l'Edge, dates indicatives) ; retranscription au Cloud en file d'attente avec retard affiché ; questions au professeur remplacées par ces hypothèses.
+- **2026-12-08** : D12 complété (Ubuntu 24.04 LTS, accès root supposé, aucun accès Internet à la démo, rôle de Terraform) ; risque mémoire au Cloud inscrit, règle de S0-1 ter inchangée, débat dédié ouvert (issue #58).
 - **2026-12-08** : compléments P1 à P6 de la règle du banc k3s validés, avec trois amendements (décision dans k3d confirmée sur VM, charge témoin, trafic applicatif par l'adresse du nœud Cloud et Nginx) ; banc k3s déplacé au sprint 2 (S2-6).

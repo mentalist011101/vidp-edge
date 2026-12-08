@@ -1,0 +1,10 @@
+# Le contexte de construction est la racine : on n'envoie que ce dont les images ont besoin.
+*
+!pyproject.toml
+!uv.lock
+!.python-version
+!common/
+!edge/
+!cloud/
+**/__pycache__
+**/*.md

@@ -1,6 +1,6 @@
 # Plan de travail par sprint
 
-Sprints d'une semaine, à partir du lundi 23 novembre 2026. La date limite du projet n'est pas encore connue : **les dates sont indicatives, l'ordre des sprints fait foi.**
+Sprints d'une semaine, à partir du lundi 23 novembre 2026. **Plan décalé d'une semaine le 2026-12-04** : le sprint 0 est prolongé jusqu'au 6 décembre et les sprints 1 à 7 commencent une semaine plus tard. La date limite du projet n'est pas connue : **les dates sont indicatives, l'ordre des sprints fait foi.**
 
 Répartition : **Luciano** ([mentalist011101](https://github.com/mentalist011101)) porte les tâches complexes ; **esmirida** ([esmirida](https://github.com/esmirida)) prend des tâches plus légères. **Luciano approuve et fusionne toutes les PR.** Le binôme est encouragé à lire les PR de Luciano pour comprendre le système et pouvoir le présenter à la démo, sans que ce soit bloquant.
 
@@ -10,14 +10,14 @@ Chaque ligne correspond à une issue GitHub, rangée dans le jalon du sprint.
 
 | Sprint | Dates | Objectif | Livrable de fin de sprint |
 |---|---|---|---|
-| S0 | 23 – 29 nov. | Fondations et levée des risques | Hypothèses critiques vérifiées ; squelette du dépôt et CI ; premières vidéos de test |
-| S1 | 30 nov. – 6 déc. | Tranche verticale en régime nominal | Une vidéo traverse tout le pipeline (un Edge → Cloud → page web) |
-| S2 | 7 – 13 déc. | Buffer et mode déconnecté | Coupure de 2 min sans perte, prouvée par un test |
-| S3 | 14 – 20 déc. | Politique adaptative et traitement au Cloud | Les 3 modes (Cloud-only, Edge-first, hybride) fonctionnent |
-| S4 | 21 – 27 déc. | Observabilité et énergie | Métriques, journaux, horodatages et énergie visibles dans Grafana |
-| S5 | 28 déc. – 3 janv. | Sécurité et déploiement automatisé | Redéploiement complet depuis une machine vierge, chronométré |
-| S6 | 4 – 10 janv. | Campagnes de mesure | Données brutes et résultats des scénarios obligatoires |
-| S7 | 11 – 17 janv. | Rapport et démo | Rapport technique, vidéo, démo répétée |
+| S0 | 23 nov. – 6 déc. (prolongé d'une semaine) | Fondations et levée des risques | Hypothèses critiques vérifiées ; squelette du dépôt et CI ; premières vidéos de test |
+| S1 | 7 – 13 déc. | Tranche verticale en régime nominal | Une vidéo traverse tout le pipeline (un Edge → Cloud → page web) |
+| S2 | 14 – 20 déc. | Buffer et mode déconnecté | Coupure de 2 min sans perte, prouvée par un test |
+| S3 | 21 – 27 déc. | Politique adaptative et traitement au Cloud | Les 3 modes (Cloud-only, Edge-first, hybride) fonctionnent |
+| S4 | 28 déc. – 3 janv. | Observabilité et énergie | Métriques, journaux, horodatages et énergie visibles dans Grafana |
+| S5 | 4 – 10 janv. | Sécurité et déploiement automatisé | Redéploiement complet depuis une machine vierge, chronométré |
+| S6 | 11 – 17 janv. | Campagnes de mesure | Données brutes et résultats des scénarios obligatoires |
+| S7 | 18 – 24 janv. | Rapport et démo | Rapport technique, vidéo, démo répétée |
 
 ## Détail des tâches
 
@@ -43,7 +43,9 @@ Chaque ligne correspond à une issue GitHub, rangée dans le jalon du sprint.
 | S1-4 | Cloud : API FastAPI + PostgreSQL (schéma, identifiants uniques, réponse « déjà reçu ») + construction des listes HLS | Luciano | D3, D11 | Un envoi rejoué ne crée pas de doublon ; listes HLS valides |
 | S1-5 | Edge : envoi HTTP simple vers le Cloud (sans buffer avancé) pour relier la chaîne de bout en bout | Luciano | D3 | Une vidéo traverse le pipeline et devient lisible |
 | S1-6 | Page web v0 : gabarits HTML avec Tailwind (liste des vidéos, page de lecture avec hls.js et transcription à côté), sur données d'exemple | esmirida | D11 | Pages statiques propres, prêtes à être branchées sur l'API |
-| S1-7 | Enregistrer les vidéos de test restantes (voix lointaine, passage en anglais, longs silences) | esmirida | D7 | Matrice complète, empreintes listées |
+| S1-7 | Fabriquer avec ffmpeg, à partir de C1, C6 et C9, les cas de test manquants (vidéo sans piste son, longs silences insérés, bruit ajouté), par script, avec empreintes SHA-256 | esmirida | D7 | Un script versionné produit les cas de test à partir des vidéos C1, C6, C9 ; empreintes SHA-256 des sources et des fichiers produits listées |
+
+Aucune nouvelle vidéo n'est enregistrée pour l'instant (décision du 2026-12-04) ; si un besoin apparaît, on en discutera.
 
 ### Sprint 2 — Buffer et mode déconnecté
 
