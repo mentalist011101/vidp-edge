@@ -1,0 +1,13 @@
+git_commit: 5577353b5e66066a669fe82bb28a87b149bf23a5
+date_utc: 2026-12-04T12:46:58.223Z
+boot_utc: 2026-12-04 12:20:22
+nproc: 2
+Model name:                              Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz
+Thread(s) per core:                      2
+Core(s) per socket:                      1
+Socket(s):                               1
+               total        used        free      shared  buff/cache   available
+Mem:      8327016448  2672885760   167714816    68378624  5885464576  5654130688
+blocks C1: 05e78bb2f27f793d9cda69f63dc86496c1e1aa5d3cb6174ace68d6d064392924
+blocks C6: bb0be6cef9c30bb081d602fa24afa85141655c8320686f893d6195efdfac0adb
+blocks C9: 7f5b205f1b99ee25466390a238d87d5d8543ff1cc8b0cecdea96669bf2f9c0b7

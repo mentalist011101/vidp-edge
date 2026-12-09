@@ -1,0 +1,232 @@
+[
+ {
+  "start": 0.0,
+  "end": 5.0,
+  "text": "Bonjour à tous, aujourd'hui 28 novembre 2026, nous, étudiants à l'Ecole nationale"
+ },
+ {
+  "start": 5.0,
+  "end": 9.0,
+  "text": "CPR Polytechnique de Yaoundé, allons vous présenter un projet scolaire."
+ },
+ {
+  "start": 9.0,
+  "end": 17.0,
+  "text": "Notre projet se nomme VIDPH. Déjà, ceci est un script écrit pour tester notre système d'analyse vidéo."
+ },
+ {
+  "start": 17.0,
+  "end": 23.0,
+  "text": "Notre but est de vérifier si la parole est bien transcrite dans n'importe quelles conditions d'enregistrement."
+ },
+ {
+  "start": 23.0,
+  "end": 27.0,
+  "text": "Nous allons illustrer tout ceci avec un petit exemple."
+ },
+ {
+  "start": 27.0,
+  "end": 35.0,
+  "text": "Imaginons une petite entreprise basée à Yaoundé et ayant des agences dans des villes différentes, Bafoussam et Douala."
+ },
+ {
+  "start": 35.0,
+  "end": 40.0,
+  "text": "Chaque agence dispose de caméras qui filment du matin au soir."
+ },
+ {
+  "start": 40.0,
+  "end": 44.0,
+  "text": "Envoyer toutes les vidéos au siège, c'est-à-dire à Yaoundé, serait coûteux,"
+ },
+ {
+  "start": 44.0,
+  "end": 50.0,
+  "text": "quand la connexion Internet est parfois lente et elle peut même se couper pendant plusieurs minutes."
+ },
+ {
+  "start": 50.0,
+  "end": 56.0,
+  "text": "Pour résoudre ce problème, les agences doivent traiter les vidéos directement sur place."
+ },
+ {
+  "start": 56.0,
+  "end": 61.0,
+  "text": "Comment ? L'ordinateur de l'agence écoute la parole dans les vidéos dans l'enregistrement,"
+ },
+ {
+  "start": 61.0,
+  "end": 67.0,
+  "text": "transforme cette parole en texte, crée deux versions plus légères de la vidéo,"
+ },
+ {
+  "start": 67.0,
+  "end": 72.0,
+  "text": "une en 360 pixels, une autre en 480 pixels de hauteur."
+ },
+ {
+  "start": 72.0,
+  "end": 76.0,
+  "text": "Seul l'essentiel est envoyé au siège, Yaoundé."
+ },
+ {
+  "start": 76.0,
+  "end": 80.0,
+  "text": "Quand le réseau tombe en panne, rien n'est perdu."
+ },
+ {
+  "start": 80.0,
+  "end": 86.0,
+  "text": "Les résultats attendent dans une file d'attente, sur le disque, comme les lettres dans une boîte."
+ },
+ {
+  "start": 86.0,
+  "end": 92.0,
+  "text": "Dès que la connexion revient, ils partent un par un et le siège les reçoit sans doublons."
+ },
+ {
+  "start": 92.0,
+  "end": 94.0,
+  "text": "Voici quelques chiffres à retenir."
+ },
+ {
+  "start": 94.0,
+  "end": 98.0,
+  "text": "Le système produit environ 2,3 Mbps."
+ },
+ {
+  "start": 98.0,
+  "end": 103.0,
+  "text": "Une coupure de deux minutes représente 35 Mbps de données en attente."
+ },
+ {
+  "start": 103.0,
+  "end": 109.0,
+  "text": "Avec un début de 5 Mbps, le rattrapage dure à peu près 100 secondes."
+ },
+ {
+  "start": 109.0,
+  "end": 113.0,
+  "text": "Pour réaliser ce projet, nous utilisons plusieurs outils."
+ },
+ {
+  "start": 113.0,
+  "end": 115.0,
+  "text": "Docker pour isoler les programmes."
+ },
+ {
+  "start": 115.0,
+  "end": 118.0,
+  "text": "Ansible pour installer les machines automatiquement."
+ },
+ {
+  "start": 118.0,
+  "end": 121.0,
+  "text": "Promotérus et Grafana pour les mesures."
+ },
+ {
+  "start": 121.0,
+  "end": 124.0,
+  "text": "Et Wishper pour la transcription."
+ },
+ {
+  "start": 124.0,
+  "end": 128.0,
+  "text": "Le professeur ralentira la connexion avec une commande appelée TC,"
+ },
+ {
+  "start": 128.0,
+  "end": 131.0,
+  "text": "puis observera comment le système se rattrape."
+ },
+ {
+  "start": 131.0,
+  "end": 135.0,
+  "text": "Le jour de la démonstration, tout doit redémarrer en quelques minutes."
+ },
+ {
+  "start": 135.0,
+  "end": 138.0,
+  "text": "Enfin, pour mesurer tout cela avec précision,"
+ },
+ {
+  "start": 138.0,
+  "end": 143.0,
+  "text": "on relève la latence, la mémoire utilisée, le processeur et l'énergie consommée."
+ },
+ {
+  "start": 143.0,
+  "end": 148.0,
+  "text": "Un tableau de bord permet de voir en direct ce qui se passe, même pendant une panne."
+ },
+ {
+  "start": 148.0,
+  "end": 152.0,
+  "text": "Une fonctionnalité qui n'est pas mesurée ne prouve rien."
+ },
+ {
+  "start": 152.0,
+  "end": 156.0,
+  "text": "Cette démarche est utile en Afrique où la connexion est parfois irrégulière."
+ },
+ {
+  "start": 156.0,
+  "end": 162.0,
+  "text": "Un hôpital à Garoua, une école à Bertois, une station de radio à Boya pourrait en profiter."
+ },
+ {
+  "start": 162.0,
+  "end": 166.0,
+  "text": "Le traitement local réduit les coûts et protège les données."
+ },
+ {
+  "start": 166.0,
+  "end": 168.0,
+  "text": "Maintenant, on va changer d'anglais."
+ },
+ {
+  "start": 168.0,
+  "end": 176.0,
+  "text": "La machine d'âge analyse la vidéo localement et envoie seulement les résultats utiles à la cloud."
+ },
+ {
+  "start": 176.0,
+  "end": 179.0,
+  "text": "Si la connexion de la réseau s'arrête pendant deux minutes,"
+ },
+ {
+  "start": 179.0,
+  "end": 184.0,
+  "text": "le système garde tout dans un buffer et l'envoie plus tard."
+ },
+ {
+  "start": 184.0,
+  "end": 192.0,
+  "text": "La ténéssine, la mémoire et l'énergie sont mesurées à chaque étape."
+ },
+ {
+  "start": 192.0,
+  "end": 198.0,
+  "text": "Yaoundé-Andoala est une des deux plus grandes villes en Cameroon."
+ },
+ {
+  "start": 198.0,
+  "end": 200.0,
+  "text": "Le but est simple."
+ },
+ {
+  "start": 200.0,
+  "end": 206.0,
+  "text": "Saver des bandes avec des rapports et les prouver avec des numéros."
+ },
+ {
+  "start": 206.0,
+  "end": 208.0,
+  "text": "Merci de votre attention."
+ },
+ {
+  "start": 208.0,
+  "end": 210.0,
+  "text": "Merci d'avoir écouté ce script."
+ }
+]

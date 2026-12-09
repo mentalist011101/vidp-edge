@@ -32,12 +32,13 @@ Toutes les décisions d'architecture sont dans [`docs/JOURNAL.md`](docs/JOURNAL.
 | D3 | HTTP à l'initiative de l'Edge ; identifiant unique par envoi (nœud, vidéo, segment, résolution) ; suppression du buffer après confirmation ; backoff exponentiel ; pas de broker |
 | D4 | Buffer = fichiers + SQLite, volume dédié avec plafond ; écriture `.tmp` puis renommage ; vérification au redémarrage ; paliers de dégradation ; rien n'est jeté ; envois simultanés limités |
 | D5 | Politique adaptative par règles lisibles, par flux, avec hystérésis ; signaux : autonomie du buffer, retard de traitement, confiance de Whisper |
-| D6 | Services indépendants de l'orchestrateur (env vars, `/healthz`, logs sur stdout, état dans des volumes) ; orchestrateur choisi par banc d'essai (Compose, k3s, KubeEdge) ; images par GitHub Actions, registre GHCR, modèles inclus |
+| D6 | Services indépendants de l'orchestrateur (env vars, `/healthz`, logs sur stdout, état dans des volumes) ; **révisé le 2026-12-04** : alignement sur Kubernetes, k3s en un seul cluster (serveur au Cloud, agents sur les Edge) par défaut, KubeEdge en repli si k3s échoue à la règle du banc (`spikes/s2-6-banc-k3s/`, décidé dans k3d, confirmé sur VM), trafic applicatif par l'adresse du nœud Cloud et Nginx (pas le réseau des pods), Compose pour le développement seulement ; images par GitHub Actions, registre GHCR, modèles inclus |
 | D7 | faster-whisper int8 ; Edge : base au minimum, small si la VM suit ; VAD Silero ; ffmpeg une commande, deux sorties, image clé toutes les 2 s, débit plafonné ; ingestion robuste ; pas d'API externe |
 | D8 | Prometheus en mode agent sur les Edge ; node_exporter, cAdvisor, métriques applicatives, eBPF (octets par destination) ; Fluent Bit → Loki ; traces = horodatages maison par étape ; chrony ; énergie selon SCI (ISO/IEC 21031) avec Cloud Carbon Footprint et Boavizta |
 | D9 | mTLS Edge ↔ Cloud (notre CA, un certificat par Edge) ; Ansible Vault ; conteneurs non-root en lecture seule ; `tc`/eBPF isolés ; images signées (cosign) et vérifiées, désignées par empreinte |
 | D10 | Protocole : chauffe exclue, ≥ 5 répétitions, bootstrap par essai, essais alternés, définitions écrites avant de mesurer, SLO fixés après le nominal, données brutes versionnées |
 | D11 | Nginx (HTTPS public + mTLS) ; FastAPI ; PostgreSQL (métadonnées, idempotence, file de travaux `SKIP LOCKED`) ; segments sur fichiers ; pages serveur + Tailwind + htmx + hls.js |
+| D12 | Pire cas (2026-12-04) : VM de 2 vCPU et 4 Go ; repli sur 3 ou 2 machines ; `tc` sur toute la carte réseau de l'Edge (observation comprise) ; dates indicatives ; retranscription au Cloud en file d'attente, retard affiché ; Ubuntu 24.04 LTS ; root supposé ; pas d'Internet à la démo (images copiées par Ansible) ; Terraform pour nos VM de test |
 
 ## 3. Méthode de travail
 
@@ -67,6 +68,7 @@ Détails dans [`CONTRIBUTING.md`](CONTRIBUTING.md).
 - Un essai se lance uniquement par script, jamais à la main.
 - Chaque essai produit un dossier de données brutes avec la configuration et la version exacte du code.
 - N'annonce jamais un chiffre de performance qui n'a pas été mesuré ; distingue toujours hypothèse et mesure.
+- `tc` ne modifie jamais le réseau du Codespace en dehors des scripts de spike ; une commande `tc` de diagnostic se lance uniquement à l'intérieur d'un espace de noms réseau de test.
 
 ## 6. Comment aider l'équipe
 
