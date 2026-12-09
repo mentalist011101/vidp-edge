@@ -1,0 +1,36 @@
+[
+  {
+    "id": "v1", "titre": "Présentation du projet", "etat": "traitee", "site": "Edge A", "duree": "03:12", "langue": "fr",
+    "hls": "exemple/360p/index.m3u8",
+    "transcription": [
+      { "t": 0, "texte": "Bonjour, je m'appelle Ida." },
+      { "t": 9, "texte": "Imaginons une petite entreprise installée à Douala." },
+      { "t": 18, "texte": "Chaque agence dispose de caméras." },
+      { "t": 27, "texte": "Seul l'essentiel est envoyé au siège." }
+    ]
+  },
+  {
+    "id": "v2", "titre": "Flux en direct : Bafoussam", "etat": "en_cours", "site": "Edge B", "duree": "direct", "langue": "fr",
+    "hls": "exemple/360p/index.m3u8",
+    "transcription": [
+      { "t": 0, "texte": "Début du flux, le son est clair." },
+      { "t": 8, "texte": "La connexion ralentit." }
+    ]
+  },
+  {
+    "id": "v3", "titre": "Voix lointaine", "etat": "traitee", "site": "Edge A", "duree": "03:05", "langue": "fr",
+    "hls": "exemple/360p/index.m3u8",
+    "transcription": [
+      { "t": 0, "texte": "Bonjour, je m'appelle Ida." },
+      { "t": 7, "texte": "Le système produit environ deux virgule trois mégabits par seconde." }
+    ]
+  },
+  {
+    "id": "v4", "titre": "Français puis anglais", "etat": "traitee", "site": "Edge B", "duree": "03:35", "langue": "fr + en",
+    "hls": "exemple/360p/index.m3u8",
+    "transcription": [
+      { "t": 0, "texte": "Merci de votre attention." },
+      { "t": 6, "texte": "Now I will switch to English." }
+    ]
+  }
+]
