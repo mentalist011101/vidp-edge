@@ -1,11 +1,16 @@
-# Environnement de DÉVELOPPEMENT (Codespace ou poste) : un Edge, le Cloud et PostgreSQL.
+# Environnement de DÉVELOPPEMENT (Codespace ou poste) : deux Edge, le Cloud et PostgreSQL.
 # Ce n'est pas le déploiement : l'orchestrateur de déploiement est choisi par banc d'essai
 # (D6 : Compose, k3s ou KubeEdge). Les services ne dépendent pas de Compose (variables
 # d'environnement, /healthz et /readyz, journaux JSON sur stdout, état dans des volumes).
 #
 #   docker compose -f docker-compose.dev.yml up --build
-#   curl localhost:8000/readyz   # Edge
+#   curl localhost:8000/readyz   # Edge A
+#   curl localhost:8002/readyz   # Edge B
 #   curl localhost:8001/readyz   # Cloud
+#
+# Chaque Edge est UN conteneur : découpeur, transcripteur et envoyeur y tournent ensemble
+# (décision du 2026-12-11). Tant que la caméra simulée (S1-1) n'est pas dans ce fichier, les
+# Edge découpent la mire de test de ffmpeg ; ensuite : EDGE_SOURCE_URL: rtsp://camera:8554/cam1.
 
 x-hardening: &hardening
   read_only: true          # système de fichiers en lecture seule (D9)
@@ -44,15 +49,16 @@ services:
       test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/readyz', timeout=2)"]
       <<: *readyz
 
-  edge:
+  edge-a: &edge
     build: { context: ., dockerfile: edge/Dockerfile }
     <<: *hardening
-    environment:
+    environment: &edge-env
       EDGE_NODE_ID: edge-a
       EDGE_BUFFER_DIR: /data/buffer
       EDGE_CLOUD_URL: http://cloud:8000
+      EDGE_SOURCE_URL: mire
     volumes:
-      - edge-buffer:/data/buffer
+      - edge-a-buffer:/data/buffer
     ports: ["8000:8000"]
     depends_on:
       cloud: { condition: service_healthy }
@@ -60,6 +66,16 @@ services:
       test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/readyz', timeout=2)"]
       <<: *readyz
 
+  edge-b:
+    <<: *edge
+    environment:
+      <<: *edge-env
+      EDGE_NODE_ID: edge-b
+    volumes:
+      - edge-b-buffer:/data/buffer
+    ports: ["8002:8000"]
+
 volumes:
   pgdata:
-  edge-buffer:
+  edge-a-buffer:
+  edge-b-buffer:

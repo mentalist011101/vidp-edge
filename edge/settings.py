@@ -13,6 +13,11 @@ class EdgeSettings(BaseSettings):
     node_id: str  # EDGE_NODE_ID, obligatoire : identité du nœud dans chaque événement
     buffer_dir: Path = Path("/data/buffer")  # EDGE_BUFFER_DIR : volume dédié (D4)
     cloud_url: str = "http://cloud:8000"  # EDGE_CLOUD_URL : utilisé à partir de S1-5
+    # EDGE_SOURCE_URL : flux de la caméra (rtsp://camera:8554/cam1), un fichier vidéo, ou
+    # « mire » (image et son de test générés par ffmpeg). Vide : le découpeur ne démarre pas.
+    source_url: str | None = None
+    flux: str = "cam1"  # EDGE_FLUX : nom du flux, début de l'identifiant des vidéos
+    titre: str = "Caméra 1"  # EDGE_TITRE : titre affiché des vidéos du flux
     http_host: str = "0.0.0.0"  # noqa: S104  (écoute dans le conteneur)
     http_port: int = 8000
     log_level: str = "INFO"
