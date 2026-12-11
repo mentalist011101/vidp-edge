@@ -1,0 +1,294 @@
+# Interfaces de la tranche minimale (sprint 1)
+
+Contrat entre les blocs du pipeline pour la tranche verticale du sprint 1, adopté le 2026-12-11 (issue #69). Il s'appuie sur D1, D3, D4, D7, D8, D11 et S1-a du [journal](JOURNAL.md) et sur le code existant (`common/ids.py`, `common/timeutil.py`, `edge/settings.py`). Objectif : que chacun code son bloc en parallèle, le teste seul avec un bouchon, et que l'intégration se limite à brancher.
+
+**Décisions de Luciano du 2026-12-11** (reportées dans le journal) :
+
+- **Numérotation unique qui survit aux coupures** : une coupure de la caméra ne crée pas de nouvelle vidéo ; segments et blocs audio gardent une numérotation continue et unique (section 3). Ajouté à D3.
+- **API JSON pour un front React** développé à part : le Cloud expose une API de lecture en JSON (section 8) ; les pages générées par le serveur avec htmx sont abandonnées. Révision de D11.
+- **Deux Edge dans le Compose de développement**, pour simuler deux machines (D2).
+- **Un seul conteneur par Edge** : sur une même machine Edge, le découpeur, le transcripteur et l'envoyeur tournent dans le même conteneur, chacun dans son propre fil d'exécution, avec le volume de l'Edge pour seule interface entre eux (section 5).
+
+Les points encore ouverts sont marqués **[OUVERT]** et regroupés en section 10.
+
+## 1. Périmètre
+
+Une vidéo C1 rejouée par la caméra simulée traverse un Edge, arrive au Cloud une seule fois et devient lisible sur la page, avec le brouillon de sous-titres. Tout tourne dans `docker-compose.dev.yml`.
+
+Hors tranche (sprints suivants) : buffer SQLite et priorités fines (S2-1), backoff et coupure WAN (S2-2), mTLS et Nginx (S5), retranscription au Cloud et envoi de l'audio (S3), import de fichiers de tout format, substitution du 360p dans la liste 480p (S0-3), k3s.
+
+## 2. Les blocs
+
+| Bloc | Rôle | Entrée | Sortie | Propriétaire | Tâche |
+|---|---|---|---|---|---|
+| B1 Caméra simulée | Rediffuser une vidéo à vitesse réelle comme une caméra IP | Fichier H.264 ≤ 720p | Flux RTSP (F1) | Serena | S1-1 |
+| B2 Découpeur | Un seul ffmpeg, trois sorties ; numéroter, horodater, relancer | Flux RTSP (F1) | Segments, blocs audio et descripteurs dans le volume de l'Edge (F2) | Luciano | S1-2 |
+| B3 Transcripteur brouillon | Transcrire chaque bloc audio de 30 s | Blocs audio (F2) | Sous-titres JSON (F3) | Luciano | S1-3 |
+| B4 Envoyeur | Envoyer au Cloud tout élément prêt, jusqu'à confirmation | Descripteurs (F2) | Appels HTTP (F4) | Serena | S1-5 |
+| B5 Réception Cloud | Enregistrer sans doublon, stocker, construire les listes HLS, servir l'API de lecture | Appels HTTP (F4) | Base, fichiers, API de lecture (F5), listes HLS (F6) | Douglas | S1-4 |
+| B6 Front | Liste des vidéos, lecture, transcription (React) | F5 et F6 | Page | Ida | S1-6 suite |
+| B7 Cas de test | Fabriquer les cas limites du son | C1, C6, C9 | Fichiers de test | Ida | S1-7 |
+
+B7 n'a pas d'interface : il fournit des entrées à B1 et B3.
+
+```
+B1 caméra ──F1 RTSP──► B2 découpeur ──F2 fichiers──► B3 transcripteur
+                              │                          │
+                              └────── F2 descripteurs ◄──┘ (F3 sous-titres)
+                                          │
+                                     B4 envoyeur ──F4 HTTP──► B5 Cloud ──F5 JSON / F6 HLS──► B6 front
+```
+
+## 3. Conventions communes
+
+**Identifiants**
+
+- `node` = `EDGE_NODE_ID` (`edge-a`, `edge-b`).
+- `video` = nom du flux + date de première capture en UTC, en `[a-z0-9-]` seulement : `cam1-20261214-090000`. Une vidéo commence quand l'Edge ne trouve pas d'état pour ce flux (premier démarrage) ; une coupure de la caméra ou un redémarrage de ffmpeg **ne crée pas** de nouvelle vidéo.
+- **Numérotation unique** (décision du 2026-12-11) : dans une vidéo, les segments sont numérotés `0, 1, 2…` **sans jamais revenir en arrière** ; les blocs audio aussi, avec leur propre compteur. Le découpeur garde les compteurs dans `etat.json` (section 5) et relance ffmpeg avec `-start_number` (HLS) et `-segment_start_number` (audio) égaux au numéro suivant. Chaque démarrage de ffmpeg ouvre une nouvelle **reprise** (`0` au premier démarrage, puis `1`, `2`…), portée par chaque élément.
+- **Clé d'envoi** : `EventId(node, video, segment, resolution).key()` (D3), déjà dans `common/ids.py`. Le 4e champ prend les valeurs `360p`, `480p` ou `st` (sous-titres, avec `segment` = numéro du bloc) ; il est absent pour la vidéo elle-même. Comme les numéros ne reviennent jamais en arrière, une clé désigne un seul élément, coupures comprises.
+
+**Temps**
+
+- Horodatages en ISO 8601 UTC à la milliseconde avec `Z` (`common/timeutil.py`).
+- Positions en secondes depuis le début de la vidéo (`debut_s`), jamais depuis le début d'un bloc ou d'une reprise. Chaque reprise a un **décalage** `decalage_s` : `0` pour la première ; pour les suivantes, le temps écoulé entre le début de la vidéo et son lancement, mais jamais moins que la fin du contenu déjà produit (`fin_s`), pour que les positions ne reculent pas. Un élément de la reprise commence à `decalage_s` + la somme des durées réelles des éléments qui le précèdent dans la reprise (en pratique `decalage_s + 6 × (n − n_r)`, `n_r` étant le premier numéro de la reprise). Le temps passé pendant une coupure n'a ni segment ni bloc.
+- **Alignement** : à l'intérieur d'une reprise, un seul ffmpeg produit vidéo et son, donc même horloge (S1-a). Segments et blocs se rapprochent par `debut_s`, pas par leurs numéros, puisqu'une reprise peut s'arrêter au milieu d'un bloc.
+
+**Fichiers et schémas**
+
+- **Écriture atomique** (leçon de D4) : tout fichier lu par un autre bloc est écrit en `.tmp` puis renommé. Un fichier sans descripteur n'existe pas pour les autres blocs.
+- **Modèles partagés** : les schémas JSON ci-dessous deviennent des modèles pydantic dans `common/contrat.py`, importés par l'Edge et le Cloud, avec un exemple valide par schéma dans `common/exemples/`. C'est ce qui évite que les deux côtés divergent.
+- Chaque JSON porte `"schema": 1`.
+
+## 4. F1 : caméra simulée → découpeur
+
+| Point | Contrat |
+|---|---|
+| Adresse | `rtsp://camera:8554/cam1` dans le Compose (variable `EDGE_SOURCE_URL`) ; un flux par Edge (`cam1` pour `edge-a`, `cam2` pour `edge-b`) |
+| Transport | RTSP par TCP (S1-a) : `-rtsp_transport tcp` côté Edge |
+| Vidéo | H.264, ≤ 720p, ≤ 30 i/s (S1-a) ; C6 converti une fois à l'avance |
+| Son | AAC (ou absent pour les cas de B7) |
+| Rediffusion | `ffmpeg -re -stream_loop -1 -i fichier -c copy -f rtsp -rtsp_transport tcp …` vers MediaMTX ; option sans boucle pour un essai de bout en bout qui se termine |
+
+**Tester seul.** B1 : `ffprobe -rtsp_transport tcp rtsp://localhost:8554/cam1` donne codec et résolution ; `ffmpeg -rtsp_transport tcp -i … -t 20 -f null -` lit 20 s sans erreur ; arrêter MediaMTX puis le relancer. B2 sans B1 : lire le fichier directement avec `-re`, ou une mire `-re -f lavfi -i testsrc2=size=1280x720:rate=30 -f lavfi -i sine` ; ffmpeg ne fait pas la différence.
+
+## 5. F2 : volume de l'Edge (découpeur, transcripteur, envoyeur)
+
+Racine : `EDGE_BUFFER_DIR` (`/data/buffer`), volume de l'Edge. Les trois blocs tournent dans le même conteneur (décision du 2026-12-11), mais ne se parlent que par ces fichiers : aucun appel direct de l'un à l'autre, ce qui permet de les tester seuls et de les séparer plus tard sans changer le contrat. Conséquence à savoir : le CPU de Whisper et celui de ffmpeg ne se distinguent plus par conteneur dans cAdvisor ; pour les mesures, il faudra les lire par processus.
+
+```
+/data/buffer/
+  videos/<video>/
+    video.json                 # métadonnées de la vidéo (schéma V), écrit une fois
+    etat.json                  # compteurs et reprises du découpeur (schéma E)
+    360p/seg_000017.ts
+    480p/seg_000017.ts
+    audio/blk_000003.wav
+    st/blk_000003.json         # sous-titres (schéma S, frontière F3)
+  a-transcrire/<descripteur>.json   # écrit par B2, lu par B3
+  a-envoyer/<descripteur>.json      # écrit par B2 et B3, lu par B4
+  envoye/<descripteur>.json         # déplacé par B4 après confirmation
+  flux/<flux>.json                  # vidéo en cours du flux (interne à B2)
+```
+
+Le nom d'un descripteur est la clé avec `/` remplacé par `__` : `edge-a__cam1-20261214-090000__17__480p.json`.
+
+**Formats des fichiers**
+
+| Élément | Format |
+|---|---|
+| Segment vidéo | MPEG-TS, H.264 `veryfast`, CRF 23, plafonné à 800 kbit/s (360p) et 1 500 kbit/s (480p), image clé toutes les 2 s, 6 s, son AAC (S0-4, S1-a) |
+| Bloc audio | WAV PCM 16 kHz mono 16 bits, 30 s (plus court en fin de reprise) |
+
+Côté ffmpeg : `-f hls -hls_time 6 -hls_list_size 0 -hls_flags temp_file -start_number N -hls_segment_filename …/seg_%06d.ts` pour la vidéo ; `-f segment -segment_time 30 -segment_start_number B -segment_list …/blocs.csv -segment_list_type csv` pour l'audio. Un segment est complet quand il apparaît dans la liste tenue par ffmpeg ; le superviseur Python de B2 lit ces listes et écrit les descripteurs.
+
+**Schéma D (descripteur d'élément prêt)**
+
+```json
+{
+  "schema": 1,
+  "type": "segment",
+  "cle": "edge-a/cam1-20261214-090000/17/480p",
+  "node": "edge-a",
+  "video": "cam1-20261214-090000",
+  "numero": 17,
+  "variante": "480p",
+  "reprise": 0,
+  "fichier": "videos/cam1-20261214-090000/480p/seg_000017.ts",
+  "octets": 1093120,
+  "sha256": "9f2c4e…",
+  "debut_s": 102.0,
+  "duree_s": 6.0,
+  "produit": "2026-12-14T09:01:48.412Z"
+}
+```
+
+`type` vaut `video`, `segment`, `audio` (dans `a-transcrire/` seulement) ou `st`. Pour `video`, `numero`, `variante`, `reprise`, `debut_s` et `duree_s` sont `null`, et la clé vaut `edge-a/<video>/-/-` (champs absents de `EventId`).
+
+**Schéma V (`video.json`)**
+
+```json
+{
+  "schema": 1,
+  "node": "edge-a",
+  "video": "cam1-20261214-090000",
+  "titre": "Caméra 1",
+  "mode": "direct",
+  "debut": "2026-12-14T09:00:00.000Z",
+  "segment_s": 6,
+  "bloc_audio_s": 30,
+  "variantes": ["360p", "480p"],
+  "audio": true
+}
+```
+
+`debut` = instant où le découpeur lance ffmpeg pour la première fois (approximation, voir section 10). Pas de piste son (D1 bis) : `audio` = `false`, aucun bloc.
+
+**Schéma E (`etat.json`, interne à B2)**
+
+```json
+{
+  "schema": 1,
+  "prochain_segment": 118,
+  "prochain_bloc": 24,
+  "fin_s": 780.317,
+  "reprises": [
+    {"reprise": 0, "lancee": "2026-12-14T09:00:00.000Z", "premier_segment": 0, "premier_bloc": 0, "decalage_s": 0.0},
+    {"reprise": 1, "lancee": "2026-12-14T09:11:42.317Z", "premier_segment": 105, "premier_bloc": 21, "decalage_s": 702.317}
+  ]
+}
+```
+
+`fin_s` : position de la fin du dernier segment publié. Mis à jour (écriture atomique) avant chaque relance de ffmpeg et à chaque segment ou bloc publié. Au redémarrage du conteneur, le découpeur reprend la même vidéo à partir de cet état.
+
+**Tester seul.** B2 : avec la mire, vérifier en pytest que les durées `#EXTINF` valent 6,000, que les blocs font 30,000 s, que chaque descripteur passe le modèle pydantic et que son `sha256` correspond au fichier ; tuer ffmpeg et vérifier que la numérotation continue sans trou ni doublon, avec `reprise` incrémentée. B3 : un court script découpe C1 en WAV de 30 s et dépose les descripteurs `audio` ; pas besoin de B2. B4 : des descripteurs et des fichiers factices (quelques octets suffisent), et un faux Cloud (section 7).
+
+## 6. F3 : sous-titres (transcripteur → envoyeur, et corps d'API)
+
+**Schéma S** (`st/blk_000003.json`, même corps envoyé au Cloud)
+
+```json
+{
+  "schema": 1,
+  "node": "edge-a",
+  "video": "cam1-20261214-090000",
+  "bloc": 3,
+  "reprise": 0,
+  "debut_s": 90.0,
+  "duree_s": 30.0,
+  "version": "brouillon",
+  "modele": "small",
+  "voix": true,
+  "langue": "fr",
+  "proba_langue": 0.97,
+  "incertain": false,
+  "segments": [
+    {"debut_s": 90.42, "fin_s": 93.10, "texte": "Bonjour, je m'appelle Ida.", "logprob": -0.31}
+  ],
+  "produit": "2026-12-14T09:02:13.880Z",
+  "calcul_s": 11.2
+}
+```
+
+- Réglages de D7 révisé : small, faisceau 1, langue choisie entre `fr` et `en`, VAD, `condition_on_previous_text=False`, sans noms propres, repli de température par défaut.
+- Les temps de faster-whisper sont relatifs au bloc : B3 ajoute le `debut_s` du bloc.
+- Bloc sans voix (VAD) : `voix` = `false`, `segments` = `[]`, et le bloc est quand même envoyé, pour que la page sache qu'il est traité.
+- `calcul_s` sert à vérifier le budget de 15 s par bloc (D7).
+- `incertain` reste `false` tant que le seuil n'est pas fixé (section 10) ; le `logprob` moyen de chaque segment est enregistré pour le fixer plus tard.
+
+**Tester seul.** Rejouer les blocs de C1 et les cas de B7 : sans son (aucun bloc), silences (`voix` = `false`), bruit ; vérifier le schéma et que `calcul_s` ≤ 15 sur la machine de développement (constat, pas une campagne de mesure).
+
+## 7. F4 : API de réception du Cloud (envoyeur → Cloud)
+
+En développement : HTTP simple vers `EDGE_CLOUD_URL` (`http://cloud:8000`) ; mTLS et Nginx en S5. Toutes les écritures sont des **PUT adressés par la clé** : rejouer la même requête ne change rien (D3).
+
+| Méthode et chemin | Corps | Réponses |
+|---|---|---|
+| `PUT /api/v1/videos/{node}/{video}` | JSON, schéma V | 201 créé ; 200 déjà reçu (identique) ; 409 même clé, contenu différent ; 422 invalide |
+| `PUT /api/v1/segments/{node}/{video}/{variante}/{n}` | octets du `.ts`, `Content-Type: video/mp2t` ; en-têtes `X-VidP-Sha256`, `X-VidP-Duree-S`, `X-VidP-Debut-S`, `X-VidP-Reprise`, `X-VidP-Produit` | 201 ; 200 déjà reçu (même empreinte) ; 409 empreinte différente ; 404 `video_inconnue` ; 422 empreinte ne correspondant pas au corps |
+| `PUT /api/v1/sous-titres/{node}/{video}/{bloc}` | JSON, schéma S | 201 ; 200 ; 409 ; 404 ; 422 |
+| `PUT /api/v1/videos/{node}/{video}/fin` | `{"dernier_segment": 241, "fin": "…Z"}` | 201 ; 200 ; 404 |
+
+- Corps de réponse : `{"cle": "edge-a/cam1-…/17/480p", "statut": "cree" | "deja_recu"}` ; en erreur `{"erreur": "video_inconnue", "detail": "…"}`.
+- L'envoyeur considère **200 et 201 comme une confirmation** (déplacer le descripteur dans `envoye/`), **409 et 422 comme une erreur à journaliser sans réessayer**, et tout le reste (404, 5xx, délai dépassé) comme **à réessayer plus tard**. 404 arrive si un segment passe avant `video.json` : l'ordre d'envoi est vidéo, puis sous-titres, puis 360p, puis 480p (D1 ; D4 : sous-titres les plus récents d'abord).
+- Le Cloud enregistre `recu` (son horloge) pour chaque clé, en plus de `produit` envoyé par l'Edge (D8).
+- Une caméra en boucle ne s'arrête jamais : `fin` n'est envoyée que si le flux s'arrête pour de bon (mode sans boucle).
+
+**Tester seul.** B5 : pytest avec le client de test de FastAPI et la base PostgreSQL du Compose, segments produits par la mire ; cas obligatoires : même PUT deux fois → 201 puis 200, une seule ligne ; même clé, autre empreinte → 409 ; segment avant la vidéo → 404 ; liste HLS lisible par `ffprobe` et par le lecteur de S0-3. B4 : un faux Cloud d'une trentaine de lignes (FastAPI ou `http.server`) qui répond 201, puis 200 au rejeu, et 503 une fois sur trois ; vérifier que tout finit dans `envoye/` et que rien n'est renvoyé après confirmation.
+
+## 8. F5 : API de lecture (Cloud → front)
+
+Décision du 2026-12-11 : le front est une application **React** développée à part, qui ne lit que cette API et les listes HLS. Le Cloud ne génère plus de pages (révision de D11).
+
+- **Une seule origine** : en déploiement, le front compilé (fichiers statiques) est servi par Nginx sous `/`, l'API sous `/api/v1` et les vidéos sous `/media`, donc pas de CORS. En développement, le serveur de développement du front (port 5173) appelle l'API ; le Cloud autorise cette origine par la variable `CLOUD_CORS_ORIGINS`.
+- **Sans Internet à la démo (D12)** : le front est compilé à l'avance (CI ou poste) avec toutes ses dépendances, hls.js compris ; aucune ressource chargée depuis un CDN.
+- Les noms de champs reprennent le `videos.json` des gabarits de la PR #68, avec des nombres là où ils avaient du texte.
+
+`GET /api/v1/videos` → liste :
+
+```json
+[
+  {
+    "id": "edge-a/cam1-20261214-090000",
+    "titre": "Caméra 1",
+    "site": "edge-a",
+    "etat": "en_cours",
+    "debut": "2026-12-14T09:00:00.000Z",
+    "duree_s": null,
+    "retard_s": 7.4,
+    "langue": "fr"
+  }
+]
+```
+
+`GET /api/v1/videos/{node}/{video}` → la même chose plus :
+
+```json
+{
+  "hls": "/media/edge-a/cam1-20261214-090000/maitre.m3u8",
+  "transcription": [
+    {"t": 90.42, "fin": 93.10, "texte": "Bonjour, je m'appelle Ida.", "langue": "fr", "version": "brouillon"}
+  ]
+}
+```
+
+- `etat` : `en_cours` ou `traitee` ; `duree_s` = `null` en direct (le front affiche « direct »).
+- `retard_s` = maintenant − (`debut` + fin du dernier segment continu reçu), pour l'affichage du retard (D1 ter).
+- Le front interroge le détail toutes les 5 s (D3 : interrogation régulière par le navigateur).
+- Le texte venu de l'API est affiché comme du texte, jamais injecté comme du HTML.
+- La documentation OpenAPI générée par FastAPI (`/docs`) fait foi pour le front.
+
+**Tester seul.** B6 : des fichiers JSON conformes à F5 servis par un faux serveur (ou des données d'exemple dans le front), et les segments de S0-3 pour la vidéo. B5 : comparer ses réponses aux mêmes fichiers d'exemple dans `common/exemples/`.
+
+## 9. F6 : stockage et listes HLS du Cloud
+
+```
+/data/media/<node>/<video>/
+  maitre.m3u8
+  360p/index.m3u8   360p/seg_000017.ts
+  480p/index.m3u8   480p/seg_000017.ts
+```
+
+- Servi en développement par FastAPI sous `/media` (Nginx plus tard, D11).
+- Une liste par variante plus une liste maîtresse ; `#EXT-X-PLAYLIST-TYPE:EVENT` pendant le traitement ; seulement la suite continue de segments depuis le premier ; `#EXT-X-ENDLIST` après `fin` (D11).
+- `#EXTINF` = `X-VidP-Duree-S` reçu, pas la durée nominale.
+- Quand `reprise` change entre deux segments consécutifs, le Cloud insère `#EXT-X-DISCONTINUITY` : une coupure de la caméra ne casse pas la lecture.
+- Substitution du 360p dans la liste 480p (S0-3) : hors tranche.
+
+## 10. Points encore ouverts
+
+| Point | Source | Proposition pour la tranche |
+|---|---|---|
+| Format des blocs audio qui traverseront le WAN | S1-a ; D7 révisé prévoit Opus ≈ 24 kbit/s | WAV sur l'Edge ; audio non envoyé dans la tranche |
+| Machine de la caméra simulée au déploiement | S1-a | Service à part dans le Compose ; déploiement plus tard |
+| Nom du 4e champ de `EventId` | `common/ids.py` | Garder `resolution` avec la valeur `st` pour les sous-titres, ou le renommer `variante` |
+| Mesure de confiance et seuil « incertain » | D1 bis | `logprob` moyen enregistré ; seuil plus tard |
+| Définition de `debut` et de `lancee` | D8, S1-2 | Instant où le découpeur lance ffmpeg ; l'écart avec l'image réellement captée n'est pas mesuré (approximation déclarée) |
+
+Points tranchés le 2026-12-11 : numérotation après une coupure (section 3) ; API JSON et front React (section 8) ; deux Edge dans le Compose de développement ; un seul conteneur par Edge (section 5).
+
+## 11. Ordre de travail
+
+1. Contrat : ce fichier, puis `common/contrat.py` et `common/exemples/` (modèles pydantic et exemples), avant que les autres blocs ne dépendent des schémas.
+2. Chacun code et teste son bloc avec ses bouchons.
+3. Intégration : remplacer les bouchons, rejouer C1 de bout en bout sur un Edge, puis sur les deux.
