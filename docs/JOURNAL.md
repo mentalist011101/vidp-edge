@@ -267,6 +267,7 @@ Limite assumée : changement de langue au milieu d'un bloc → langue dominante 
 | Machines pour les mesures | 4 | 3 avec deux Edge sur la même machine | Deux Edge sur un processeur faussent les mesures |
 | Repli | 3 machines, voire 2, sans changer le code | Architecture figée | Rôles = groupes Ansible |
 | Machines et conteneurs | VM avec conteneurs dedans | — | Imposé par l'énoncé |
+| Conteneurs d'un Edge (2026-12-11) | Décision de Luciano : un seul conteneur par machine Edge pour le découpeur, le transcripteur et l'envoyeur, qui ne communiquent que par le volume de l'Edge. Détail : [INTERFACES.md](INTERFACES.md), section 5 | Trois conteneurs sur le même volume | Un seul service à déployer et à surveiller par Edge ; le CPU de Whisper et celui de ffmpeg se mesureront par processus |
 | Chemin d'observation | `tc` ne bride que le trafic vers le Cloud ; métriques conservées localement. **Pire cas (D12, 2026-12-04)** : `tc` peut brider toute la carte réseau de l'Edge, observation comprise ; les métriques restent conservées localement | Réseau d'administration séparé | Une seule carte réseau suffit |
 | Développement | Conteneurs sur le poste ou Codespaces ; mesures sur les vraies VM. **S0-2 (2026-12-01)** : `tc`/netem (débit, coupure, filtre par destination) et eBPF (octets par destination) fonctionnent dans le Codespace, sur un faux WAN (`netns` + `veth`) | VM locales | 8 Go de RAM |
 

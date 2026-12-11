@@ -7,6 +7,7 @@ Contrat entre les blocs du pipeline pour la tranche verticale du sprint 1, adopt
 - **Numérotation unique qui survit aux coupures** : une coupure de la caméra ne crée pas de nouvelle vidéo ; segments et blocs audio gardent une numérotation continue et unique (section 3). Ajouté à D3.
 - **API JSON pour un front React** développé à part : le Cloud expose une API de lecture en JSON (section 8) ; les pages générées par le serveur avec htmx sont abandonnées. Révision de D11.
 - **Deux Edge dans le Compose de développement**, pour simuler deux machines (D2).
+- **Un seul conteneur par Edge** : sur une même machine Edge, le découpeur, le transcripteur et l'envoyeur tournent dans le même conteneur, chacun dans son propre fil d'exécution, avec le volume de l'Edge pour seule interface entre eux (section 5).
 
 Les points encore ouverts sont marqués **[OUVERT]** et regroupés en section 10.
 
@@ -73,7 +74,7 @@ B1 caméra ──F1 RTSP──► B2 découpeur ──F2 fichiers──► B3 tr
 
 ## 5. F2 : volume de l'Edge (découpeur, transcripteur, envoyeur)
 
-Racine : `EDGE_BUFFER_DIR` (`/data/buffer`), volume partagé par les programmes d'un même Edge.
+Racine : `EDGE_BUFFER_DIR` (`/data/buffer`), volume de l'Edge. Les trois blocs tournent dans le même conteneur (décision du 2026-12-11), mais ne se parlent que par ces fichiers : aucun appel direct de l'un à l'autre, ce qui permet de les tester seuls et de les séparer plus tard sans changer le contrat. Conséquence à savoir : le CPU de Whisper et celui de ffmpeg ne se distinguent plus par conteneur dans cAdvisor ; pour les mesures, il faudra les lire par processus.
 
 ```
 /data/buffer/
@@ -276,14 +277,13 @@ Décision du 2026-12-11 : le front est une application **React** développée à
 
 | Point | Source | Proposition pour la tranche |
 |---|---|---|
-| **Un conteneur par Edge ou trois ?** Sur une même machine Edge, le découpeur, le transcripteur et l'envoyeur tournent-ils dans un seul conteneur ou chacun dans le sien ? (Le nombre d'Edge, deux, est déjà décidé par D2.) | D6, D8 | Trois conteneurs sur le même volume : le CPU de Whisper et celui de ffmpeg se lisent séparément dans cAdvisor, et un plantage de l'un ne tue pas les autres |
 | Format des blocs audio qui traverseront le WAN | S1-a ; D7 révisé prévoit Opus ≈ 24 kbit/s | WAV sur l'Edge ; audio non envoyé dans la tranche |
 | Machine de la caméra simulée au déploiement | S1-a | Service à part dans le Compose ; déploiement plus tard |
 | Nom du 4e champ de `EventId` | `common/ids.py` | Garder `resolution` avec la valeur `st` pour les sous-titres, ou le renommer `variante` |
 | Mesure de confiance et seuil « incertain » | D1 bis | `logprob` moyen enregistré ; seuil plus tard |
 | Définition de `debut` et de `lancee` | D8, S1-2 | Instant où le découpeur lance ffmpeg ; l'écart avec l'image réellement captée n'est pas mesuré (approximation déclarée) |
 
-Points tranchés le 2026-12-11 : numérotation après une coupure (section 3) ; API JSON et front React (section 8) ; deux Edge dans le Compose de développement.
+Points tranchés le 2026-12-11 : numérotation après une coupure (section 3) ; API JSON et front React (section 8) ; deux Edge dans le Compose de développement ; un seul conteneur par Edge (section 5).
 
 ## 11. Ordre de travail
 
