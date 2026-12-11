@@ -1,0 +1,356 @@
+"""Découpeur de l'Edge (B2, tâche S1-2) : un seul ffmpeg, trois sorties (S1-a).
+
+Entrée : la caméra simulée (RTSP par TCP), un fichier vidéo, ou une mire de test.
+Sorties dans le volume de l'Edge (docs/INTERFACES.md, section 5) :
+- segments HLS de 6 s en 360p et 480p, image clé toutes les 2 s, débit plafonné (S0-4) ;
+- blocs audio WAV 16 kHz mono de 30 s ;
+- un descripteur JSON par élément terminé : a-envoyer/ (vidéo, segments) et a-transcrire/ (audio).
+
+Numérotation (D3, décision du 2026-12-11) : une coupure de la caméra ne crée pas de nouvelle
+vidéo. Les numéros de segments et de blocs continuent d'une reprise à l'autre ; ils sont gardés
+dans etat.json et passés à ffmpeg par -start_number et -segment_start_number. Chaque démarrage
+de ffmpeg ouvre une reprise. ffmpeg est relancé automatiquement quand il s'arrête.
+
+Fichiers internes au découpeur :
+- flux/<flux>.json : vidéo en cours du flux, pour reprendre la même vidéo après un redémarrage ;
+- videos/<video>/<variante>/index-rN.m3u8, audio/blocs-rN.csv : listes tenues par ffmpeg pour
+  la reprise N (un élément est terminé quand il y apparaît) ;
+- videos/<video>/ffmpeg-rN.log : erreurs de ffmpeg pour la reprise N.
+
+Le découpeur, le transcripteur et l'envoyeur tournent dans le même conteneur (décision du
+2026-12-11) mais ne communiquent que par ces fichiers.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import re
+import signal
+import subprocess
+import threading
+import time
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from pathlib import Path
+
+from common.contrat import IDENT, Descripteur, EtatDecoupeur, Reprise, VideoMeta
+from common.fichiers import ecrire_json, sha256
+from common.ids import EventId
+from common.timeutil import format_utc, utc_now
+
+log = logging.getLogger("edge.decoupeur")
+
+PLAFONDS_KBITS = {"360p": 800, "480p": 1500}  # débit vidéo maximal par variante (S0-4)
+SEGMENT_S = 6
+IMAGE_CLE_S = 2
+BLOC_AUDIO_S = 30
+FILES = ("a-envoyer", "a-transcrire", "envoye")
+
+_EXTINF = re.compile(r"^#EXTINF:([0-9.]+)")
+_NUMERO = re.compile(r"_(\d+)\.(?:ts|wav)$")
+
+
+@dataclass(frozen=True)
+class ConfigDecoupeur:
+    node: str
+    flux: str
+    titre: str
+    source: str  # rtsp://…, chemin d'un fichier, « mire » ou « mire:<durée en s> »
+    racine: Path  # EDGE_BUFFER_DIR
+    temps_reel: bool = True  # fichier ou mire lus à vitesse réelle (-re) ; sans effet en RTSP
+    ffmpeg: str = "ffmpeg"
+    ffprobe: str = "ffprobe"
+    scrutation_s: float = 0.5
+    attente_max_s: float = 30.0
+
+    def __post_init__(self) -> None:
+        for nom in ("node", "flux"):
+            if not re.match(IDENT, getattr(self, nom)):
+                raise ValueError(f"{nom} invalide : seulement a-z, 0-9 et « - »")
+
+
+# --- ffmpeg ---------------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Entree:
+    arguments: list[str]
+    video: str  # flux vidéo pour -filter_complex, ex. « 0:v »
+    audio: str | None  # flux audio pour -map, ou None si la source n'a pas de son
+
+
+def _est_mire(source: str) -> bool:
+    return source == "mire" or source.startswith("mire:")
+
+
+def source_a_du_son(cfg: ConfigDecoupeur, timeout_s: float = 15) -> bool:
+    """Interroge la source avec ffprobe ; lève une exception si elle est injoignable."""
+    if _est_mire(cfg.source):
+        return True
+    transport = ["-rtsp_transport", "tcp"] if cfg.source.startswith("rtsp://") else []
+    sortie = subprocess.run(  # noqa: S603 (liste d'arguments, sans shell)
+        [cfg.ffprobe, "-v", "error", *transport, "-select_streams", "a",
+         "-show_entries", "stream=index", "-of", "csv=p=0", cfg.source],
+        capture_output=True, text=True, timeout=timeout_s, check=True,
+    )
+    return bool(sortie.stdout.strip())
+
+
+def entree_ffmpeg(cfg: ConfigDecoupeur, audio: bool) -> Entree:
+    vitesse = ["-re"] if cfg.temps_reel else []
+    if _est_mire(cfg.source):
+        duree = cfg.source.partition(":")[2]
+        fin = f":duration={duree}" if duree else ""
+        return Entree(
+            [*vitesse, "-f", "lavfi", "-i", f"testsrc2=size=1280x720:rate=30{fin}",
+             *vitesse, "-f", "lavfi", "-i", f"sine=frequency=440:sample_rate=48000{fin}"],
+            "0:v", "1:a",
+        )
+    if cfg.source.startswith("rtsp://"):
+        return Entree(["-rtsp_transport", "tcp", "-i", cfg.source], "0:v", "0:a" if audio else None)
+    return Entree([*vitesse, "-i", cfg.source], "0:v", "0:a" if audio else None)
+
+
+def commande_ffmpeg(
+    cfg: ConfigDecoupeur, entree: Entree, dossier: Path, reprise: int, segment: int, bloc: int
+) -> list[str]:
+    """Un seul ffmpeg, un seul décodage, trois sorties ; numéros de départ imposés."""
+    filtre = (f"[{entree.video}]split=2[a][b];"
+              "[a]scale=-2:360[v360p];[b]scale=-2:480[v480p]")
+    cmd = [cfg.ffmpeg, "-nostdin", "-hide_banner", "-loglevel", "error", "-y",
+           *entree.arguments, "-filter_complex", filtre]
+    for variante, plafond in PLAFONDS_KBITS.items():
+        cmd += ["-map", f"[v{variante}]"]
+        if entree.audio:
+            cmd += ["-map", entree.audio, "-c:a", "aac", "-b:a", "96k", "-ac", "2"]
+        cmd += [
+            "-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
+            "-maxrate", f"{plafond}k", "-bufsize", f"{2 * plafond}k",
+            "-force_key_frames", f"expr:gte(t,n_forced*{IMAGE_CLE_S})", "-sc_threshold", "0",
+            "-f", "hls", "-hls_time", str(SEGMENT_S), "-hls_list_size", "0",
+            "-hls_flags", "temp_file", "-start_number", str(segment),
+            "-hls_segment_filename", str(dossier / variante / "seg_%06d.ts"),
+            str(dossier / variante / f"index-r{reprise}.m3u8"),
+        ]
+    if entree.audio:
+        cmd += [
+            # Paquets de 100 ms (1 600 échantillons) : les blocs se coupent à 30,000 s pile.
+            "-map", entree.audio, "-vn", "-af",
+            "aresample=16000,aformat=sample_fmts=s16:channel_layouts=mono,asetnsamples=n=1600:p=0",
+            "-c:a", "pcm_s16le",
+            "-f", "segment", "-segment_time", str(BLOC_AUDIO_S),
+            "-segment_start_number", str(bloc), "-segment_format", "wav",
+            "-segment_list", str(dossier / "audio" / f"blocs-r{reprise}.csv"),
+            "-segment_list_type", "csv",
+            str(dossier / "audio" / "blk_%06d.wav"),
+        ]
+    return cmd
+
+
+def lire_liste_hls(chemin: Path) -> list[tuple[str, float]]:
+    """Segments terminés d'une liste HLS : (nom du fichier, durée), dans l'ordre."""
+    if not chemin.exists():
+        return []
+    segments, duree = [], None
+    for ligne in chemin.read_text().splitlines():
+        if m := _EXTINF.match(ligne):
+            duree = float(m.group(1))
+        elif ligne and not ligne.startswith("#") and duree is not None:
+            segments.append((Path(ligne.strip()).name, duree))
+            duree = None
+    return segments
+
+
+def lire_liste_blocs(chemin: Path) -> list[tuple[str, float, float]]:
+    """Blocs audio terminés : (nom du fichier, début, fin), en secondes depuis la reprise."""
+    if not chemin.exists():
+        return []
+    blocs = []
+    for ligne in chemin.read_text().splitlines():
+        champs = ligne.strip().split(",")
+        if len(champs) == 3:
+            blocs.append((Path(champs[0]).name, float(champs[1]), float(champs[2])))
+    return blocs
+
+
+# --- superviseur ----------------------------------------------------------------------------
+
+
+class Decoupeur:
+    """Tient l'état d'une vidéo, lance ffmpeg et publie les éléments terminés."""
+
+    def __init__(self, cfg: ConfigDecoupeur) -> None:
+        self.cfg = cfg
+        self.video: VideoMeta | None = None
+        self.etat = EtatDecoupeur()
+        for nom in (*FILES, "flux", "videos"):
+            (cfg.racine / nom).mkdir(parents=True, exist_ok=True)
+
+    @property
+    def dossier(self) -> Path:
+        assert self.video is not None  # noqa: S101
+        return self.cfg.racine / "videos" / self.video.video
+
+    # Vidéo et état
+
+    def ouvrir_video(self, audio: bool) -> None:
+        """Reprend la vidéo en cours du flux s'il y en a une, sinon en commence une."""
+        pointeur = self.cfg.racine / "flux" / f"{self.cfg.flux}.json"
+        if pointeur.exists():
+            dossier = self.cfg.racine / "videos" / json.loads(pointeur.read_text())["video"]
+            if (dossier / "etat.json").exists():
+                self.video = VideoMeta.model_validate_json((dossier / "video.json").read_text())
+                self.etat = EtatDecoupeur.model_validate_json((dossier / "etat.json").read_text())
+                log.info("reprise de la vidéo en cours", extra={"video": self.video.video})
+                return
+        debut = datetime.now(UTC)
+        self.video = VideoMeta(
+            node=self.cfg.node, video=f"{self.cfg.flux}-{debut:%Y%m%d-%H%M%S}",
+            titre=self.cfg.titre, mode="direct", debut=format_utc(debut), audio=audio,
+        )
+        self.etat = EtatDecoupeur()
+        for variante in (*PLAFONDS_KBITS, "audio", "st"):
+            (self.dossier / variante).mkdir(parents=True, exist_ok=True)
+        ecrire_json(self.dossier / "video.json", self.video)
+        self._enregistrer_etat()
+        self._publier_video()
+        ecrire_json(pointeur, {"video": self.video.video})
+        log.info("nouvelle vidéo", extra={"video": self.video.video, "audio": audio})
+
+    def _enregistrer_etat(self) -> None:
+        ecrire_json(self.dossier / "etat.json", self.etat)
+
+    # Descripteurs
+
+    def _deja_publie(self, nom: str) -> bool:
+        return any((self.cfg.racine / file / nom).exists() for file in FILES)
+
+    def _deposer(self, d: Descripteur, file: str) -> None:
+        ecrire_json(self.cfg.racine / file / d.nom_fichier(), d)
+        log.info("élément prêt", extra={**d.event_id().log_fields(), "file": file})
+
+    def _publier_video(self) -> None:
+        assert self.video is not None  # noqa: S101
+        fichier = self.dossier / "video.json"
+        self._deposer(Descripteur(
+            type="video", cle=EventId(self.cfg.node, self.video.video).key(),
+            node=self.cfg.node, video=self.video.video,
+            fichier=fichier.relative_to(self.cfg.racine).as_posix(),
+            octets=fichier.stat().st_size, sha256=sha256(fichier), produit=utc_now(),
+        ), "a-envoyer")
+
+    def _publier_element(
+        self, type_: str, variante: str, fichier: Path, reprise: Reprise, debut_s: float,
+        duree_s: float, file: str,
+    ) -> int | None:
+        """Dépose le descripteur s'il n'existe pas encore ; renvoie le numéro de l'élément."""
+        assert self.video is not None  # noqa: S101
+        numero = int(_NUMERO.search(fichier.name).group(1))
+        cle = EventId(self.cfg.node, self.video.video, numero, variante).key()
+        if self._deja_publie(cle.replace("/", "__") + ".json"):
+            return None
+        self._deposer(Descripteur(
+            type=type_, cle=cle, node=self.cfg.node, video=self.video.video, numero=numero,
+            variante=variante, reprise=reprise.reprise,
+            fichier=fichier.relative_to(self.cfg.racine).as_posix(),
+            octets=fichier.stat().st_size, sha256=sha256(fichier),
+            debut_s=round(debut_s, 3), duree_s=round(duree_s, 3), produit=utc_now(),
+        ), file)
+        return numero
+
+    def scruter(self, reprise: Reprise) -> int:
+        """Publie les segments et blocs terminés de la reprise ; renvoie le nombre publié."""
+        publies = 0
+        r = reprise.reprise
+        for variante in PLAFONDS_KBITS:
+            position = reprise.decalage_s
+            for nom, duree in lire_liste_hls(self.dossier / variante / f"index-r{r}.m3u8"):
+                numero = self._publier_element("segment", variante, self.dossier / variante / nom,
+                                               reprise, position, duree, "a-envoyer")
+                position += duree
+                if numero is not None:
+                    publies += 1
+                    self.etat.prochain_segment = max(self.etat.prochain_segment, numero + 1)
+                    self.etat.fin_s = max(self.etat.fin_s, round(position, 3))
+        for nom, debut, fin in lire_liste_blocs(self.dossier / "audio" / f"blocs-r{r}.csv"):
+            numero = self._publier_element("audio", "audio", self.dossier / "audio" / nom, reprise,
+                                           reprise.decalage_s + debut, fin - debut, "a-transcrire")
+            if numero is not None:
+                publies += 1
+                self.etat.prochain_bloc = max(self.etat.prochain_bloc, numero + 1)
+        if publies:
+            self._enregistrer_etat()
+        return publies
+
+    # Reprises
+
+    def _nouvelle_reprise(self) -> Reprise:
+        assert self.video is not None  # noqa: S101
+        lancee = utc_now()
+        ecoule = datetime.fromisoformat(lancee) - datetime.fromisoformat(self.video.debut)
+        decalage = 0.0 if not self.etat.reprises else max(ecoule.total_seconds(), self.etat.fin_s)
+        reprise = Reprise(
+            reprise=len(self.etat.reprises), lancee=lancee,
+            premier_segment=self.etat.prochain_segment, premier_bloc=self.etat.prochain_bloc,
+            decalage_s=round(decalage, 3),
+        )
+        self.etat.reprises.append(reprise)
+        self._enregistrer_etat()
+        return reprise
+
+    def executer_reprise(self, arret: threading.Event | None = None) -> int | None:
+        """Lance ffmpeg une fois et publie ce qu'il produit jusqu'à son arrêt.
+
+        Renvoie le code de sortie de ffmpeg, ou None si la source est injoignable.
+        """
+        arret = arret or threading.Event()
+        try:
+            audio = source_a_du_son(self.cfg)
+        except (subprocess.SubprocessError, OSError) as erreur:
+            log.warning("source injoignable", extra={"source": self.cfg.source,
+                                                      "erreur": str(erreur)[:300]})
+            return None
+        if self.video is None:
+            self.ouvrir_video(audio)
+        for ancienne in self.etat.reprises:  # éléments terminés juste avant un arrêt brutal
+            self.scruter(ancienne)
+        reprise = self._nouvelle_reprise()
+        entree = entree_ffmpeg(self.cfg, audio and self.video.audio)
+        cmd = commande_ffmpeg(self.cfg, entree, self.dossier, reprise.reprise,
+                              reprise.premier_segment, reprise.premier_bloc)
+        log.info("lancement de ffmpeg", extra={
+            "video": self.video.video, "reprise": reprise.reprise,
+            "premier_segment": reprise.premier_segment, "premier_bloc": reprise.premier_bloc,
+        })
+        with open(self.dossier / f"ffmpeg-r{reprise.reprise}.log", "wb") as erreurs:
+            ffmpeg = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=erreurs)  # noqa: S603
+            while ffmpeg.poll() is None:
+                self.scruter(reprise)
+                if arret.wait(self.cfg.scrutation_s):
+                    ffmpeg.send_signal(signal.SIGINT)  # ffmpeg ferme proprement ses fichiers
+                    try:
+                        ffmpeg.wait(timeout=10)
+                    except subprocess.TimeoutExpired:
+                        ffmpeg.kill()
+            code = ffmpeg.wait()
+        self.scruter(reprise)
+        niveau = logging.INFO if code == 0 or arret.is_set() else logging.WARNING
+        log.log(niveau, "arrêt de ffmpeg", extra={"code": code, "reprise": reprise.reprise})
+        return code
+
+    def executer(self, arret: threading.Event) -> None:
+        """Boucle du découpeur : relance ffmpeg après chaque arrêt, attente croissante."""
+        attente = 1.0
+        while not arret.is_set():
+            debut = time.monotonic()
+            self.executer_reprise(arret)
+            if arret.is_set():
+                break
+            # Une reprise qui a tenu plus d'une minute remet l'attente à 1 s.
+            if time.monotonic() - debut > 60:
+                attente = 1.0
+            else:
+                attente = min(attente * 2, self.cfg.attente_max_s)
+            log.info("relance de ffmpeg prévue", extra={"attente_s": attente})
+            arret.wait(attente)
