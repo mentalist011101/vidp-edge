@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "node": "edge-a",
+  "video": "cam1-20261214-090000",
+  "titre": "Caméra 1",
+  "mode": "direct",
+  "debut": "2026-12-14T09:00:00.000Z",
+  "segment_s": 6,
+  "bloc_audio_s": 30,
+  "variantes": ["360p", "480p"],
+  "audio": true
+}

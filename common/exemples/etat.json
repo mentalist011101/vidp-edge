@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "prochain_segment": 118,
+  "prochain_bloc": 24,
+  "fin_s": 780.317,
+  "reprises": [
+    {"reprise": 0, "lancee": "2026-12-14T09:00:00.000Z", "premier_segment": 0, "premier_bloc": 0, "decalage_s": 0.0},
+    {"reprise": 1, "lancee": "2026-12-14T09:11:42.317Z", "premier_segment": 105, "premier_bloc": 21, "decalage_s": 702.317}
+  ]
+}
