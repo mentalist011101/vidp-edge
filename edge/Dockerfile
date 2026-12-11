@@ -15,6 +15,11 @@ ENV UV_COMPILE_BYTECODE=1 \
 
 WORKDIR /app
 
+# ffmpeg et ffprobe pour le découpeur (S1-2) : version de Debian bookworm.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ffmpeg \
+    && rm -rf /var/lib/apt/lists/*
+
 # Dépendances d'abord (couche mise en cache tant que le verrou ne change pas).
 COPY pyproject.toml uv.lock .python-version ./
 RUN uv sync --frozen --no-dev --extra edge
