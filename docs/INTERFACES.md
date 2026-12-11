@@ -51,7 +51,7 @@ B1 caméra ──F1 RTSP──► B2 découpeur ──F2 fichiers──► B3 tr
 **Temps**
 
 - Horodatages en ISO 8601 UTC à la milliseconde avec `Z` (`common/timeutil.py`).
-- Positions en secondes depuis le début de la vidéo (`debut_s`), jamais depuis le début d'un bloc ou d'une reprise. Pour la reprise `r` lancée à l'instant `t_r`, dont le premier segment porte le numéro `n_r` : `debut_s = (t_r − debut de la vidéo) + 6 × (n − n_r)`. Le temps passé pendant une coupure n'a ni segment ni bloc.
+- Positions en secondes depuis le début de la vidéo (`debut_s`), jamais depuis le début d'un bloc ou d'une reprise. Chaque reprise a un **décalage** `decalage_s` : `0` pour la première ; pour les suivantes, le temps écoulé entre le début de la vidéo et son lancement, mais jamais moins que la fin du contenu déjà produit (`fin_s`), pour que les positions ne reculent pas. Un élément de la reprise commence à `decalage_s` + la somme des durées réelles des éléments qui le précèdent dans la reprise (en pratique `decalage_s + 6 × (n − n_r)`, `n_r` étant le premier numéro de la reprise). Le temps passé pendant une coupure n'a ni segment ni bloc.
 - **Alignement** : à l'intérieur d'une reprise, un seul ffmpeg produit vidéo et son, donc même horloge (S1-a). Segments et blocs se rapprochent par `debut_s`, pas par leurs numéros, puisqu'une reprise peut s'arrêter au milieu d'un bloc.
 
 **Fichiers et schémas**
@@ -88,6 +88,7 @@ Racine : `EDGE_BUFFER_DIR` (`/data/buffer`), volume de l'Edge. Les trois blocs t
   a-transcrire/<descripteur>.json   # écrit par B2, lu par B3
   a-envoyer/<descripteur>.json      # écrit par B2 et B3, lu par B4
   envoye/<descripteur>.json         # déplacé par B4 après confirmation
+  flux/<flux>.json                  # vidéo en cours du flux (interne à B2)
 ```
 
 Le nom d'un descripteur est la clé avec `/` remplacé par `__` : `edge-a__cam1-20261214-090000__17__480p.json`.
@@ -122,7 +123,7 @@ Côté ffmpeg : `-f hls -hls_time 6 -hls_list_size 0 -hls_flags temp_file -start
 }
 ```
 
-`type` vaut `video`, `segment`, `audio` (dans `a-transcrire/` seulement) ou `st`. Pour `video`, `numero`, `variante` et `reprise` sont `null`.
+`type` vaut `video`, `segment`, `audio` (dans `a-transcrire/` seulement) ou `st`. Pour `video`, `numero`, `variante`, `reprise`, `debut_s` et `duree_s` sont `null`, et la clé vaut `edge-a/<video>/-/-` (champs absents de `EventId`).
 
 **Schéma V (`video.json`)**
 
@@ -150,14 +151,15 @@ Côté ffmpeg : `-f hls -hls_time 6 -hls_list_size 0 -hls_flags temp_file -start
   "schema": 1,
   "prochain_segment": 118,
   "prochain_bloc": 24,
+  "fin_s": 780.317,
   "reprises": [
-    {"reprise": 0, "lancee": "2026-12-14T09:00:00.000Z", "premier_segment": 0, "premier_bloc": 0},
-    {"reprise": 1, "lancee": "2026-12-14T09:11:42.317Z", "premier_segment": 105, "premier_bloc": 21}
+    {"reprise": 0, "lancee": "2026-12-14T09:00:00.000Z", "premier_segment": 0, "premier_bloc": 0, "decalage_s": 0.0},
+    {"reprise": 1, "lancee": "2026-12-14T09:11:42.317Z", "premier_segment": 105, "premier_bloc": 21, "decalage_s": 702.317}
   ]
 }
 ```
 
-Mis à jour (écriture atomique) avant chaque relance de ffmpeg et à chaque segment ou bloc publié. Au redémarrage du conteneur, le découpeur reprend la même vidéo à partir de cet état.
+`fin_s` : position de la fin du dernier segment publié. Mis à jour (écriture atomique) avant chaque relance de ffmpeg et à chaque segment ou bloc publié. Au redémarrage du conteneur, le découpeur reprend la même vidéo à partir de cet état.
 
 **Tester seul.** B2 : avec la mire, vérifier en pytest que les durées `#EXTINF` valent 6,000, que les blocs font 30,000 s, que chaque descripteur passe le modèle pydantic et que son `sha256` correspond au fichier ; tuer ffmpeg et vérifier que la numérotation continue sans trou ni doublon, avec `reprise` incrémentée. B3 : un court script découpe C1 en WAV de 30 s et dépose les descripteurs `audio` ; pas besoin de B2. B4 : des descripteurs et des fichiers factices (quelques octets suffisent), et un faux Cloud (section 7).
 
