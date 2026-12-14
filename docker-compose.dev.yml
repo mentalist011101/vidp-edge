@@ -9,7 +9,8 @@
 #   curl localhost:8001/readyz   # Cloud
 #
 # Chaque Edge est UN conteneur : découpeur, transcripteur et envoyeur y tournent ensemble
-# (décision du 2026-12-11). Tant que la caméra simulée (S1-1) n'est pas dans ce fichier, les
+# (décision du 2026-12-11). Le modèle faster-whisper est téléchargé depuis Hugging Face au
+# premier bloc avec de la voix, dans le volume whisper-modeles. Tant que la caméra simulée (S1-1) n'est pas dans ce fichier, les
 # Edge découpent la mire de test de ffmpeg ; ensuite : EDGE_SOURCE_URL: rtsp://camera:8554/cam1.
 
 x-hardening: &hardening
@@ -59,6 +60,7 @@ services:
       EDGE_SOURCE_URL: mire
     volumes:
       - edge-a-buffer:/data/buffer
+      - whisper-modeles:/modeles   # modèle small partagé par les deux Edge, téléchargé une fois
     ports: ["8000:8000"]
     depends_on:
       cloud: { condition: service_healthy }
@@ -73,9 +75,11 @@ services:
       EDGE_NODE_ID: edge-b
     volumes:
       - edge-b-buffer:/data/buffer
+      - whisper-modeles:/modeles
     ports: ["8002:8000"]
 
 volumes:
   pgdata:
   edge-a-buffer:
   edge-b-buffer:
+  whisper-modeles:
