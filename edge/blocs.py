@@ -1,0 +1,46 @@
+"""Blocs de l'Edge lancés dans le même conteneur (décision du 2026-12-11).
+
+Le découpeur, puis le transcripteur (S1-3) et l'envoyeur (S1-5), tournent chacun dans son fil
+d'exécution et ne communiquent que par le volume de l'Edge (docs/INTERFACES.md, section 5).
+Les séparer plus tard en conteneurs ne demanderait qu'un point d'entrée par bloc.
+"""
+
+from __future__ import annotations
+
+import logging
+import threading
+
+from edge.decoupeur import ConfigDecoupeur, Decoupeur
+from edge.settings import EdgeSettings
+
+log = logging.getLogger("edge.blocs")
+
+
+def _proteger(nom: str, cible, arret: threading.Event) -> None:
+    """Exécute un bloc ; une erreur inattendue est journalisée, puis le bloc repart."""
+    while not arret.is_set():
+        try:
+            cible(arret)
+        except Exception:  # un bloc qui plante ne doit pas arrêter les autres
+            log.exception("erreur inattendue, redémarrage du bloc", extra={"bloc": nom})
+            arret.wait(5)
+
+
+def demarrer(settings: EdgeSettings, arret: threading.Event) -> list[threading.Thread]:
+    """Démarre les blocs configurés ; ils s'arrêtent quand `arret` est levé."""
+    blocs = {}
+    if settings.source_url:
+        decoupeur = Decoupeur(ConfigDecoupeur(
+            node=settings.node_id, flux=settings.flux, titre=settings.titre,
+            source=settings.source_url, racine=settings.buffer_dir,
+        ))
+        blocs["decoupeur"] = decoupeur.executer
+    else:
+        log.info("EDGE_SOURCE_URL absent : découpeur non démarré")
+    fils = []
+    for nom, cible in blocs.items():
+        fil = threading.Thread(target=_proteger, args=(nom, cible, arret), name=nom, daemon=True)
+        fil.start()
+        fils.append(fil)
+        log.info("bloc démarré", extra={"bloc": nom})
+    return fils

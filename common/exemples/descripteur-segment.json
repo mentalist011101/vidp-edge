@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "type": "segment",
+  "cle": "edge-a/cam1-20261214-090000/17/480p",
+  "node": "edge-a",
+  "video": "cam1-20261214-090000",
+  "numero": 17,
+  "variante": "480p",
+  "reprise": 0,
+  "fichier": "videos/cam1-20261214-090000/480p/seg_000017.ts",
+  "octets": 1093120,
+  "sha256": "9f2c4e0b7d1a3c5e8f6b2a4d0c9e7f1b3a5d8c2e4f6a0b9d7c1e3f5a8b2d4c6e",
+  "debut_s": 102.0,
+  "duree_s": 6.0,
+  "produit": "2026-12-14T09:01:48.412Z"
+}

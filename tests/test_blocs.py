@@ -1,0 +1,35 @@
+"""Blocs de l'Edge lancés dans le même processus (décision du 2026-12-11)."""
+
+from __future__ import annotations
+
+import shutil
+import threading
+import time
+from pathlib import Path
+
+import pytest
+
+from edge import blocs
+from edge.settings import EdgeSettings
+
+pytestmark = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg absent")
+
+
+def test_sans_source_aucun_bloc(tmp_path: Path) -> None:
+    settings = EdgeSettings(node_id="edge-a", buffer_dir=tmp_path)
+    assert blocs.demarrer(settings, threading.Event()) == []
+
+
+def test_decoupeur_demarre_puis_s_arrete(tmp_path: Path) -> None:
+    settings = EdgeSettings(node_id="edge-b", buffer_dir=tmp_path, source_url="mire")
+    arret = threading.Event()
+    fils = blocs.demarrer(settings, arret)
+    assert [f.name for f in fils] == ["decoupeur"]
+    limite = time.monotonic() + 60
+    while not list((tmp_path / "a-envoyer").glob("edge-b__*__0__480p.json")):
+        assert time.monotonic() < limite, "aucun segment produit"
+        time.sleep(0.5)
+    arret.set()
+    for fil in fils:
+        fil.join(timeout=20)
+        assert not fil.is_alive()
