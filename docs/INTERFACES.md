@@ -88,6 +88,7 @@ Racine : `EDGE_BUFFER_DIR` (`/data/buffer`), volume de l'Edge. Les trois blocs t
   a-transcrire/<descripteur>.json   # écrit par B2, lu par B3
   a-envoyer/<descripteur>.json      # écrit par B2 et B3, lu par B4
   envoye/<descripteur>.json         # déplacé par B4 après confirmation
+  transcrit/<descripteur>.json      # descripteur audio déplacé par B3 après transcription
   flux/<flux>.json                  # vidéo en cours du flux (interne à B2)
 ```
 
@@ -123,7 +124,7 @@ Côté ffmpeg : `-f hls -hls_time 6 -hls_list_size 0 -hls_flags temp_file -start
 }
 ```
 
-`type` vaut `video`, `segment`, `audio` (dans `a-transcrire/` seulement) ou `st`. Pour `video`, `numero`, `variante`, `reprise`, `debut_s` et `duree_s` sont `null`, et la clé vaut `edge-a/<video>/-/-` (champs absents de `EventId`).
+`type` vaut `video`, `segment`, `audio` (dans `a-transcrire/`, puis `transcrit/` une fois traité ; jamais envoyé) ou `st`. Le découpeur cherche un descripteur dans les quatre files avant d'en publier un, pour ne jamais republier un élément. Pour `video`, `numero`, `variante`, `reprise`, `debut_s` et `duree_s` sont `null`, et la clé vaut `edge-a/<video>/-/-` (champs absents de `EventId`).
 
 **Schéma V (`video.json`)**
 
