@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="fr">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <title> VidP-Edge : lecture </title>
+        <!-- v0 : Tailwind et hls.js chargés depuis des CDN (provisoire) -->
+        <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+        <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js"></script>
+    </head>
+    <body class="bg-slate-50 text-slate-900">
+        <header class="border-b border-slate-200 bg-white">
+            <div class="mx-auto max-w-6xl px-4 py-4">
+                <a href="index.html" class="text-sm text-teal-800 underline">Retour à la liste</a>
+                <h1 id="titre" class="mt-1 text-xl font-semibold">Chargement...</h1>
+                <p id="infos" class="mt-1 text-sm text-slate-600"></p>
+            </div>
+        </header>
+
+        <main class="mx-auto max-w-6xl px-4 py-6">
+            <p id="message" class="mb-4 hidden rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900"></p>
+
+            <div class="grid gap-6 lg:grid-cols-3">
+
+                <section class="lg:col-span-2">
+                    <video id="lecteur" controls class="aspect-video w-full rounded-lg bg-black"></video>
+                </section>
+
+                <aside class="rounded-lg border border-slate-200 bg-white">
+                    <h2 class="border-b border-slate-200 p-3 font-medium"> Transcription </h2>
+                    <ol id="transcription" class="max-h-96 divide-y divide-slate-100 overflow-y-auto"></ol>
+                </aside>
+
+            </div>
+        </main>
+
+        <script>
+            const params = new URLSearchParams(window.location.search);
+            const id = params.get("id");
+
+            const titre = document.getElementById("titre");
+            const infos = document.getElementById("infos");
+            const transcription = document.getElementById("transcription");
+            const message = document.getElementById("message");
+            const lecteur = document.getElementById("lecteur");
+
+            function afficherMessage(texte) {
+                message.textContent = texte;
+                message.classList.remove("hidden");
+            }
+
+            function mmss(secondes) {
+                const m = Math.floor(secondes / 60);
+                const s = secondes % 60;
+                return String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0");
+            }
+
+            function creerLigne(ligne) {
+                return `<li class="p-3"><span class="mr-2 text-sm text-slate-500">${mmss(ligne.t)}</span>${ligne.texte}</li>`;
+            }
+
+            function lireVideo(source) {
+                if (window.Hls && Hls.isSupported()) {
+                    const hls = new Hls();
+
+                    hls.on(Hls.Events.ERROR, function (evenement, donnees) {
+                        if (donnees.fatal) {
+                            afficherMessage("Impossible de lire la vidéo : " + source);
+                        }
+                    });
+
+                    hls.loadSource(source);
+                    hls.attachMedia(lecteur);
+                } else if (lecteur.canPlayType("application/vnd.apple.mpegurl")) {
+                    lecteur.src = source;
+                } else {
+                    afficherMessage("Ce navigateur ne sait pas lire le format HLS, ou hls.js n'a pas pu être chargé.");
+                }
+            }
+
+            fetch("donnees/videos.json")
+                .then(function (reponse) {
+                    if (!reponse.ok) throw new Error("Fichier introuvable");
+                    return reponse.json();
+                })
+                .then(function (videos) {
+                    const v = videos.find(function (x) { return x.id === id; });
+
+                    if (!v) {
+                        titre.textContent = "Vidéo introuvable";
+                        afficherMessage("Aucune vidéo ne correspond à cette adresse.");
+                        return;
+                    }
+
+                    document.title = "VidP-Edge : " + v.titre;
+                    titre.textContent = v.titre;
+                    infos.textContent = `${v.site} - ${v.duree} - langue : ${v.langue}`;
+                    transcription.innerHTML = v.transcription.map(creerLigne).join("");
+                    lireVideo(v.hls);
+                })
+                .catch(function () {
+                    afficherMessage("Impossible de charger donnees/videos.json. Ouvrez la page avec un serveur local.");
+                });
+        </script>
+    </body>
+</html>
