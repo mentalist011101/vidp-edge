@@ -12,6 +12,7 @@ import threading
 
 from edge.decoupeur import ConfigDecoupeur, Decoupeur
 from edge.settings import EdgeSettings
+from edge.transcripteur import ConfigTranscripteur, MoteurWhisper, Transcripteur
 
 log = logging.getLogger("edge.blocs")
 
@@ -37,6 +38,13 @@ def demarrer(settings: EdgeSettings, arret: threading.Event) -> list[threading.T
         blocs["decoupeur"] = decoupeur.executer
     else:
         log.info("EDGE_SOURCE_URL absent : découpeur non démarré")
+    if settings.transcripteur:
+        moteur = MoteurWhisper(settings.whisper_modele, settings.whisper_dossier,
+                               settings.whisper_threads)
+        transcripteur = Transcripteur(ConfigTranscripteur(racine=settings.buffer_dir), moteur)
+        blocs["transcripteur"] = transcripteur.executer
+    else:
+        log.info("EDGE_TRANSCRIPTEUR=false : transcripteur non démarré")
     fils = []
     for nom, cible in blocs.items():
         fil = threading.Thread(target=_proteger, args=(nom, cible, arret), name=nom, daemon=True)

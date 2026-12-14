@@ -11,7 +11,7 @@ Décisions : D1, D3, D4, D5, D7 (voir `docs/JOURNAL.md`). Contrat entre les bloc
 | Bloc | Fichier | État |
 |---|---|---|
 | Découpeur (S1-2) | `decoupeur.py` | fait |
-| Transcripteur brouillon (S1-3) | à venir | |
+| Transcripteur brouillon (S1-3) | `transcripteur.py` | fait |
 | Envoyeur (S1-5) | à venir | |
 
 ## Configuration (variables d'environnement)
@@ -24,6 +24,10 @@ Décisions : D1, D3, D4, D5, D7 (voir `docs/JOURNAL.md`). Contrat entre les bloc
 | `EDGE_FLUX` | `cam1` | nom du flux, début de l'identifiant des vidéos |
 | `EDGE_TITRE` | `Caméra 1` | titre des vidéos du flux |
 | `EDGE_CLOUD_URL` | `http://cloud:8000` | utilisé par l'envoyeur (S1-5) |
+| `EDGE_TRANSCRIPTEUR` | `true` | `false` : transcripteur arrêté |
+| `EDGE_WHISPER_MODELE` | `small` | modèle faster-whisper (D7) |
+| `EDGE_WHISPER_DOSSIER` | `/modeles` dans l'image | où le modèle est téléchargé et gardé (volume `whisper-modeles` en dev) |
+| `EDGE_WHISPER_THREADS` | `0` | fils de calcul de Whisper, `0` = choix de CTranslate2 |
 
 ## Découpeur
 
@@ -39,4 +43,12 @@ ls /tmp/buffer/a-envoyer /tmp/buffer/a-transcrire
 
 Tests : `pytest tests/test_decoupeur.py` (ignorés si ffmpeg est absent).
 
-Image : `edge/Dockerfile` (ffmpeg de Debian inclus).
+## Transcripteur
+
+Il lit les descripteurs `audio` de `a-transcrire/`, du plus ancien au plus récent. Pour chaque bloc : détection de voix (VAD Silero de faster-whisper), langue choisie entre `fr` et `en`, transcription faster-whisper `small` en int8 sur CPU (faisceau 1, VAD, `condition_on_previous_text=False`). Il écrit `videos/<video>/st/blk_NNNNNN.json` (schéma S, temps ramenés à la vidéo), dépose le descripteur `st` dans `a-envoyer/`, puis range le descripteur `audio` dans `transcrit/`. Un bloc sans voix est quand même envoyé, avec `voix` = `false` et aucun segment ; le modèle n'est chargé qu'au premier bloc qui contient de la voix.
+
+Après un arrêt, un bloc dont le descripteur `st` existe déjà (dans `a-envoyer/` ou `envoye/`) n'est pas retranscrit : le Cloud ne reçoit jamais deux versions différentes du même bloc.
+
+Tests : `pytest tests/test_transcripteur.py`. Ils utilisent un faux moteur, sauf pour la détection de voix sur un bloc silencieux ; le modèle `small` n'y est pas téléchargé.
+
+Image : `edge/Dockerfile` (ffmpeg de Debian inclus ; le modèle est téléchargé au premier usage dans `/modeles`).

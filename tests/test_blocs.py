@@ -15,13 +15,25 @@ from edge.settings import EdgeSettings
 pytestmark = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg absent")
 
 
-def test_sans_source_aucun_bloc(tmp_path: Path) -> None:
-    settings = EdgeSettings(node_id="edge-a", buffer_dir=tmp_path)
+def test_sans_source_ni_transcripteur_aucun_bloc(tmp_path: Path) -> None:
+    settings = EdgeSettings(node_id="edge-a", buffer_dir=tmp_path, transcripteur=False)
     assert blocs.demarrer(settings, threading.Event()) == []
 
 
+def test_sans_source_le_transcripteur_demarre_seul(tmp_path: Path) -> None:
+    settings = EdgeSettings(node_id="edge-a", buffer_dir=tmp_path)
+    arret = threading.Event()
+    fils = blocs.demarrer(settings, arret)
+    assert [f.name for f in fils] == ["transcripteur"]
+    arret.set()
+    for fil in fils:
+        fil.join(timeout=5)
+        assert not fil.is_alive()
+
+
 def test_decoupeur_demarre_puis_s_arrete(tmp_path: Path) -> None:
-    settings = EdgeSettings(node_id="edge-b", buffer_dir=tmp_path, source_url="mire")
+    settings = EdgeSettings(node_id="edge-b", buffer_dir=tmp_path, source_url="mire",
+                            transcripteur=False)
     arret = threading.Event()
     fils = blocs.demarrer(settings, arret)
     assert [f.name for f in fils] == ["decoupeur"]

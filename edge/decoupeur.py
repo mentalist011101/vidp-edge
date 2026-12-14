@@ -45,7 +45,8 @@ PLAFONDS_KBITS = {"360p": 800, "480p": 1500}  # débit vidéo maximal par varian
 SEGMENT_S = 6
 IMAGE_CLE_S = 2
 BLOC_AUDIO_S = 30
-FILES = ("a-envoyer", "a-transcrire", "envoye")
+# Files où un descripteur publié peut se trouver ; transcrit/ : blocs audio déjà traités par B3.
+FILES = ("a-envoyer", "a-transcrire", "envoye", "transcrit")
 
 _EXTINF = re.compile(r"^#EXTINF:([0-9.]+)")
 _NUMERO = re.compile(r"_(\d+)\.(?:ts|wav)$")
