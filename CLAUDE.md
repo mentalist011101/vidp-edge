@@ -39,6 +39,7 @@ Toutes les décisions d'architecture sont dans [`docs/JOURNAL.md`](docs/JOURNAL.
 | D10 | Protocole : chauffe exclue, ≥ 5 répétitions, bootstrap par essai, essais alternés, définitions écrites avant de mesurer, SLO fixés après le nominal, données brutes versionnées |
 | D11 | Nginx (HTTPS public + mTLS) ; FastAPI ; PostgreSQL (métadonnées, idempotence, file de travaux `SKIP LOCKED`) ; segments sur fichiers ; pages serveur + Tailwind + htmx + hls.js |
 | D12 | Pire cas (2026-12-04) : VM de 2 vCPU et 4 Go ; repli sur 3 ou 2 machines ; `tc` sur toute la carte réseau de l'Edge (observation comprise) ; dates indicatives ; retranscription au Cloud en file d'attente, retard affiché ; Ubuntu 24.04 LTS ; root supposé ; pas d'Internet à la démo (images copiées par Ansible) ; Terraform pour nos VM de test |
+| S1-a | Source et découpage (2026-12-08) : caméra simulée MediaMTX (RTSP par TCP, rediffusion en boucle à vitesse réelle) ; un seul ffmpeg sur l'Edge, trois sorties (HLS 360p et 480p de 6 s, audio 16 kHz mono en blocs de 30 s), relancé automatiquement ; direct en H.264 ≤ 720p, import de tout format sans temps réel |
 
 ## 3. Méthode de travail
 

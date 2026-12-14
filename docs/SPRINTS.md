@@ -37,8 +37,8 @@ Chaque ligne correspond à une issue GitHub, rangée dans le jalon du sprint.
 
 | ID | Tâche | Responsable | Lien | Critère de fin |
 |---|---|---|---|---|
-| S1-1 | Edge : source par rejeu à vitesse réelle + ingestion (`ffprobe`, normalisation, quarantaine des fichiers illisibles) | Luciano | D1, D7 | Les vidéos de la matrice sont acceptées ou rejetées proprement ; test automatisé |
-| S1-2 | Edge : branche image (une commande ffmpeg, segments HLS 360p et 480p de 6 s) | Luciano | D7 | Segments réguliers produits pour un flux en direct simulé |
+| S1-1 | Caméra simulée (MediaMTX + rediffusion en boucle par ffmpeg, RTSP par TCP, dans `docker-compose.dev.yml`) + ingestion des imports (`ffprobe`, normalisation, quarantaine des fichiers illisibles, comptée) | Luciano | D1, D7, S1-a | Flux RTSP lisible ; fichiers acceptés ou mis en quarantaine proprement ; tests automatisés |
+| S1-2 | Edge : découpage par un seul ffmpeg à trois sorties (segments HLS 360p et 480p de 6 s, blocs audio 16 kHz mono de 30 s), horodatage UTC du début du flux, numérotation des segments et des blocs, relance automatique | Luciano | D7, S1-a | Segments réguliers ; blocs audio alignés sur la vidéo (écart mesuré) ; reprise après une coupure de la caméra ; tests automatisés |
 | S1-3 | Edge : branche son (16 kHz mono, VAD, faster-whisper, blocs de 30 s, langue, confiance) | Luciano | D1, D7 | Sous-titres horodatés produits ; blocs sans voix sautés |
 | S1-4 | Cloud : API FastAPI + PostgreSQL (schéma, identifiants uniques, réponse « déjà reçu ») + construction des listes HLS | Luciano | D3, D11 | Un envoi rejoué ne crée pas de doublon ; listes HLS valides |
 | S1-5 | Edge : envoi HTTP simple vers le Cloud (sans buffer avancé) pour relier la chaîne de bout en bout | Luciano | D3 | Une vidéo traverse le pipeline et devient lisible |
