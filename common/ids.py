@@ -1,4 +1,4 @@
-"""Identifiant d'un événement : nœud, vidéo, segment, résolution (D3, D8)."""
+"""Identifiant d'un événement : nœud, vidéo, segment, variante (D3, D8)."""
 
 from __future__ import annotations
 
@@ -11,16 +11,19 @@ _FORBIDDEN = "/"
 class EventId:
     """Identifie un envoi de façon unique ; sert aussi de clé dans les journaux.
 
-    `segment` et `resolution` sont absents pour un événement qui concerne toute la vidéo.
+    `variante` : `360p` ou `480p` (segment vidéo), `st` (sous-titres, `segment` = numéro du bloc
+    audio), `audio` (bloc audio, interne à l'Edge, jamais envoyé). `segment` et `variante` sont
+    absents pour un événement qui concerne toute la vidéo. Nom tranché le 2026-12-15 (contrat,
+    section 10) : le même mot que dans les chemins de F4 et les descripteurs.
     """
 
     node: str
     video: str
     segment: int | None = None
-    resolution: str | None = None
+    variante: str | None = None
 
     def __post_init__(self) -> None:
-        for name in ("node", "video", "resolution"):
+        for name in ("node", "video", "variante"):
             value = getattr(self, name)
             if value is not None and (not value or _FORBIDDEN in value):
                 raise ValueError(f"{name} invalide : {value!r}")
@@ -29,7 +32,7 @@ class EventId:
 
     def key(self) -> str:
         """Forme texte stable : edge-a/video-42/17/480p (champs absents : « - »)."""
-        parts = [self.node, self.video, self.segment, self.resolution]
+        parts = [self.node, self.video, self.segment, self.variante]
         return "/".join("-" if p is None else str(p) for p in parts)
 
     def log_fields(self) -> dict[str, object]:
