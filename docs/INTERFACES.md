@@ -46,7 +46,7 @@ B1 caméra ──F1 RTSP──► B2 découpeur ──F2 fichiers──► B3 tr
 - `node` = `EDGE_NODE_ID` (`edge-a`, `edge-b`).
 - `video` = nom du flux + date de première capture en UTC, en `[a-z0-9-]` seulement : `cam1-20261214-090000`. Une vidéo commence quand l'Edge ne trouve pas d'état pour ce flux (premier démarrage) ; une coupure de la caméra ou un redémarrage de ffmpeg **ne crée pas** de nouvelle vidéo.
 - **Numérotation unique** (décision du 2026-12-11) : dans une vidéo, les segments sont numérotés `0, 1, 2…` **sans jamais revenir en arrière** ; les blocs audio aussi, avec leur propre compteur. Le découpeur garde les compteurs dans `etat.json` (section 5) et relance ffmpeg avec `-start_number` (HLS) et `-segment_start_number` (audio) égaux au numéro suivant. Chaque démarrage de ffmpeg ouvre une nouvelle **reprise** (`0` au premier démarrage, puis `1`, `2`…), portée par chaque élément.
-- **Clé d'envoi** : `EventId(node, video, segment, resolution).key()` (D3), déjà dans `common/ids.py`. Le 4e champ prend les valeurs `360p`, `480p` ou `st` (sous-titres, avec `segment` = numéro du bloc) ; il est absent pour la vidéo elle-même. Comme les numéros ne reviennent jamais en arrière, une clé désigne un seul élément, coupures comprises.
+- **Clé d'envoi** : `EventId(node, video, segment, variante).key()` (D3), dans `common/ids.py`. Le 4e champ s'appelle `variante` (tranché le 2026-12-15, section 10), comme dans les chemins de F4 et les descripteurs ; il prend les valeurs `360p`, `480p` ou `st` (sous-titres, avec `segment` = numéro du bloc) ; il est absent pour la vidéo elle-même. Les descripteurs internes des blocs audio (jamais envoyés) utilisent `audio`. Comme les numéros ne reviennent jamais en arrière, une clé désigne un seul élément, coupures comprises.
 
 **Temps**
 
@@ -282,11 +282,12 @@ Décision du 2026-12-11 : le front est une application **React** développée à
 |---|---|---|
 | Format des blocs audio qui traverseront le WAN | S1-a ; D7 révisé prévoit Opus ≈ 24 kbit/s | WAV sur l'Edge ; audio non envoyé dans la tranche |
 | Machine de la caméra simulée au déploiement | S1-a | Service à part dans le Compose ; déploiement plus tard |
-| Nom du 4e champ de `EventId` | `common/ids.py` | Garder `resolution` avec la valeur `st` pour les sous-titres, ou le renommer `variante` |
 | Mesure de confiance et seuil « incertain » | D1 bis | `logprob` moyen enregistré ; seuil plus tard |
 | Définition de `debut` et de `lancee` | D8, S1-2 | Instant où le découpeur lance ffmpeg ; l'écart avec l'image réellement captée n'est pas mesuré (approximation déclarée) |
 
 Points tranchés le 2026-12-11 : numérotation après une coupure (section 3) ; API JSON et front React (section 8) ; deux Edge dans le Compose de développement ; un seul conteneur par Edge (section 5).
+
+Point tranché le 2026-12-15 : le 4e champ de `EventId` s'appelle `variante` (valeurs `360p`, `480p`, `st`), comme dans les chemins de F4 (section 3). Option écartée : garder `resolution`, inexact pour les sous-titres.
 
 ## 11. Ordre de travail
 

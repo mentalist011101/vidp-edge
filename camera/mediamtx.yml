@@ -1,0 +1,50 @@
+# Caméra simulée (B1, S1-1) : MediaMTX rediffuse nos vidéos comme des caméras IP (S1-a).
+# Contrat : docs/INTERFACES.md, F1. Un chemin par Edge : cam1 (edge-a), cam2 (edge-b).
+#
+# Chaque chemin lance diffuser.sh au démarrage (runOnInit) : ffmpeg lit la vidéo à vitesse
+# réelle et la publie sur ce même serveur. Les Edge lisent rtsp://camera:8554/<chemin>.
+# Les réglages absents de ce fichier gardent la valeur par défaut de MediaMTX.
+
+logLevel: info
+logDestinations: [stdout]
+
+# Lecture ouverte à tous ; publication réservée au ffmpeg lancé dans le conteneur, pour
+# qu'aucune autre machine ne puisse remplacer le flux d'une caméra.
+authInternalUsers:
+  - user: any
+    pass:
+    ips: []
+    permissions:
+      - action: read
+        path:
+  - user: any
+    pass:
+    ips: ["127.0.0.1", "::1"]
+    permissions:
+      - action: publish
+        path:
+
+# RTSP par TCP seulement (S1-a) : aucun paquet perdu entre la caméra et l'Edge.
+rtsp: true
+rtspTransports: [tcp]
+rtspAddress: :8554
+
+# Rien d'autre : une caméra IP n'offre que le RTSP.
+rtmp: false
+hls: false
+webrtc: false
+srt: false
+api: false
+metrics: false
+pprof: false
+playback: false
+moq: false
+
+paths:
+  # Le nom du chemin choisit la vidéo (diffuser.sh). runOnInit ne marche pas sur un chemin
+  # décrit par une expression régulière : une caméra de plus = un chemin de plus ici.
+  cam1: &camera
+    runOnInit: /camera/diffuser.sh
+    # Relancé s'il s'arrête (en mode sans boucle, diffuser.sh ne rend pas la main).
+    runOnInitRestart: true
+  cam2: *camera

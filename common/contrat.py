@@ -16,6 +16,8 @@ from common.ids import EventId
 IDENT = r"^[a-z0-9][a-z0-9-]*$"
 HORODATAGE = r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$"
 
+# 4e champ de EventId (contrat, sections 3 et 10) : 360p et 480p pour les segments vidéo, st pour
+# les sous-titres d'un bloc ; audio pour les blocs audio, interne à l'Edge et jamais envoyé.
 Variante = Literal["360p", "480p", "audio", "st"]
 
 
@@ -85,7 +87,7 @@ class Descripteur(_Strict):
         return self
 
     def event_id(self) -> EventId:
-        return EventId(self.node, self.video, self.numero, self.variante)
+        return EventId(self.node, self.video, segment=self.numero, variante=self.variante)
 
     def nom_fichier(self) -> str:
         """Nom du descripteur : la clé, « / » remplacé par « __ »."""
