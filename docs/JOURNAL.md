@@ -124,6 +124,9 @@ Lecture : la qualité du modèle d'IA n'est notée nulle part. La note porte sur
 | p50 / p95 / p99 | Valeur sous laquelle tombent 50/95/99 % des mesures ; un p99 fiable exige des milliers de points | vu |
 | Transcodage | Réencoder une vidéo dans une autre qualité pour réduire son poids | vu |
 | HLS | Streaming par segments + liste de lecture ; la liste peut grandir ; le lecteur choisit la qualité segment par segment | vu |
+| RTSP | Protocole de diffusion en direct des caméras IP : le client se connecte à une adresse `rtsp://…` et reçoit le flux vidéo et audio. Il peut passer par UDP ou par TCP (plus fiable, choisi en S1-a) | vu |
+| MediaMTX | Serveur RTSP libre et léger : un programme y publie un flux, d'autres viennent le lire. Sert de caméra simulée (S1-a) | vu |
+| Muxer de segments | Partie de ffmpeg qui range le flux encodé dans une suite de petits fichiers de durée fixe (segments HLS de 6 s, blocs audio de 30 s) | vu |
 | Image clé (GOP) | Image complète à partir de laquelle on peut décoder ; on ne peut couper un segment que sur une image clé | vu |
 | Débit plafonné | Limite maximale du débit vidéo ; rend la taille des segments prévisible | vu |
 | Granularité | Taille des morceaux dans lesquels on découpe un flux | vu |
@@ -230,7 +233,7 @@ Lecture : la qualité du modèle d'IA n'est notée nulle part. La note porte sur
 
 | Point | Décision | Options écartées | Raison |
 |---|---|---|---|
-| Source | Flux continu, simulé par rejeu de fichiers à vitesse réelle ; fichiers importés possibles | Fichier entier traité d'un bloc ; webcam réelle | Plus représentatif ; les VM de démo n'ont pas de caméra ; mesures reproductibles |
+| Source | Flux continu, simulé par rejeu de fichiers à vitesse réelle ; fichiers importés possibles. **Précisé par S1-a (2026-12-08)** : le rejeu passe par une caméra simulée (MediaMTX, RTSP par TCP) ; direct et import de fichier sont deux chemins séparés | Fichier entier traité d'un bloc ; webcam réelle | Plus représentatif ; les VM de démo n'ont pas de caméra ; mesures reproductibles |
 | Segment vidéo | 6 s | 10 s | Recommandation HLS d'Apple ; à confirmer par test |
 | Transcription | Branche séparée, blocs audio d'environ 30 s | Morceaux de 6 s ; transcrire avant de découper | Whisper travaille par fenêtres de 30 s |
 | Extrait utile | Métadonnées + 360p + 480p ; l'original reste sur l'Edge | Abandonner la notion ; transférer l'original | « Volume évité » est une mesure exigée |
@@ -267,6 +270,7 @@ Limite assumée : changement de langue au milieu d'un bloc → langue dominante 
 | Machines pour les mesures | 4 | 3 avec deux Edge sur la même machine | Deux Edge sur un processeur faussent les mesures |
 | Repli | 3 machines, voire 2, sans changer le code | Architecture figée | Rôles = groupes Ansible |
 | Machines et conteneurs | VM avec conteneurs dedans | — | Imposé par l'énoncé |
+| Conteneurs d'un Edge (2026-12-11) | Décision de Luciano : un seul conteneur par machine Edge pour le découpeur, le transcripteur et l'envoyeur, qui ne communiquent que par le volume de l'Edge. Détail : [INTERFACES.md](INTERFACES.md), section 5 | Trois conteneurs sur le même volume | Un seul service à déployer et à surveiller par Edge ; le CPU de Whisper et celui de ffmpeg se mesureront par processus |
 | Chemin d'observation | `tc` ne bride que le trafic vers le Cloud ; métriques conservées localement. **Pire cas (D12, 2026-12-04)** : `tc` peut brider toute la carte réseau de l'Edge, observation comprise ; les métriques restent conservées localement | Réseau d'administration séparé | Une seule carte réseau suffit |
 | Développement | Conteneurs sur le poste ou Codespaces ; mesures sur les vraies VM. **S0-2 (2026-12-01)** : `tc`/netem (débit, coupure, filtre par destination) et eBPF (octets par destination) fonctionnent dans le Codespace, sur un faux WAN (`netns` + `veth`) | VM locales | 8 Go de RAM |
 
@@ -276,6 +280,7 @@ Limite assumée : changement de langue au milieu d'un bloc → langue dominante 
 |---|---|---|---|
 | Protocole | HTTP, à l'initiative de l'Edge | Broker MQTT/NATS ; mixte | Un broker ne remplace pas le buffer ; un composant de moins ; MQTT non exigé |
 | Déduplication | Identifiant unique par envoi (nœud, vidéo, segment, résolution) ; le Cloud répond « déjà reçu » | — | Cas de la confirmation perdue |
+| Numérotation (2026-12-11) | Décision de Luciano : une coupure de la caméra ou un redémarrage de ffmpeg ne crée pas de nouvelle vidéo ; segments et blocs audio gardent dans la vidéo une numérotation continue qui ne revient jamais en arrière ; chaque redémarrage ouvre une « reprise » numérotée, que le Cloud marque d'une discontinuité dans les listes HLS. Détail : [INTERFACES.md](INTERFACES.md), section 3 | Nouvelle vidéo à chaque redémarrage de ffmpeg (numéros repartant de 0) | L'identifiant d'envoi reste unique, coupures comprises, et la lecture continue d'une seule vidéo |
 | Sortie du buffer | Après confirmation du Cloud seulement | Supprimer à l'envoi | Zéro perte |
 | Échecs | Délai d'attente, nouvelles tentatives avec backoff exponentiel plafonné | Réessai immédiat | Ne pas surcharger un Cloud en difficulté |
 | Panne du Cloud | Traitée comme une coupure WAN | — | Indiscernables pour l'Edge |
@@ -343,7 +348,7 @@ Ordres de grandeur (hypothèses : 360p ≈ 0,8 Mbit/s, 480p ≈ 1,5 Mbit/s) : co
 | Langues | Modèle multilingue obligatoire | Variantes `.en` | Détection de langue |
 | Seuil de qualité | **Remplacé par la révision adoptée du 2026-12-04 (ci-dessous).** Ancien texte : WER ≤ 20 % sur l'Edge, mesuré sur nos vidéos ; ajustable | — | Blocs à faible confiance retranscrits au Cloud |
 | VAD | Silero, via le filtre intégré de faster-whisper | WebRTC VAD | ~2 Mo, < 1 ms par morceau |
-| Transcodage | Une commande ffmpeg, un décodage, deux sorties (360p, 480p) ; image clé toutes les 2 s (en temps) ; débit plafonné ; préréglage choisi par mesure. **S0-4 (2026-12-01) : `veryfast`**, CRF 23 plafonné à 800 kbit/s (360p) et 1 500 kbit/s (480p) en vidéo, segments MPEG-TS de 6 s. Attention : une source de téléphone HEVC 1080p à 30 i/s ne se transcode pas en temps réel sur 2 cœurs (décodage seul : 61 s de CPU par minute) ; point à débattre pour l'ingestion | Deux commandes ; qualité constante sans plafond | Éviter le double décodage ; segments réguliers ; débit prévisible |
+| Transcodage | Une commande ffmpeg, un décodage, deux sorties (360p, 480p). **Complété par S1-a (2026-12-08)** : trois sorties (360p, 480p et audio 16 kHz mono en blocs de 30 s), toujours un seul décodage ; image clé toutes les 2 s (en temps) ; débit plafonné ; préréglage choisi par mesure. **S0-4 (2026-12-01) : `veryfast`**, CRF 23 plafonné à 800 kbit/s (360p) et 1 500 kbit/s (480p) en vidéo, segments MPEG-TS de 6 s. Attention : une source de téléphone HEVC 1080p à 30 i/s ne se transcode pas en temps réel sur 2 cœurs (décodage seul : 61 s de CPU par minute) ; point à débattre pour l'ingestion. **Traité par S1-a** : en direct, la caméra émet du H.264 ≤ 720p (C6 converti une fois, à l'avance) ; un fichier importé n'a pas d'exigence de temps réel | Deux commandes ; qualité constante sans plafond | Éviter le double décodage ; segments réguliers ; débit prévisible |
 | API externes | Pas dans le pipeline ; Groq éventuellement pour produire des références hors ligne | Groq / Azure / Google dans le pipeline | Indisponible pendant la coupure ; énergie non mesurable ; données sensibles ; limites de requêtes ; dépendance en démo |
 | Ingestion | `ffprobe` puis normalisation : résolutions ≤ source ; petit côté à 360/480 ; rotation appliquée ; images/s variables gérées, plafond 30 ; audio 16 kHz mono, piste par défaut ; fichiers illisibles en quarantaine, comptés | Supposer un format de source | Robustesse à la source |
 | Vidéos de test | Enregistrées par nous à partir d'un texte écrit, conditions variées ; plus des vidéos libres de formats variés | Vidéos tierces seules | Référence exacte pour le WER ; matrice de test présentable |
@@ -382,7 +387,7 @@ Proposée dans la PR #47, validée par Luciano le 2026-12-04 avec des amendement
 
 **Résultat de S0-1 ter (2026-12-08) : large-v3-turbo retenu pour le Cloud**
 
-Règle appliquée sans modification, après l'écoute à l'aveugle des références (19 passages : C1 6 réponses, C6 4, C9 9 ; **aucun « ? »**). Le fichier d'écoute a été nettoyé avant le recalcul (accents mal encodés, fautes de frappe, mots hors du passage ramenés au texte écrit d'origine) : détail dans le README du spike ; fichier brut versionné (`ecoute/ecoute-brut.tsv`). **Ce nettoyage a été décidé par Luciano et Claude (chat) après avoir vu les WER du Cloud du 4 décembre** (avant écoute : turbo 19,1 %, medium 21,1 %).
+Règle appliquée sans modification, après l'écoute à l'aveugle des références (19 passages : C1 6 réponses, C6 4, C9 9 ; **aucun « ? »**). Le fichier d'écoute a été nettoyé avant le recalcul (accents mal encodés, fautes de frappe, mots hors du passage ramenés au texte écrit d'origine) : détail dans le README du spike ; fichier brut versionné (`ecoute/ecoute-brut.tsv`). **Ce nettoyage a été décidé par Luciano après avoir vu les WER du Cloud du 4 décembre** (avant écoute : turbo 19,1 %, medium 21,1 %).
 
 | C1, 5 passages alternés (Xeon 8370C, même commit) | WER après écoute : médiane [min–max] | Intervalle contient 20 % ? | Verdict | CPU s / min d'audio | Mémoire max (1 flux) |
 |---|---|---|---|---|---|
@@ -531,7 +536,7 @@ Actifs : vidéos et transcriptions (« données sensibles ») ; intégrité des 
 | HTTPS public | Certificat Let's Encrypt pour adresse IP (160 h, renouvellement automatique) ; à vérifier sur les machines de démo (joignables depuis Internet ?) ; repli : certificat auto-signé | Certificat auto-signé d'emblée | Pas de nom de domaine à la démo ; éviter l'avertissement du navigateur |
 | Workers | Conteneurs séparés de l'API, alimentés par la file PostgreSQL : Cloud-only, flux déportés, retranscription ; nombre et limites CPU par configuration | Traitement dans l'API | Capacité mesurable ; l'API reste réactive |
 | Envoi brut | Pour Cloud-only et déport, l'Edge envoie les segments bruts par la même API, mêmes identifiants et confirmations | Canal séparé | Un seul mécanisme |
-| Interface web | Pages générées par le serveur (FastAPI) + **Tailwind CSS** (exécutable autonome, sans Node.js) + **htmx** (mises à jour partielles, interrogation régulière) + hls.js | React ou équivalent | Validé par Luciano : la beauté dépend du design, pas de l'outil ; nos besoins sont une liste, un état, un lecteur, une transcription ; pas de chaîne Node.js ni d'image de plus. Risque : le soin du design repose sur nous → maquette des écrans possible avant le code |
+| Interface web | **Révisé le 2026-12-11 (décision de Luciano)** : le Cloud expose une **API de lecture en JSON** ; le front est une application **React** développée à part, compilée à l'avance (sans CDN, D12) et servie par Nginx sur la même origine que l'API ; contrat dans [INTERFACES.md](INTERFACES.md), section 8. Option écartée par cette révision : pages générées par le serveur + htmx, car Luciano veut un front souple et moderne, développé indépendamment du Cloud ; la raison d'origine (pas de chaîne Node.js) ne vaut plus que pour les images du Cloud, le front étant compilé hors des VM. Ancien texte : Pages générées par le serveur (FastAPI) + **Tailwind CSS** (exécutable autonome, sans Node.js) + **htmx** (mises à jour partielles, interrogation régulière) + hls.js | React ou équivalent (option retenue le 2026-12-11) | Validé par Luciano : la beauté dépend du design, pas de l'outil ; nos besoins sont une liste, un état, un lecteur, une transcription ; pas de chaîne Node.js ni d'image de plus. Risque : le soin du design repose sur nous → maquette des écrans possible avant le code |
 
 ### D10 — Protocole expérimental (2026-11-20)
 
@@ -576,15 +581,29 @@ Décision de Luciano : on ne pose pas la question au professeur ; **on construit
 | Terraform (ajouté le 2026-12-08) | Terraform crée **nos VM de test** ; si les VM de démo sont fournies, **Ansible seul** | Les rôles restent des groupes Ansible (D2), donc le déploiement ne dépend pas de qui a créé les machines |
 
 **Conséquences**
-- **D7** : dans le pire cas, la retranscription au Cloud (medium ou large-v3-turbo) **ne suit pas 2 flux en temps réel**. Mesure de S0-1 ter (PR #47, C1, Xeon 8370C) : 95 à 110 s de CPU par minute d'audio, soit ≈ 3,2 à 3,7 vCPU pour 2 flux, sur 2 vCPU qui partagent un cœur physique. Elle fonctionne donc comme une **file d'attente** : le retard des sous-titres définitifs est **affiché et déclaré** ; le brouillon de l'Edge reste visible en attendant.
+- **D7** : dans le pire cas, la retranscription au Cloud avec le modèle retenu, **large-v3-turbo**, **ne suit pas 2 flux en temps réel**. Mesure de S0-1 ter (PR #47, C1, Xeon 8370C) : ≈ 110 s de CPU par minute d'audio, soit **≈ 3,7 vCPU pour 2 flux** (calcul à partir de la mesure), sur 2 vCPU qui partagent un cœur physique. Elle fonctionne donc comme une **file d'attente** : le retard des sous-titres définitifs est **affiché et déclaré** ; le brouillon de l'Edge reste visible en attendant.
 - **D8** : les métriques restent conservées localement sur l'Edge (Prometheus en mode agent), donc rien n'est perdu pendant le bridage ; mais le trafic d'observation consomme une part du débit bridé (à mesurer, et à soustraire du débit utile).
-- **Mémoire au Cloud** (risque, à mesurer) : medium a utilisé ≈ 3,2 Go sur C1 dans S0-1 ter ; sur une VM Cloud de 4 Go, avec PostgreSQL, l'API et le serveur k3s, la marge est faible ou nulle. **La règle de S0-1 ter n'est pas modifiée** à cause de ce risque. Un débat dédié, « déploiement du Cloud en pire cas » (issue #58), sera ouvert **après la conclusion de S0-1 ter**. Options : whisper.cpp, modèle plus petit, retranscription désactivée en pire cas.
+- **Mémoire au Cloud** (risque, à mesurer) : le modèle retenu par S0-1 ter, **large-v3-turbo**, a utilisé **2,2 à 2,7 Go par processus** selon le processeur (Xeon 8370C et 8573C) ; sur le Codespace (2 vCPU = 1 cœur), il met **environ 52 s par bloc de 30 s** et demande **environ 3,7 vCPU pour 2 flux** (calcul à partir de la mesure). Détail : « Résultat de S0-1 ter » dans D7 et README de [S0-1 bis](../spikes/s0-1b-whisper-corrections/README.md). Sur une VM Cloud de 4 Go, avec PostgreSQL, l'API et le serveur k3s, la marge est faible ou nulle. **La règle de S0-1 ter n'est pas modifiée** à cause de ce risque. Un débat dédié, « déploiement du Cloud en pire cas » (issue #58), sera ouvert **après la conclusion de S0-1 ter**. Options : whisper.cpp, modèle plus petit, retranscription désactivée en pire cas.
 - **Sans Internet** (ajouté le 2026-12-08) : tout ce qui se télécharge doit être apporté par Ansible et testé hors ligne : images des services (avec les modèles), binaire et images de k3s (installation « air-gap », c'est-à-dire sans réseau extérieur), paquets du système. Le redéploiement par registre (GHCR) reste la voie normale de développement ; la voie par copie est celle de la démo, et elle est chronométrée (D6).
 - **Points touchés par « sans Internet », à trancher plus tard** (pas tranchés ici ; pistes à évaluer ajoutées le 2026-12-08) :
   - **Certificat HTTPS public** (D11) : Let's Encrypt demande Internet. *Piste à évaluer* : **notre CA** (celle du mTLS, D9) signe aussi le certificat de la page publique ; le navigateur de la démo doit alors faire confiance à cette CA.
   - **Vérification des signatures cosign** (D9) : par défaut, cosign consulte un registre public de transparence (Rekor, un journal en ligne où chaque signature est inscrite). *Piste à évaluer* : vérification avec **la clé publique seule**, sans registre de transparence.
   - **Source de temps de chrony** (D8) : sans Internet, pas de serveur de temps public. *Piste à évaluer* : **la machine d'observation** sert de source de temps locale aux autres machines.
 - Énergie : sans accès supposé à l'hyperviseur, l'énergie est estimée selon SCI (D8) ; Scaphandre seulement si un accès apparaît.
+
+### S1-a — Source vidéo et découpage sur l'Edge (2026-12-08)
+
+Décision de Luciano du 2026-12-08, au début du sprint 1. Elle précise D1 (source) et complète D7 (transcodage : trois sorties au lieu de deux).
+
+| Point | Décision | Options écartées | Raison |
+|---|---|---|---|
+| Caméra simulée | **MediaMTX** (serveur RTSP) rediffuse nos vidéos **en boucle à vitesse réelle** ; l'Edge s'y connecte comme à une **caméra IP**. **RTSP par TCP** | Lecture directe d'un fichier par l'Edge | Pas réaliste ; aucune panne de caméra testable. TCP (raison proposée, à confirmer par Luciano) : pas de paquets perdus entre la caméra et l'Edge, qui fausseraient les mesures |
+| Découpage | **Un seul ffmpeg** sur l'Edge, **trois sorties** : HLS 360p et 480p (segments de 6 s, réglages de S0-4 : `veryfast`, CRF 23 plafonné à 800 et 1 500 kbit/s, image clé toutes les 2 s) et **audio 16 kHz mono en blocs de 30 s** | Deux ffmpeg (un pour la vidéo, un pour le son) | Un seul décodage ; vidéo et sous-titres sur **la même horloge**, sans recalage des sous-titres |
+| Arrêt de ffmpeg | **Relancé automatiquement** s'il s'arrête | — | Une coupure de la caméra ou un plantage ne doit pas arrêter l'Edge |
+| Direct | La caméra simulée émet du **H.264 ≤ 720p**. **Hypothèse déclarée** : les caméras IP se règlent ainsi. La vidéo C6 (téléphone, HEVC 1080p) est **convertie une fois, à l'avance**, pour la simulation | Accepter tout format en direct | S0-4 : une source HEVC 1080p ne se décode pas en temps réel sur 2 cœurs |
+| Import de fichier complet | **Tout format accepté** (ingestion robuste de D7 : `ffprobe`, normalisation, quarantaine des fichiers illisibles), **sans exigence de temps réel**, avec **progression affichée** (D1 ter) | Un seul chemin pour le direct et l'import | Les deux cas n'ont pas les mêmes contraintes : le direct doit suivre le temps réel, l'import doit accepter n'importe quel fichier |
+
+**Points ouverts, à trancher avant la mise en œuvre concernée** (pas tranchés ici) : numérotation des segments et des blocs après une coupure de la caméra ; format des blocs audio (qui traversent le WAN, puisque le Cloud retranscrit tous les blocs, D7) ; machine où tourne la caméra simulée au déploiement (avec D12, `tc` bride toute la carte réseau de l'Edge).
 
 ---
 
@@ -618,9 +637,12 @@ Résolu : « vidéo 360 » = résolution 360p (et 480p). MQTT n'est pas exigé p
 - **2026-12-01 — Sprint 0** : S0-4 mesuré : préréglage `veryfast` retenu ; hypothèse de D4 confirmée (2,32 Mbit/s au pire) ; source HEVC 1080p trop coûteuse à décoder sur 2 cœurs.
 - **2026-12-01 — Sprint 0** : S0-3 mesuré : bascule 360p/480p par substitution dans la liste 480p validée (option A) avec hls.js dans Chrome et Firefox.
 - **2026-12-01 — Sprint 0** : S0-2 mesuré : `tc` et eBPF fonctionnent dans le Codespace (faux WAN `netns` + `veth`) ; une connexion TCP met ~2 s à reprendre après 10 s de coupure (à prendre en compte dans D3).
+- **2026-12-04 — Sprint 0** : S0-1 bis mesuré (langue fr/en, VAD, noms propres, small affiné en français) : aucune configuration ne passe la règle. Révision de D7 proposée (brouillon sur l'Edge, qualité finale après retranscription au Cloud), non adoptée.
+- **2026-12-04** : révision de D7 adoptée par Luciano (brouillon sur l'Edge, retranscription de tous les blocs au Cloud, seuil de 20 % inchangé, noms propres abandonnés). Modèle Cloud à choisir par S0-1 ter.
 - **2026-12-04** : révision de D6 adoptée par Luciano (alignement sur Kubernetes : k3s en un seul cluster par défaut, KubeEdge en repli, Compose retiré du déploiement) ; règle du banc k3s écrite avant la mesure.
 - **2026-12-04** : D12 — hypothèse de pire cas (2 vCPU et 4 Go par VM, repli sur 3 ou 2 machines, `tc` sur toute la carte réseau de l'Edge, dates indicatives) ; retranscription au Cloud en file d'attente avec retard affiché ; questions au professeur remplacées par ces hypothèses.
 - **2026-12-08** : D12 complété (Ubuntu 24.04 LTS, accès root supposé, aucun accès Internet à la démo, rôle de Terraform) ; risque mémoire au Cloud inscrit, règle de S0-1 ter inchangée, débat dédié ouvert (issue #58).
 - **2026-12-08** : compléments P1 à P6 de la règle du banc k3s validés, avec trois amendements (décision dans k3d confirmée sur VM, charge témoin, trafic applicatif par l'adresse du nœud Cloud et Nginx) ; banc k3s déplacé au sprint 2 (S2-6).
 - **2026-12-08 — Sprint 0** : écoute à l'aveugle des références terminée (19 passages, aucun « ? »). S0-1 ter conclu : **large-v3-turbo retenu pour le Cloud** (WER médian 19,3 % sur C1, 5 passages ; medium 20,9 %, non retenu). Règle Edge recalculée : conclusions de S0-1 et S0-1 bis inchangées.
 - **2026-12-08** : D12 — pistes à évaluer ajoutées pour les trois points hors ligne (notre CA pour la page publique, cosign avec la clé publique seule, machine d'observation comme source de temps) ; ils restent à trancher.
+- **2026-12-08** : décision S1-a (caméra simulée MediaMTX en RTSP par TCP ; un seul ffmpeg à trois sorties sur l'Edge, relancé automatiquement ; direct en H.264 ≤ 720p et import de tout format séparés) ; écarts avec D1 et D7 annotés.

@@ -30,15 +30,15 @@ Chaque ligne correspond à une issue GitHub, rangée dans le jalon du sprint.
 | S0-3 | Spike : bascule 360p/480p avec hls.js (segment 360p substitué dans la liste 480p, marque de discontinuité) | Luciano | D1, D11 | Option A validée ou repli C adopté ; journal mis à jour |
 | S0-4 | Spike : débits réels du 360p et du 480p avec la commande ffmpeg de D7 (débit plafonné, image clé toutes les 2 s) | Luciano | D4, D7 | Débits et tailles de segments mesurés ; l'hypothèse « 2,3 Mbit/s par Edge » est confirmée ou corrigée |
 | S0-5 | Squelette technique : paquets `edge` et `cloud`, `pyproject.toml`, CI verte, environnement de développement en conteneurs | Luciano | D6 | `ruff` et `pytest` passent en CI ; un service vide répond sur `/healthz` |
-| S0-6 | Écrire le texte de lecture des vidéos de test (~3 min en français + ~30 s en anglais) et la matrice des conditions d'enregistrement | esmirida | D7 | Fichier `experiments/videos.md` avec le texte et la matrice |
-| S0-7 | Enregistrer les 3 premières vidéos de test (pièce calme à la webcam, téléphone vertical, pièce bruyante) et calculer leur empreinte SHA-256 | esmirida | D7 | Vidéos déposées hors Git, empreintes listées dans `experiments/videos.md` |
+| S0-6 | Écrire le texte de lecture des vidéos de test (~3 min en français + ~30 s en anglais) et la matrice des conditions d'enregistrement | esmirida | D7 | Texte de lecture dans `donnees/texte/texte-lecture.md` et matrice dans `donnees/texte/matrice-conditions.md` |
+| S0-7 | Enregistrer les 3 premières vidéos de test (pièce calme à la webcam, téléphone vertical, pièce bruyante) et calculer leur empreinte SHA-256 | esmirida | D7 | Vidéos déposées hors Git (lien dans `donnees/videos/videos-test.md`), empreintes listées dans `donnees/videos/empreinte-sha-256.md` |
 
 ### Sprint 1 — Tranche verticale en régime nominal
 
 | ID | Tâche | Responsable | Lien | Critère de fin |
 |---|---|---|---|---|
-| S1-1 | Edge : source par rejeu à vitesse réelle + ingestion (`ffprobe`, normalisation, quarantaine des fichiers illisibles) | Luciano | D1, D7 | Les vidéos de la matrice sont acceptées ou rejetées proprement ; test automatisé |
-| S1-2 | Edge : branche image (une commande ffmpeg, segments HLS 360p et 480p de 6 s) | Luciano | D7 | Segments réguliers produits pour un flux en direct simulé |
+| S1-1 | Caméra simulée (MediaMTX + rediffusion en boucle par ffmpeg, RTSP par TCP, dans `docker-compose.dev.yml`) + ingestion des imports (`ffprobe`, normalisation, quarantaine des fichiers illisibles, comptée) | Luciano | D1, D7, S1-a | Flux RTSP lisible ; fichiers acceptés ou mis en quarantaine proprement ; tests automatisés |
+| S1-2 | Edge : découpage par un seul ffmpeg à trois sorties (segments HLS 360p et 480p de 6 s, blocs audio 16 kHz mono de 30 s), horodatage UTC du début du flux, numérotation des segments et des blocs, relance automatique | Luciano | D7, S1-a | Segments réguliers ; blocs audio alignés sur la vidéo (écart mesuré) ; reprise après une coupure de la caméra ; tests automatisés |
 | S1-3 | Edge : branche son (16 kHz mono, VAD, faster-whisper, blocs de 30 s, langue, confiance) | Luciano | D1, D7 | Sous-titres horodatés produits ; blocs sans voix sautés |
 | S1-4 | Cloud : API FastAPI + PostgreSQL (schéma, identifiants uniques, réponse « déjà reçu ») + construction des listes HLS | Luciano | D3, D11 | Un envoi rejoué ne crée pas de doublon ; listes HLS valides |
 | S1-5 | Edge : envoi HTTP simple vers le Cloud (sans buffer avancé) pour relier la chaîne de bout en bout | Luciano | D3 | Une vidéo traverse le pipeline et devient lisible |
