@@ -83,7 +83,9 @@ def test_source_hevc_1080p_verticale_convertie(tmp_path: Path) -> None:
                   tmp_path / "cam1.mp4").stdout.split()
     assert [round(float(t.strip(",")), 3) for t in cles] == [0.0, 2.0, 4.0]
 
-    lancer(PREPARER, source, tmp_path / "bis.mp4")
+    # Même fichier sur une machine à un seul cœur (taskset) : x264 a un nombre de fils fixe.
+    un_coeur = ["taskset", "-c", "0"] if shutil.which("taskset") else []
+    lancer(*un_coeur, PREPARER, source, tmp_path / "bis.mp4")
     assert (tmp_path / "cam1.mp4").read_bytes() == (tmp_path / "bis.mp4").read_bytes()
     assert not list(tmp_path.glob("*.tmp"))
 

@@ -13,7 +13,9 @@
 #
 # Conversion hors temps réel, faite une seule fois : réglage lent pour une bonne qualité.
 # Le fichier est écrit en .tmp puis renommé. Affiche les empreintes SHA-256 de l'entrée et de
-# la sortie ; le même ffmpeg sur la même entrée donne le même fichier.
+# la sortie ; le même ffmpeg sur la même entrée donne le même fichier, sur toute machine :
+# l'encodeur travaille toujours avec FILS_X264 fils (x264 donne un fichier différent selon le
+# nombre de fils, que ffmpeg choisit sinon d'après le nombre de cœurs).
 set -euo pipefail
 
 if [ $# -ne 2 ]; then
@@ -27,6 +29,7 @@ sortie="$2"
 IMAGE_CLE_S=2
 IMAGES_S_MAX=30
 COTE_MAX=720
+FILS_X264=4
 
 # Petit côté ramené à 720 au plus, l'autre proportionnel et pair ; vertical ou horizontal.
 echelle="scale=w='if(gte(iw,ih),-2,min(${COTE_MAX},iw))':h='if(gte(iw,ih),min(${COTE_MAX},ih),-2)'"
@@ -37,7 +40,7 @@ trap 'rm -f "$tmp"' EXIT
 ffmpeg -nostdin -hide_banner -loglevel error -y -i "$entree" \
     -map 0:v:0 -map '0:a:0?' \
     -vf "$echelle,format=yuv420p" -fpsmax "$IMAGES_S_MAX" -fps_mode cfr \
-    -c:v libx264 -preset slow -crf 20 -profile:v high -bf 0 \
+    -c:v libx264 -preset slow -crf 20 -profile:v high -bf 0 -threads "$FILS_X264" \
     -force_key_frames "expr:gte(t,n_forced*${IMAGE_CLE_S})" -sc_threshold 0 \
     -c:a aac -b:a 128k -ar 48000 -ac 2 \
     -map_metadata -1 -map_chapters -1 -movflags +faststart -fflags +bitexact \
