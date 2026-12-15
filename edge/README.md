@@ -12,7 +12,7 @@ Décisions : D1, D3, D4, D5, D7 (voir `docs/JOURNAL.md`). Contrat entre les bloc
 |---|---|---|
 | Découpeur (S1-2) | `decoupeur.py` | fait |
 | Transcripteur brouillon (S1-3) | à venir | |
-| Envoyeur (S1-5) | à venir | |
+| Envoyeur (S1-5) | `envoyeur.py` | fait (tranche minimale) |
 
 ## Configuration (variables d'environnement)
 
@@ -23,7 +23,8 @@ Décisions : D1, D3, D4, D5, D7 (voir `docs/JOURNAL.md`). Contrat entre les bloc
 | `EDGE_SOURCE_URL` | vide (découpeur arrêté) | `rtsp://camera:8554/cam1`, un fichier vidéo, `mire` (image et son de test de ffmpeg) ou `mire:<durée en s>` |
 | `EDGE_FLUX` | `cam1` | nom du flux, début de l'identifiant des vidéos |
 | `EDGE_TITRE` | `Caméra 1` | titre des vidéos du flux |
-| `EDGE_CLOUD_URL` | `http://cloud:8000` | utilisé par l'envoyeur (S1-5) |
+| `EDGE_CLOUD_URL` | `http://cloud:8000` | adresse du Cloud pour l'envoyeur |
+| `EDGE_ENVOYEUR` | `true` | `false` : envoyeur non démarré |
 
 ## Découpeur
 
@@ -38,5 +39,19 @@ ls /tmp/buffer/a-envoyer /tmp/buffer/a-transcrire
 ```
 
 Tests : `pytest tests/test_decoupeur.py` (ignorés si ffmpeg est absent).
+
+## Envoyeur
+
+Parcourt `a-envoyer/` et envoie chaque élément au Cloud par un `PUT` adressé par sa clé (`docs/INTERFACES.md`, section 7) : la vidéo (`video.json`), puis les sous-titres (les plus récents d'abord), puis les segments 360p, puis 480p. Les éléments d'une vidéo attendent que la vidéo soit confirmée, sinon le Cloud répondrait 404.
+
+| Réponse | Effet |
+|---|---|
+| 200, 201 | confirmé : descripteur déplacé dans `envoye/` |
+| 409, 422 | erreur journalisée, pas de nouvel essai ; le descripteur reste dans `a-envoyer/` (rien n'est jeté) |
+| autre code, délai dépassé, Cloud injoignable | nouvel essai après 2 s |
+
+Le `PUT` est idempotent : si la confirmation se perd, le rejeu reçoit 200 « déjà reçu ». Tranche minimale : un envoi à la fois, délai fixe ; backoff exponentiel et envois simultanés en S2-2, état des éléments refusés en SQLite en S2-1 (aujourd'hui en mémoire : un redémarrage les retente une fois).
+
+Tests : `pytest tests/test_envoyeur.py` (faux Cloud : 201, 200 au rejeu, 503 une fois sur trois).
 
 Image : `edge/Dockerfile` (ffmpeg de Debian inclus).
