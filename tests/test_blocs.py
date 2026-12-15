@@ -16,12 +16,26 @@ pytestmark = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg a
 
 
 def test_sans_source_aucun_bloc(tmp_path: Path) -> None:
-    settings = EdgeSettings(node_id="edge-a", buffer_dir=tmp_path)
+    settings = EdgeSettings(node_id="edge-a", buffer_dir=tmp_path, envoyeur=False)
     assert blocs.demarrer(settings, threading.Event()) == []
 
 
+def test_envoyeur_demarre_puis_s_arrete(tmp_path: Path) -> None:
+    settings = EdgeSettings(node_id="edge-a", buffer_dir=tmp_path,
+                            cloud_url="http://127.0.0.1:9")
+    arret = threading.Event()
+    fils = blocs.demarrer(settings, arret)
+    assert [f.name for f in fils] == ["envoyeur"]
+    assert (tmp_path / "a-envoyer").is_dir() and (tmp_path / "envoye").is_dir()
+    arret.set()
+    for fil in fils:
+        fil.join(timeout=5)
+        assert not fil.is_alive()
+
+
 def test_decoupeur_demarre_puis_s_arrete(tmp_path: Path) -> None:
-    settings = EdgeSettings(node_id="edge-b", buffer_dir=tmp_path, source_url="mire")
+    settings = EdgeSettings(node_id="edge-b", buffer_dir=tmp_path, source_url="mire",
+                            envoyeur=False)
     arret = threading.Event()
     fils = blocs.demarrer(settings, arret)
     assert [f.name for f in fils] == ["decoupeur"]

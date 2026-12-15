@@ -11,6 +11,7 @@ import logging
 import threading
 
 from edge.decoupeur import ConfigDecoupeur, Decoupeur
+from edge.envoyeur import ConfigEnvoyeur, Envoyeur
 from edge.settings import EdgeSettings
 
 log = logging.getLogger("edge.blocs")
@@ -37,6 +38,12 @@ def demarrer(settings: EdgeSettings, arret: threading.Event) -> list[threading.T
         blocs["decoupeur"] = decoupeur.executer
     else:
         log.info("EDGE_SOURCE_URL absent : découpeur non démarré")
+    if settings.envoyeur:
+        envoyeur = Envoyeur(ConfigEnvoyeur(racine=settings.buffer_dir,
+                                           cloud_url=settings.cloud_url))
+        blocs["envoyeur"] = envoyeur.executer
+    else:
+        log.info("EDGE_ENVOYEUR=false : envoyeur non démarré")
     fils = []
     for nom, cible in blocs.items():
         fil = threading.Thread(target=_proteger, args=(nom, cible, arret), name=nom, daemon=True)
