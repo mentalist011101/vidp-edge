@@ -9,8 +9,9 @@
 #   curl localhost:8001/readyz   # Cloud
 #
 # Chaque Edge est UN conteneur : découpeur, transcripteur et envoyeur y tournent ensemble
-# (décision du 2026-12-11). Tant que la caméra simulée (S1-1) n'est pas dans ce fichier, les
-# Edge découpent la mire de test de ffmpeg ; ensuite : EDGE_SOURCE_URL: rtsp://camera:8554/cam1.
+# (décision du 2026-12-11). Chaque Edge lit sa caméra simulée (S1-1, camera/README.md) :
+# edge-a ← rtsp://camera:8554/cam1, edge-b ← rtsp://camera:8554/cam2. Sans vidéo dans
+# camera/videos/ (cam1.mp4, cam2.mp4), la caméra diffuse une mire.
 
 x-hardening: &hardening
   read_only: true          # système de fichiers en lecture seule (D9)
@@ -49,6 +50,27 @@ services:
       test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/readyz', timeout=2)"]
       <<: *readyz
 
+  # Caméra simulée (B1, contrat F1) : MediaMTX + ffmpeg, RTSP par TCP, en boucle à vitesse
+  # réelle. Vidéos préparées par camera/preparer_source.sh, lues dans CAMERA_VIDEOS_DIR.
+  # CAMERA_BOUCLE=0 : une seule lecture (essai de bout en bout qui se termine).
+  camera:
+    # Version 1.22.1 avec ffmpeg, désignée par son empreinte (D9).
+    image: bluenviron/mediamtx:1.22.1-ffmpeg@sha256:60dfca38d79bdf40b608011396ef4f0ed8435c8d5419d99776dee0d0964d180e
+    <<: *hardening
+    user: "10001"            # non-root (D9) ; la mire éventuelle est écrite dans /tmp
+    environment:
+      CAMERA_BOUCLE: ${CAMERA_BOUCLE:-1}
+    volumes:
+      - ./camera/mediamtx.yml:/mediamtx.yml:ro
+      - ./camera:/camera:ro
+      - ${CAMERA_VIDEOS_DIR:-./camera/videos}:/videos:ro
+    ports: ["8554:8554"]     # pour ffprobe ou VLC depuis le poste
+    healthcheck:
+      test: ["CMD", "ffprobe", "-v", "error", "-rtsp_transport", "tcp", "-timeout", "3000000",
+             "rtsp://127.0.0.1:8554/cam1"]
+      <<: *readyz
+      start_period: 30s      # fabrication de la mire au premier démarrage
+
   edge-a: &edge
     build: { context: ., dockerfile: edge/Dockerfile }
     <<: *hardening
@@ -56,12 +78,14 @@ services:
       EDGE_NODE_ID: edge-a
       EDGE_BUFFER_DIR: /data/buffer
       EDGE_CLOUD_URL: http://cloud:8000
-      EDGE_SOURCE_URL: mire
+      EDGE_SOURCE_URL: rtsp://camera:8554/cam1
     volumes:
       - edge-a-buffer:/data/buffer
     ports: ["8000:8000"]
     depends_on:
       cloud: { condition: service_healthy }
+      # Démarré seulement : une caméra absente est une panne que le découpeur sait attendre.
+      camera: { condition: service_started }
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/readyz', timeout=2)"]
       <<: *readyz
@@ -71,6 +95,9 @@ services:
     environment:
       <<: *edge-env
       EDGE_NODE_ID: edge-b
+      EDGE_SOURCE_URL: rtsp://camera:8554/cam2
+      EDGE_FLUX: cam2
+      EDGE_TITRE: Caméra 2
     volumes:
       - edge-b-buffer:/data/buffer
     ports: ["8002:8000"]
