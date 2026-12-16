@@ -9,6 +9,7 @@ Décisions : D3, D5, D9, D11 ; contrat : [`docs/INTERFACES.md`](../docs/INTERFAC
 | `settings.py` | Configuration par variables d'environnement `CLOUD_*` |
 | `app.py` | Application : `/healthz`, `/readyz`, réception, fichiers sous `/media`, documentation `/docs` |
 | `lecture.py` | F5 : `GET /api/v1/videos` et `GET /api/v1/videos/{node}/{video}` (JSON pour le front React) |
+| `export.py` | Sous-titres en SRT et WebVTT : `GET /api/v1/videos/{node}/{video}/sous-titres.srt` (ou `.vtt`) |
 | `reception.py` | F4 : `PUT` idempotents (vidéo, segments, sous-titres, fin), codes du contrat |
 | `hls.py` | F6 : listes par variante (EVENT, suite continue, discontinuités, fin) et liste maîtresse |
 | `stockage.py` | Couche d'accès aux fichiers (`<media>/<node>/<video>/…`), écritures atomiques |

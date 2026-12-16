@@ -1,4 +1,4 @@
-"""Export des sous-titres en SRT et WebVTT (S2-5, D11) : fonctions pures.
+"""Export des sous-titres en SRT et WebVTT (S2-5, D11) : formats et points d'API.
 
 SRT : format le plus répandu (VLC, lecteurs de bureau). WebVTT : format des navigateurs
 (élément <track>). Les deux listent des « répliques » : un numéro (SRT), un intervalle de
@@ -9,6 +9,13 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from dataclasses import dataclass
+from typing import Literal
+
+from fastapi import APIRouter
+from fastapi.responses import Response
+
+from cloud.lecture import transcrire, trouver_video
+from cloud.reception import Contexte, Ident, exiger_reserve
 
 # Durée minimale d'une réplique dont la fin n'est pas après le début (cas dégénéré de Whisper).
 DUREE_MIN_S = 0.5
@@ -65,3 +72,37 @@ def webvtt(repliques: Iterable[Replique]) -> str:
         for r in _preparer(repliques)
     ]
     return "\n".join(["WEBVTT\n", *blocs])
+
+
+# Types MIME : text/vtt est enregistré pour WebVTT ; SRT n'a pas de type officiel,
+# application/x-subrip est le plus répandu.
+TYPES = {"srt": "application/x-subrip", "vtt": "text/vtt"}
+
+
+def exporter(ctx: Contexte, node: str, video: str, format_: Literal["srt", "vtt"]) -> Response:
+    """Fichier de sous-titres de toute la vidéo (version finale d'un bloc si elle existe)."""
+    with exiger_reserve(ctx).connection() as conn:
+        ligne = trouver_video(conn, node, video)
+        repliques = [Replique(r.t, r.fin, r.texte) for r in transcrire(conn, ligne["id"])]
+    texte = srt(repliques) if format_ == "srt" else webvtt(repliques)
+    return Response(
+        texte.encode("utf-8"),
+        media_type=f"{TYPES[format_]}; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{video}.{format_}"'},
+    )
+
+
+def export_router(ctx: Contexte) -> APIRouter:
+    router = APIRouter(prefix="/api/v1", tags=["lecture (Cloud → front)"])
+
+    @router.get("/videos/{node}/{video}/sous-titres.srt", response_class=Response,
+                responses={200: {"content": {TYPES["srt"]: {}}}})
+    def get_srt(node: Ident, video: Ident) -> Response:
+        return exporter(ctx, node, video, "srt")
+
+    @router.get("/videos/{node}/{video}/sous-titres.vtt", response_class=Response,
+                responses={200: {"content": {TYPES["vtt"]: {}}}})
+    def get_vtt(node: Ident, video: Ident) -> Response:
+        return exporter(ctx, node, video, "vtt")
+
+    return router

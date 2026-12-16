@@ -13,6 +13,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from cloud.db import ouvrir_reserve
+from cloud.export import export_router
 from cloud.lecture import lecture_router
 from cloud.reception import Contexte, ErreurApi, reception_router
 from cloud.settings import CloudSettings
@@ -71,6 +72,7 @@ def create_app(settings: CloudSettings) -> FastAPI:
     app.include_router(health_router(lambda: database_ready(settings)))
     app.include_router(reception_router(ctx))
     app.include_router(lecture_router(ctx))
+    app.include_router(export_router(ctx))
     if settings.origines_cors():
         # CORS : le navigateur n'autorise une page d'une autre origine (ici le serveur de
         # développement du front) à lire les réponses que si le serveur l'accepte par ces
