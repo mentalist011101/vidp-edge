@@ -20,16 +20,19 @@ vérifie ; les tests qui utilisent le banc sont ignorés sinon.
 from __future__ import annotations
 
 import itertools
+import json
 import os
 import shutil
 import subprocess
 import sys
-from collections.abc import Iterator, Sequence
+import time
+from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
 RACINE_DEPOT = Path(__file__).resolve().parent.parent
+PORT = 8000  # port du faux Cloud dans l'espace « cloud »
 IP = shutil.which("ip") or "/usr/sbin/ip"
 _numeros = itertools.count()
 
@@ -73,6 +76,32 @@ class FauxWan:
     def python(self, cote: str, *args: str, **kw: object) -> subprocess.Popen:
         return self.executer(cote, [sys.executable, *args], **kw)
 
+    @property
+    def url_cloud(self) -> str:
+        return f"http://{self.ip_cloud}:{PORT}"
+
+    def lancer_cloud(self, *options: str) -> subprocess.Popen:
+        """Faux Cloud (tests.outils_envoi) dans l'espace « cloud » ; attend qu'il réponde."""
+        p = self.python("cloud", "-m", "tests.outils_envoi", "--hote", self.ip_cloud,
+                        "--port", str(PORT), *options, stderr=subprocess.DEVNULL)
+        attendre(lambda: self.joindre("cloud") is not None, 15, "faux Cloud pas démarré")
+        return p
+
+    def joindre(self, cote: str, chemin: str = "/__etat", delai_s: float = 1.0) -> dict | None:
+        """GET vers le faux Cloud depuis un côté du WAN ; None si pas de réponse à temps."""
+        script = ("import sys, urllib.request as u; "
+                  "print(u.urlopen(sys.argv[1], timeout=float(sys.argv[2])).read().decode())")
+        p = self.python(cote, "-c", script, self.url_cloud + chemin, str(delai_s),
+                        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        sortie, _ = p.communicate(timeout=delai_s + 10)
+        return json.loads(sortie) if p.returncode == 0 else None
+
+    def etat_cloud(self) -> dict:
+        """Journal et empreintes reçues du faux Cloud, lus depuis son propre côté."""
+        etat = self.joindre("cloud", delai_s=5)
+        assert etat is not None, "faux Cloud injoignable depuis son espace de noms"
+        return etat
+
     # Pannes
 
     def couper(self, sens: str = "deux") -> None:
@@ -98,6 +127,14 @@ class FauxWan:
         _dans(ns, "nft", "add", "chain", "inet", "vidp_wan", "sortie",
               "{ type filter hook output priority 0; policy accept; }")
         _dans(ns, "nft", "add", "rule", "inet", "vidp_wan", "sortie", "oifname", carte, "drop")
+
+
+def attendre(condition: Callable[[], object], delai_s: float, message: str,
+             pas_s: float = 0.2) -> None:
+    limite = time.monotonic() + delai_s
+    while not condition():
+        assert time.monotonic() < limite, message
+        time.sleep(pas_s)
 
 
 @contextmanager
