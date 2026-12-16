@@ -1,9 +1,12 @@
-"""Découpeur de l'Edge (B2, tâche S1-2) : un seul ffmpeg, trois sorties (S1-a).
+"""Découpeur de l'Edge (B2, tâche S1-2) : un seul ffmpeg, trois sorties (S1-a), plus l'original.
 
 Entrée : la caméra simulée (RTSP par TCP), un fichier vidéo, ou une mire de test.
 Sorties dans le volume de l'Edge (docs/INTERFACES.md, section 5) :
 - segments HLS de 6 s en 360p et 480p, image clé toutes les 2 s, débit plafonné (S0-4) ;
 - blocs audio WAV 16 kHz mono de 30 s ;
+- l'original (D1, D4 ; décision du 2026-12-16), recopié sans réencodage en morceaux d'environ
+  6 s : videos/<video>/original/orig_rN_*.ts et la liste morceaux-rN.csv (bornes depuis le
+  début de la reprise N). Pas de descripteur tant que le contrat ne décrit pas les originaux ;
 - un descripteur JSON par élément terminé : a-envoyer/ (vidéo, segments) et a-transcrire/ (audio).
 
 Numérotation (D3, décision du 2026-12-11) : une coupure de la caméra ne crée pas de nouvelle
@@ -48,6 +51,8 @@ BLOC_AUDIO_S = 30
 # Caméra muette (coupure réseau sans fermeture de la connexion TCP) : sans délai, ffmpeg attend
 # sans fin ; avec lui, il s'arrête au bout de ce temps et le découpeur ouvre une reprise.
 SILENCE_SOURCE_S = 10
+# Segments 480p d'avance sur l'original au-delà desquels sa sortie est jugée en panne.
+RETARD_ORIGINAL_MAX = 3
 # Files où un descripteur publié peut se trouver ; transcrit/ : blocs audio déjà traités par B3.
 FILES = ("a-envoyer", "a-transcrire", "envoye", "transcrit")
 
@@ -124,7 +129,7 @@ def entree_ffmpeg(cfg: ConfigDecoupeur, audio: bool) -> Entree:
 def commande_ffmpeg(
     cfg: ConfigDecoupeur, entree: Entree, dossier: Path, reprise: int, segment: int, bloc: int
 ) -> list[str]:
-    """Un seul ffmpeg, un seul décodage, trois sorties ; numéros de départ imposés."""
+    """Un seul ffmpeg, un seul décodage, trois sorties (quatre avec l'original)."""
     filtre = (f"[{entree.video}]split=2[a][b];"
               "[a]scale=-2:360[v360p];[b]scale=-2:480[v480p]")
     cmd = [cfg.ffmpeg, "-nostdin", "-hide_banner", "-loglevel", "error", "-y",
@@ -153,6 +158,22 @@ def commande_ffmpeg(
             "-segment_list", str(dossier / "audio" / f"blocs-r{reprise}.csv"),
             "-segment_list_type", "csv",
             str(dossier / "audio" / "blk_%06d.wav"),
+        ]
+    if not _est_mire(cfg.source):
+        # 4e sortie (D1, D4 ; décision du 2026-12-16) : l'original recopié sans réencodage, en
+        # morceaux d'environ 6 s coupés sur les images clés de la source. Même horloge que les
+        # autres sorties : la liste CSV donne les bornes de chaque morceau depuis le début de la
+        # reprise. Noms propres à la reprise : rien n'est écrasé après une relance de ffmpeg.
+        # La mire n'a pas d'original (images générées, aucun flux encodé à recopier).
+        cmd += ["-map", entree.video]
+        if entree.audio:
+            cmd += ["-map", entree.audio]
+        cmd += [
+            "-c", "copy",
+            "-f", "segment", "-segment_time", str(SEGMENT_S), "-segment_format", "mpegts",
+            "-segment_list", str(dossier / "original" / f"morceaux-r{reprise}.csv"),
+            "-segment_list_type", "csv",
+            str(dossier / "original" / f"orig_r{reprise}_%06d.ts"),
         ]
     return cmd
 
@@ -193,6 +214,7 @@ class Decoupeur:
         self.cfg = cfg
         self.video: VideoMeta | None = None
         self.etat = EtatDecoupeur()
+        self._original_en_panne: set[int] = set()  # reprises déjà signalées
         for nom in (*FILES, "flux", "videos"):
             (cfg.racine / nom).mkdir(parents=True, exist_ok=True)
 
@@ -290,7 +312,27 @@ class Decoupeur:
                 self.etat.prochain_bloc = max(self.etat.prochain_bloc, numero + 1)
         if publies:
             self._enregistrer_etat()
+        self._surveiller_original(r)
         return publies
+
+    def _surveiller_original(self, r: int) -> None:
+        """Signale une fois par reprise un original qui ne suit plus les segments.
+
+        Selon la version de ffmpeg, une panne de la sortie de l'original (disque plein, dossier
+        disparu) arrête tout ffmpeg (8.x : relance, nouvelle reprise) ou seulement cette sortie
+        (6.1 : le direct continue, sans original et sans erreur avant l'arrêt de ffmpeg).
+        Ce contrôle rend le second cas visible dans les journaux.
+        """
+        if _est_mire(self.cfg.source) or r in self._original_en_panne:
+            return
+        segments = len(lire_liste_hls(self.dossier / "480p" / f"index-r{r}.m3u8"))
+        morceaux = len(lire_liste_blocs(self.dossier / "original" / f"morceaux-r{r}.csv"))
+        # Morceaux coupés sur les images clés de la source : jusqu'à un morceau de retard normal.
+        if segments - morceaux >= RETARD_ORIGINAL_MAX:
+            self._original_en_panne.add(r)
+            log.warning("original en retard ou en panne", extra={
+                "video": self.video.video, "reprise": r, "segments": segments,
+                "morceaux_original": morceaux})
 
     # Reprises
 
@@ -325,6 +367,9 @@ class Decoupeur:
         for ancienne in self.etat.reprises:  # éléments terminés juste avant un arrêt brutal
             self.scruter(ancienne)
         reprise = self._nouvelle_reprise()
+        # Dossier de l'original, créé à chaque reprise : une vidéo commencée avant la 4e sortie
+        # (état repris après une mise à jour) ne l'a pas encore.
+        (self.dossier / "original").mkdir(exist_ok=True)
         entree = entree_ffmpeg(self.cfg, audio and self.video.audio)
         cmd = commande_ffmpeg(self.cfg, entree, self.dossier, reprise.reprise,
                               reprise.premier_segment, reprise.premier_bloc)
