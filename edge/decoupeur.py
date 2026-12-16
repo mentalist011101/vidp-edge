@@ -51,6 +51,8 @@ BLOC_AUDIO_S = 30
 # Caméra muette (coupure réseau sans fermeture de la connexion TCP) : sans délai, ffmpeg attend
 # sans fin ; avec lui, il s'arrête au bout de ce temps et le découpeur ouvre une reprise.
 SILENCE_SOURCE_S = 10
+# Segments 480p d'avance sur l'original au-delà desquels sa sortie est jugée en panne.
+RETARD_ORIGINAL_MAX = 3
 FILES = ("a-envoyer", "a-transcrire", "envoye")
 
 _EXTINF = re.compile(r"^#EXTINF:([0-9.]+)")
@@ -211,6 +213,7 @@ class Decoupeur:
         self.cfg = cfg
         self.video: VideoMeta | None = None
         self.etat = EtatDecoupeur()
+        self._original_en_panne: set[int] = set()  # reprises déjà signalées
         for nom in (*FILES, "flux", "videos"):
             (cfg.racine / nom).mkdir(parents=True, exist_ok=True)
 
@@ -308,7 +311,27 @@ class Decoupeur:
                 self.etat.prochain_bloc = max(self.etat.prochain_bloc, numero + 1)
         if publies:
             self._enregistrer_etat()
+        self._surveiller_original(r)
         return publies
+
+    def _surveiller_original(self, r: int) -> None:
+        """Signale une fois par reprise un original qui ne suit plus les segments.
+
+        Selon la version de ffmpeg, une panne de la sortie de l'original (disque plein, dossier
+        disparu) arrête tout ffmpeg (8.x : relance, nouvelle reprise) ou seulement cette sortie
+        (6.1 : le direct continue, sans original et sans erreur avant l'arrêt de ffmpeg).
+        Ce contrôle rend le second cas visible dans les journaux.
+        """
+        if _est_mire(self.cfg.source) or r in self._original_en_panne:
+            return
+        segments = len(lire_liste_hls(self.dossier / "480p" / f"index-r{r}.m3u8"))
+        morceaux = len(lire_liste_blocs(self.dossier / "original" / f"morceaux-r{r}.csv"))
+        # Morceaux coupés sur les images clés de la source : jusqu'à un morceau de retard normal.
+        if segments - morceaux >= RETARD_ORIGINAL_MAX:
+            self._original_en_panne.add(r)
+            log.warning("original en retard ou en panne", extra={
+                "video": self.video.video, "reprise": r, "segments": segments,
+                "morceaux_original": morceaux})
 
     # Reprises
 

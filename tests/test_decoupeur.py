@@ -195,8 +195,9 @@ def test_pas_d_original_pour_la_mire(deux_reprises: Path) -> None:
     assert not list((video / "original").iterdir())
 
 
-def test_panne_de_l_original_puis_reprise_du_direct(tmp_path: Path,
-                                                   source_fichier: Path) -> None:
+def test_panne_de_l_original_puis_reprise_du_direct(
+    tmp_path: Path, source_fichier: Path, caplog: pytest.LogCaptureFixture
+) -> None:
     """Sortie de l'original en panne (dossier disparu) : le direct repart, sans trou.
 
     Selon la version, ffmpeg continue les autres sorties (6.1) ou s'arrête entièrement (8.x) ;
@@ -228,3 +229,7 @@ def test_panne_de_l_original_puis_reprise_du_direct(tmp_path: Path,
     assert not fil.is_alive()
     segments = elements(tmp_path, "segment", "480p")
     assert [d.numero for d in segments] == list(range(len(segments)))
+    # La panne se voit : ffmpeg relancé (nouvelle reprise, 8.x) ou avertissement (6.1).
+    relance = any(d.reprise > 0 for d in segments)
+    alerte = any(r.getMessage() == "original en retard ou en panne" for r in caplog.records)
+    assert relance or alerte
