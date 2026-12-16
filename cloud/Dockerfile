@@ -24,6 +24,9 @@ COPY common ./common
 COPY cloud ./cloud
 RUN python -m compileall -q common cloud
 
+# Volume des segments et des listes HLS (F6) : créé ici pour appartenir à l'utilisateur 10001.
+RUN mkdir -p /data/media && chown 10001:10001 /data/media
+
 
 
 # Utilisateur non-root (D9) ; le système de fichiers peut être monté en lecture seule.

@@ -16,7 +16,7 @@ edge = [
     "faster-whisper>=1.1",  # transcripteur (S1-3) : modèle small sur CPU, int8
 ]
 cloud = [
-    "psycopg[binary]>=3.2",
+    "psycopg[binary,pool]>=3.2",
 ]
 
 # Outils de développement : installés en local et en CI, jamais dans les images.
