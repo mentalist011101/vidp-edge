@@ -1,5 +1,0 @@
-{"ts": "2026-12-16T22:36:06.539Z", "nodes": [{"name": "k3d-banc-agent-0", "ready": "True", "taints": []}, {"name": "k3d-banc-agent-1", "ready": "True", "taints": []}, {"name": "k3d-banc-server-0", "ready": "True", "taints": []}]}
-{"ts": "2026-12-16T22:36:16.539Z", "nodes": [{"name": "k3d-banc-agent-0", "ready": "True", "taints": []}, {"name": "k3d-banc-agent-1", "ready": "True", "taints": []}, {"name": "k3d-banc-server-0", "ready": "True", "taints": []}]}
-{"ts": "2026-12-16T22:36:26.539Z", "nodes": [{"name": "k3d-banc-agent-0", "ready": "True", "taints": []}, {"name": "k3d-banc-agent-1", "ready": "True", "taints": []}, {"name": "k3d-banc-server-0", "ready": "True", "taints": []}]}
-{"ts": "2026-12-16T22:36:36.539Z", "nodes": [{"name": "k3d-banc-agent-0", "ready": "True", "taints": []}, {"name": "k3d-banc-agent-1", "ready": "True", "taints": []}, {"name": "k3d-banc-server-0", "ready": "True", "taints": []}]}
-{"ts": "2026-12-16T22:36:46.539Z", "nodes": [{"name": "k3d-banc-agent-0", "ready": "True", "taints": []}, {"name": "k3d-banc-agent-1", "ready": "True", "taints": []}, {"name": "k3d-banc-server-0", "ready": "True", "taints": []}]}
