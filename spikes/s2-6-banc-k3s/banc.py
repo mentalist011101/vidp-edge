@@ -361,8 +361,8 @@ def collecter(sortie: Path) -> None:
 def configuration(type_: str, durees: Durees) -> dict:
     racine = ICI.parents[1]
     sha = lancer(["git", "-C", str(racine), "rev-parse", "HEAD"], check=False).strip()
-    sale = bool(lancer(["git", "-C", str(racine), "status", "--porcelain", "--", str(ICI)],
-                       check=False).strip())
+    sale = bool(lancer(["git", "-C", str(racine), "status", "--porcelain", "--", str(ICI),
+                        f":!{ICI / 'results'}"], check=False).strip())
     memoire = next(ligne for ligne in Path("/proc/meminfo").read_text().splitlines()
                    if ligne.startswith("MemTotal"))
     return {
