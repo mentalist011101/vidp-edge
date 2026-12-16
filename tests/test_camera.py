@@ -27,7 +27,7 @@ import pytest
 
 from common.contrat import Descripteur, EtatDecoupeur, VideoMeta
 from edge import decoupeur as module_decoupeur
-from edge.decoupeur import ConfigDecoupeur, Decoupeur
+from edge.decoupeur import ConfigDecoupeur, Decoupeur, lire_liste_blocs
 
 RACINE = Path(__file__).resolve().parent.parent
 CAMERA = RACINE / "camera"
@@ -243,3 +243,16 @@ def test_decoupeur_reprend_apres_deux_coupures(
     for avant, apres in zip(etat.reprises, etat.reprises[1:], strict=False):
         assert apres.premier_segment > avant.premier_segment
         assert apres.decalage_s >= avant.decalage_s
+    # Original (4e sortie) : pour chaque reprise, ses morceaux couvrent sans trou tout ce que
+    # couvrent les segments. Leurs bornes suivent les images clés de la caméra, pas celles
+    # des segments : seule la couverture est garantie.
+    for reprise in etat.reprises:
+        morceaux = lire_liste_blocs(video / "original" / f"morceaux-r{reprise.reprise}.csv")
+        dans_reprise = [d for d in segments if d.reprise == reprise.reprise]
+        if not dans_reprise:
+            continue
+        assert morceaux and morceaux[0][1] == 0.0
+        for (_, _, fin), (_, debut, _) in zip(morceaux, morceaux[1:], strict=False):
+            assert debut - fin < 0.1  # pas de trou entre deux morceaux
+        couvert = max(d.debut_s + d.duree_s for d in dans_reprise) - reprise.decalage_s
+        assert morceaux[-1][2] >= couvert - 0.1
