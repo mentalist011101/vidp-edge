@@ -5,19 +5,21 @@ Sorties dans le volume de l'Edge (docs/INTERFACES.md, section 5) :
 - segments HLS de 6 s en 360p et 480p, image clé toutes les 2 s, débit plafonné (S0-4) ;
 - blocs audio WAV 16 kHz mono de 30 s ;
 - l'original (D1, D4 ; décision du 2026-12-16), recopié sans réencodage en morceaux d'environ
-  6 s : videos/<video>/original/orig_rN_*.ts et la liste morceaux-rN.csv (bornes depuis le
-  début de la reprise N). Pas de descripteur tant que le contrat ne décrit pas les originaux ;
-- un descripteur JSON par élément terminé : a-envoyer/ (vidéo, segments) et a-transcrire/ (audio).
+  6 s : videos/<video>/original/orig_*.ts ;
+- un descripteur JSON par élément terminé : a-envoyer/ (vidéo, segments), a-transcrire/ (audio)
+  et originaux/ (morceaux de l'original, jamais envoyés ; le buffer s'en sert, S2-3).
 
 Numérotation (D3, décision du 2026-12-11) : une coupure de la caméra ne crée pas de nouvelle
-vidéo. Les numéros de segments et de blocs continuent d'une reprise à l'autre ; ils sont gardés
-dans etat.json et passés à ffmpeg par -start_number et -segment_start_number. Chaque démarrage
+vidéo. Les numéros de segments, de blocs et de morceaux d'original continuent d'une reprise à
+l'autre ; ils sont gardés dans etat.json et passés à ffmpeg par -start_number et
+-segment_start_number. Chaque démarrage
 de ffmpeg ouvre une reprise. ffmpeg est relancé automatiquement quand il s'arrête.
 
 Fichiers internes au découpeur :
 - flux/<flux>.json : vidéo en cours du flux, pour reprendre la même vidéo après un redémarrage ;
-- videos/<video>/<variante>/index-rN.m3u8, audio/blocs-rN.csv : listes tenues par ffmpeg pour
-  la reprise N (un élément est terminé quand il y apparaît) ;
+- videos/<video>/<variante>/index-rN.m3u8, audio/blocs-rN.csv, original/morceaux-rN.csv : listes
+  tenues par ffmpeg pour la reprise N (un élément est terminé quand il y apparaît ; bornes depuis
+  le début de la reprise) ;
 - videos/<video>/ffmpeg-rN.log : erreurs de ffmpeg pour la reprise N.
 
 Le découpeur, le transcripteur et l'envoyeur tournent dans le même conteneur (décision du
@@ -53,7 +55,8 @@ BLOC_AUDIO_S = 30
 SILENCE_SOURCE_S = 10
 # Segments 480p d'avance sur l'original au-delà desquels sa sortie est jugée en panne.
 RETARD_ORIGINAL_MAX = 3
-FILES = ("a-envoyer", "a-transcrire", "envoye")
+# Files où un descripteur publié peut se trouver ; originaux/ : morceaux de l'original.
+FILES = ("a-envoyer", "a-transcrire", "envoye", "originaux")
 
 _EXTINF = re.compile(r"^#EXTINF:([0-9.]+)")
 _NUMERO = re.compile(r"_(\d+)\.(?:ts|wav)$")
@@ -126,7 +129,8 @@ def entree_ffmpeg(cfg: ConfigDecoupeur, audio: bool) -> Entree:
 
 
 def commande_ffmpeg(
-    cfg: ConfigDecoupeur, entree: Entree, dossier: Path, reprise: int, segment: int, bloc: int
+    cfg: ConfigDecoupeur, entree: Entree, dossier: Path, reprise: int, segment: int, bloc: int,
+    original: int = 0,
 ) -> list[str]:
     """Un seul ffmpeg, un seul décodage, trois sorties (quatre avec l'original)."""
     filtre = (f"[{entree.video}]split=2[a][b];"
@@ -162,17 +166,19 @@ def commande_ffmpeg(
         # 4e sortie (D1, D4 ; décision du 2026-12-16) : l'original recopié sans réencodage, en
         # morceaux d'environ 6 s coupés sur les images clés de la source. Même horloge que les
         # autres sorties : la liste CSV donne les bornes de chaque morceau depuis le début de la
-        # reprise. Noms propres à la reprise : rien n'est écrasé après une relance de ffmpeg.
+        # reprise. Numéros continus d'une reprise à l'autre (prochain_original, #89) : rien n'est
+        # écrasé après une relance de ffmpeg.
         # La mire n'a pas d'original (images générées, aucun flux encodé à recopier).
         cmd += ["-map", entree.video]
         if entree.audio:
             cmd += ["-map", entree.audio]
         cmd += [
             "-c", "copy",
-            "-f", "segment", "-segment_time", str(SEGMENT_S), "-segment_format", "mpegts",
+            "-f", "segment", "-segment_time", str(SEGMENT_S),
+            "-segment_start_number", str(original), "-segment_format", "mpegts",
             "-segment_list", str(dossier / "original" / f"morceaux-r{reprise}.csv"),
             "-segment_list_type", "csv",
-            str(dossier / "original" / f"orig_r{reprise}_%06d.ts"),
+            str(dossier / "original" / "orig_%06d.ts"),
         ]
     return cmd
 
@@ -273,13 +279,20 @@ class Decoupeur:
     def _publier_element(
         self, type_: str, variante: str, fichier: Path, reprise: Reprise, debut_s: float,
         duree_s: float, file: str,
-    ) -> int | None:
-        """Dépose le descripteur s'il n'existe pas encore ; renvoie le numéro de l'élément."""
+    ) -> tuple[int, bool]:
+        """Dépose le descripteur s'il n'existe pas encore.
+
+        Renvoie le numéro de l'élément et s'il vient d'être publié. Le numéro sert aux compteurs
+        même pour un élément déjà publié : un arrêt brutal entre le dépôt du descripteur et
+        l'écriture de etat.json ne doit pas faire réutiliser un numéro.
+        """
         assert self.video is not None  # noqa: S101
         numero = int(_NUMERO.search(fichier.name).group(1))
         cle = EventId(self.cfg.node, self.video.video, numero, variante).key()
         if self._deja_publie(cle.replace("/", "__") + ".json"):
-            return None
+            return numero, False
+        if not fichier.exists():  # déjà traité et supprimé par le buffer (D4), descripteur compris
+            return numero, False
         self._deposer(Descripteur(
             type=type_, cle=cle, node=self.cfg.node, video=self.video.video, numero=numero,
             variante=variante, reprise=reprise.reprise,
@@ -287,29 +300,37 @@ class Decoupeur:
             octets=fichier.stat().st_size, sha256=sha256(fichier),
             debut_s=round(debut_s, 3), duree_s=round(duree_s, 3), produit=utc_now(),
         ), file)
-        return numero
+        return numero, True
 
     def scruter(self, reprise: Reprise) -> int:
-        """Publie les segments et blocs terminés de la reprise ; renvoie le nombre publié."""
+        """Publie les segments, blocs et morceaux d'original terminés ; renvoie le nombre publié."""
         publies = 0
         r = reprise.reprise
+        avant = self.etat.model_copy(deep=True)
         for variante in PLAFONDS_KBITS:
             position = reprise.decalage_s
             for nom, duree in lire_liste_hls(self.dossier / variante / f"index-r{r}.m3u8"):
-                numero = self._publier_element("segment", variante, self.dossier / variante / nom,
-                                               reprise, position, duree, "a-envoyer")
+                numero, publie = self._publier_element(
+                    "segment", variante, self.dossier / variante / nom, reprise, position, duree,
+                    "a-envoyer")
                 position += duree
-                if numero is not None:
-                    publies += 1
-                    self.etat.prochain_segment = max(self.etat.prochain_segment, numero + 1)
-                    self.etat.fin_s = max(self.etat.fin_s, round(position, 3))
+                publies += publie
+                self.etat.prochain_segment = max(self.etat.prochain_segment, numero + 1)
+                self.etat.fin_s = max(self.etat.fin_s, round(position, 3))
         for nom, debut, fin in lire_liste_blocs(self.dossier / "audio" / f"blocs-r{r}.csv"):
-            numero = self._publier_element("audio", "audio", self.dossier / "audio" / nom, reprise,
-                                           reprise.decalage_s + debut, fin - debut, "a-transcrire")
-            if numero is not None:
-                publies += 1
-                self.etat.prochain_bloc = max(self.etat.prochain_bloc, numero + 1)
-        if publies:
+            numero, publie = self._publier_element(
+                "audio", "audio", self.dossier / "audio" / nom, reprise,
+                reprise.decalage_s + debut, fin - debut, "a-transcrire")
+            publies += publie
+            self.etat.prochain_bloc = max(self.etat.prochain_bloc, numero + 1)
+        original = self.dossier / "original"
+        for nom, debut, fin in lire_liste_blocs(original / f"morceaux-r{r}.csv"):
+            numero, publie = self._publier_element(
+                "original", "original", original / nom, reprise, reprise.decalage_s + debut,
+                fin - debut, "originaux")
+            publies += publie
+            self.etat.prochain_original = max(self.etat.prochain_original, numero + 1)
+        if self.etat != avant:
             self._enregistrer_etat()
         self._surveiller_original(r)
         return publies
@@ -343,7 +364,7 @@ class Decoupeur:
         reprise = Reprise(
             reprise=len(self.etat.reprises), lancee=lancee,
             premier_segment=self.etat.prochain_segment, premier_bloc=self.etat.prochain_bloc,
-            decalage_s=round(decalage, 3),
+            premier_original=self.etat.prochain_original, decalage_s=round(decalage, 3),
         )
         self.etat.reprises.append(reprise)
         self._enregistrer_etat()
@@ -371,10 +392,12 @@ class Decoupeur:
         (self.dossier / "original").mkdir(exist_ok=True)
         entree = entree_ffmpeg(self.cfg, audio and self.video.audio)
         cmd = commande_ffmpeg(self.cfg, entree, self.dossier, reprise.reprise,
-                              reprise.premier_segment, reprise.premier_bloc)
+                              reprise.premier_segment, reprise.premier_bloc,
+                              reprise.premier_original)
         log.info("lancement de ffmpeg", extra={
             "video": self.video.video, "reprise": reprise.reprise,
             "premier_segment": reprise.premier_segment, "premier_bloc": reprise.premier_bloc,
+            "premier_original": reprise.premier_original,
         })
         with open(self.dossier / f"ffmpeg-r{reprise.reprise}.log", "wb") as erreurs:
             ffmpeg = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=erreurs)  # noqa: S603
