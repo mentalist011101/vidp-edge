@@ -1,0 +1,36 @@
+# Témoin hors décision (P1) : déploiement ordinaire, sans tolérance écrite, sur un Edge donné.
+# Kubernetes lui ajoute d'office les tolérances unreachable/not-ready de 300 s : éviction attendue
+# après ~5 min de coupure. __AGENT__ est remplacé par banc.py par le nom du nœud.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: temoin-__AGENT__
+  namespace: vidp-banc
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: temoin, edge: __AGENT__}
+  template:
+    metadata:
+      labels: {app: temoin, edge: __AGENT__}
+    spec:
+      nodeSelector:
+        kubernetes.io/hostname: __AGENT__
+      containers:
+        - name: producteur
+          image: python:3.12-alpine@sha256:bc21b0346f531d55bcf3759f1f03df668fa0f0ba6bb1f5fa50f395f9dd680ea7
+          imagePullPolicy: IfNotPresent
+          command: ["python", "-u", "/app/producteur.py"]
+          env:
+            - {name: DOSSIER, value: /data}
+            - {name: ROLE, value: temoin}
+            - name: POD_UID
+              valueFrom: {fieldRef: {fieldPath: metadata.uid}}
+          volumeMounts:
+            - {name: app, mountPath: /app}
+            - {name: data, mountPath: /data}
+      volumes:
+        - name: app
+          configMap: {name: producteur}
+        - name: data
+          hostPath: {path: /var/lib/vidp-banc/temoin, type: DirectoryOrCreate}
