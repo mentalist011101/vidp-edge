@@ -123,7 +123,7 @@ def entree_ffmpeg(cfg: ConfigDecoupeur, audio: bool) -> Entree:
 def commande_ffmpeg(
     cfg: ConfigDecoupeur, entree: Entree, dossier: Path, reprise: int, segment: int, bloc: int
 ) -> list[str]:
-    """Un seul ffmpeg, un seul décodage, trois sorties ; numéros de départ imposés."""
+    """Un seul ffmpeg, un seul décodage, trois sorties (quatre avec l'original)."""
     filtre = (f"[{entree.video}]split=2[a][b];"
               "[a]scale=-2:360[v360p];[b]scale=-2:480[v480p]")
     cmd = [cfg.ffmpeg, "-nostdin", "-hide_banner", "-loglevel", "error", "-y",
@@ -152,6 +152,22 @@ def commande_ffmpeg(
             "-segment_list", str(dossier / "audio" / f"blocs-r{reprise}.csv"),
             "-segment_list_type", "csv",
             str(dossier / "audio" / "blk_%06d.wav"),
+        ]
+    if not _est_mire(cfg.source):
+        # 4e sortie (D1, D4 ; décision du 2026-12-16) : l'original recopié sans réencodage, en
+        # morceaux d'environ 6 s coupés sur les images clés de la source. Même horloge que les
+        # autres sorties : la liste CSV donne les bornes de chaque morceau depuis le début de la
+        # reprise. Noms propres à la reprise : rien n'est écrasé après une relance de ffmpeg.
+        # La mire n'a pas d'original (images générées, aucun flux encodé à recopier).
+        cmd += ["-map", entree.video]
+        if entree.audio:
+            cmd += ["-map", entree.audio]
+        cmd += [
+            "-c", "copy",
+            "-f", "segment", "-segment_time", str(SEGMENT_S), "-segment_format", "mpegts",
+            "-segment_list", str(dossier / "original" / f"morceaux-r{reprise}.csv"),
+            "-segment_list_type", "csv",
+            str(dossier / "original" / f"orig_r{reprise}_%06d.ts"),
         ]
     return cmd
 
@@ -324,6 +340,9 @@ class Decoupeur:
         for ancienne in self.etat.reprises:  # éléments terminés juste avant un arrêt brutal
             self.scruter(ancienne)
         reprise = self._nouvelle_reprise()
+        # Dossier de l'original, créé à chaque reprise : une vidéo commencée avant la 4e sortie
+        # (état repris après une mise à jour) ne l'a pas encore.
+        (self.dossier / "original").mkdir(exist_ok=True)
         entree = entree_ffmpeg(self.cfg, audio and self.video.audio)
         cmd = commande_ffmpeg(self.cfg, entree, self.dossier, reprise.reprise,
                               reprise.premier_segment, reprise.premier_bloc)
