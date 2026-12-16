@@ -195,18 +195,36 @@ def test_pas_d_original_pour_la_mire(deux_reprises: Path) -> None:
     assert not list((video / "original").iterdir())
 
 
-def test_panne_de_l_original_sans_arret_du_direct(tmp_path: Path, source_fichier: Path) -> None:
-    """Sortie de l'original en panne (dossier disparu) : le 360p et le 480p vont au bout."""
+def test_panne_de_l_original_puis_reprise_du_direct(tmp_path: Path,
+                                                   source_fichier: Path) -> None:
+    """Sortie de l'original en panne (dossier disparu) : le direct repart, sans trou.
+
+    Selon la version, ffmpeg continue les autres sorties (6.1) ou s'arrête entièrement (8.x) ;
+    dans le second cas, le découpeur le relance (nouvelle reprise, dossier recréé). Ce test
+    vérifie ce que le découpeur garantit dans les deux cas.
+    """
     decoupeur = Decoupeur(ConfigDecoupeur(
         node="edge-a", flux="cam1", titre="Caméra 1", source=str(source_fichier),
-        racine=tmp_path, temps_reel=True, scrutation_s=0.1))
-    fil = threading.Thread(target=decoupeur.executer_reprise)
+        racine=tmp_path, temps_reel=True, scrutation_s=0.1, attente_max_s=1))
+    arret = threading.Event()
+    fil = threading.Thread(target=decoupeur.executer, args=(arret,))
     fil.start()
-    limite = time.monotonic() + 30
-    while not list((tmp_path / "videos").glob("*/original/orig_r0_000001.ts")):
-        assert time.monotonic() < limite, "aucun morceau d'original"
-        time.sleep(0.1)
-    shutil.rmtree(next((tmp_path / "videos").iterdir()) / "original")
-    fil.join(timeout=40)
+    try:
+        limite = time.monotonic() + 30
+        while not list((tmp_path / "videos").glob("*/original/orig_r0_000001.ts")):
+            assert time.monotonic() < limite, "aucun morceau d'original"
+            time.sleep(0.1)
+        video = next((tmp_path / "videos").iterdir())
+        shutil.rmtree(video / "original")
+        panne = max((d.debut_s for d in elements(tmp_path, "segment", "480p")), default=0.0)
+        # Le direct doit encore produire au moins deux segments après la panne.
+        limite = time.monotonic() + 40
+        while sum(d.debut_s > panne for d in elements(tmp_path, "segment", "480p")) < 2:
+            assert time.monotonic() < limite, "le direct ne repart pas après la panne"
+            time.sleep(0.2)
+    finally:
+        arret.set()
+        fil.join(timeout=30)
     assert not fil.is_alive()
-    assert [d.numero for d in elements(tmp_path, "segment", "480p")] == [0, 1, 2, 3]
+    segments = elements(tmp_path, "segment", "480p")
+    assert [d.numero for d in segments] == list(range(len(segments)))
