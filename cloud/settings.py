@@ -18,7 +18,7 @@ class CloudSettings(BaseSettings):
     migrate_on_start: bool = True
     # Volume des segments et des listes HLS (F6).
     media_dir: Path = Path("/data/media")
-    # Taille maximale d'un segment reçu : au-delà, 413 (un segment de 6 s fait ~1 Mo, S0-4).
+    # Taille maximale d'un segment reçu ; au-delà : 422 trop_gros (segment de 6 s ≈ 1 Mo, S0-4).
     max_segment_octets: int = 20_000_000
     http_host: str = "0.0.0.0"  # noqa: S104  (écoute dans le conteneur)
     http_port: int = 8000

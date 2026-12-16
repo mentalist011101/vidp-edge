@@ -149,9 +149,12 @@ def test_segment_entete_manquant_422(client: TestClient) -> None:
     assert reponse.json()["erreur"] == "invalide"
 
 
-def test_segment_trop_gros_413(client: TestClient) -> None:
+def test_segment_trop_gros_422(client: TestClient) -> None:
+    """422 (pas 413) : l'envoyeur ne réessaie pas un 422, un segment trop gros le restera."""
     put_video(client)
-    assert put_segment(client, 0, b"x" * 100_001).status_code == 413
+    reponse = put_segment(client, 0, b"x" * 100_001)
+    assert reponse.status_code == 422
+    assert reponse.json()["erreur"] == "trop_gros"
 
 
 def test_segment_variante_non_declaree_422(client: TestClient) -> None:

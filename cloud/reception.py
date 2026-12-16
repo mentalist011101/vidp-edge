@@ -253,15 +253,19 @@ def recevoir_fin(ctx: Contexte, node: str, video: str, fin: Fin) -> JSONResponse
 
 
 async def lire_corps(request: Request, maximum: int) -> bytes:
-    """Corps de la requête, refusé (413) au-delà de `maximum` octets sans tout lire."""
+    """Corps de la requête, refusé au-delà de `maximum` octets sans tout lire.
+
+    422 et non 413 : le contrat (section 7) ne connaît que 422 pour un envoi invalide, et
+    l'envoyeur ne réessaie pas un 422 ; un 413 serait réessayé sans fin.
+    """
     longueur = request.headers.get("content-length")
     if longueur is not None and longueur.isdigit() and int(longueur) > maximum:
-        raise ErreurApi(413, "trop_gros", f"segment de plus de {maximum} octets")
+        raise ErreurApi(422, "trop_gros", f"segment de plus de {maximum} octets")
     morceaux, total = [], 0
     async for morceau in request.stream():
         total += len(morceau)
         if total > maximum:
-            raise ErreurApi(413, "trop_gros", f"segment de plus de {maximum} octets")
+            raise ErreurApi(422, "trop_gros", f"segment de plus de {maximum} octets")
         morceaux.append(morceau)
     if total == 0:
         raise ErreurApi(422, "corps_vide", "segment vide")

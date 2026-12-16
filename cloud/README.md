@@ -21,7 +21,7 @@ Décisions : D3, D5, D9, D11 ; contrat : [`docs/INTERFACES.md`](../docs/INTERFAC
 | `CLOUD_DATABASE_URL` | aucune | Base PostgreSQL ; absente : pas prêt, réception en 503 |
 | `CLOUD_MIGRATE_ON_START` | `true` | Applique les migrations manquantes au démarrage |
 | `CLOUD_MEDIA_DIR` | `/data/media` | Volume des segments et des listes HLS |
-| `CLOUD_MAX_SEGMENT_OCTETS` | `20000000` | Taille maximale d'un segment reçu (413 au-delà) |
+| `CLOUD_MAX_SEGMENT_OCTETS` | `20000000` | Taille maximale d'un segment reçu (422 `trop_gros` au-delà) |
 | `CLOUD_DB_POOL_MAX` | `8` | Connexions PostgreSQL ouvertes au plus |
 
 ## Base de données
