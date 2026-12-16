@@ -30,6 +30,10 @@ Décisions : D1, D3, D4, D5, D7 (voir `docs/JOURNAL.md`). Contrat entre les bloc
 
 Un seul ffmpeg par flux : segments HLS de 6 s en 360p et 480p (image clé toutes les 2 s, débit plafonné), blocs audio WAV 16 kHz mono de 30 s, et un descripteur JSON par élément terminé dans `a-envoyer/` ou `a-transcrire/`. Si ffmpeg s'arrête (coupure de la caméra, plantage), il est relancé avec une attente croissante ; la vidéo reste la même et la numérotation continue (nouvelle « reprise »). Après un redémarrage du conteneur, le découpeur reprend la vidéo en cours grâce à `flux/<flux>.json` et `etat.json`.
 
+**Original** (D1, D4 ; décision du 2026-12-16) : le même ffmpeg recopie aussi la source sans la réencoder (`-c copy`), en morceaux d'environ 6 s coupés sur ses images clés : `videos/<video>/original/orig_rN_NNNNNN.ts`, avec leurs bornes dans `original/morceaux-rN.csv` (secondes depuis le début de la reprise N, même horloge que les segments). Les bornes des morceaux suivent les images clés de la caméra, pas celles des segments (en direct, décalage constaté d'environ 1 s, selon le moment où l'Edge se branche) : pour rattraper un segment, on prend les morceaux qui couvrent son intervalle. Une recopie ne décode rien, donc ne coûte presque pas de CPU ; le disque suit le débit de la caméra. Pas d'original pour la mire. Ces fichiers n'ont pas encore de descripteur (contrat à compléter) ; leur protection et leur suppression relèvent du buffer (S2-3).
+
+Si la sortie de l'original tombe en panne (disque plein, dossier disparu), le ffmpeg des tests (6.1) continue le 360p, le 480p et l'audio, et ne signale l'erreur qu'à son arrêt (code non nul, journalisé). L'original manque alors jusqu'à la prochaine reprise. Comportement non vérifié avec le ffmpeg de l'image (Debian bookworm, 5.1).
+
 Essai rapide hors conteneur (ffmpeg installé) :
 
 ```

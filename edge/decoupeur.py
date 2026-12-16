@@ -1,9 +1,12 @@
-"""Découpeur de l'Edge (B2, tâche S1-2) : un seul ffmpeg, trois sorties (S1-a).
+"""Découpeur de l'Edge (B2, tâche S1-2) : un seul ffmpeg, trois sorties (S1-a), plus l'original.
 
 Entrée : la caméra simulée (RTSP par TCP), un fichier vidéo, ou une mire de test.
 Sorties dans le volume de l'Edge (docs/INTERFACES.md, section 5) :
 - segments HLS de 6 s en 360p et 480p, image clé toutes les 2 s, débit plafonné (S0-4) ;
 - blocs audio WAV 16 kHz mono de 30 s ;
+- l'original (D1, D4 ; décision du 2026-12-16), recopié sans réencodage en morceaux d'environ
+  6 s : videos/<video>/original/orig_rN_*.ts et la liste morceaux-rN.csv (bornes depuis le
+  début de la reprise N). Pas de descripteur tant que le contrat ne décrit pas les originaux ;
 - un descripteur JSON par élément terminé : a-envoyer/ (vidéo, segments) et a-transcrire/ (audio).
 
 Numérotation (D3, décision du 2026-12-11) : une coupure de la caméra ne crée pas de nouvelle
