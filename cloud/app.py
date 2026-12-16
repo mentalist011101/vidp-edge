@@ -1,11 +1,26 @@
-"""Application HTTP du Cloud : pour l'instant, seulement les points de santé."""
+"""Application HTTP du Cloud : santé, réception des Edge (F4) et fichiers HLS (F6)."""
 
 from __future__ import annotations
 
-from fastapi import FastAPI
+import mimetypes
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
+
+from cloud.db import ouvrir_reserve
+from cloud.reception import Contexte, ErreurApi, reception_router
 from cloud.settings import CloudSettings
+from cloud.stockage import Stockage
 from common.health import Readiness, health_router
+
+# Types servis sous /media : sans cela, certains systèmes donnent à .ts le type d'un fichier
+# de traduction Qt (text/vnd.trolltech.linguist).
+mimetypes.add_type("application/vnd.apple.mpegurl", ".m3u8")
+mimetypes.add_type("video/mp2t", ".ts")
 
 
 def database_ready(settings: CloudSettings) -> Readiness:
@@ -23,6 +38,36 @@ def database_ready(settings: CloudSettings) -> Readiness:
 
 
 def create_app(settings: CloudSettings) -> FastAPI:
-    app = FastAPI(title="VidP-Edge — Cloud", docs_url=None, redoc_url=None)
+    ctx = Contexte(reserve=None, stockage=Stockage(settings.media_dir),
+                   max_segment_octets=settings.max_segment_octets)
+
+    @asynccontextmanager
+    async def cycle_de_vie(_: FastAPI) -> AsyncIterator[None]:
+        if settings.database_url:
+            ctx.reserve = ouvrir_reserve(settings.database_url, settings.db_pool_max)
+        try:
+            yield
+        finally:
+            if ctx.reserve is not None:
+                ctx.reserve.close()
+
+    # /docs : documentation OpenAPI générée, qui fait foi pour le front (INTERFACES.md, 8).
+    app = FastAPI(title="VidP-Edge — Cloud", redoc_url=None, lifespan=cycle_de_vie)
+
+    @app.exception_handler(ErreurApi)
+    async def erreur_api(_: Request, exc: ErreurApi) -> JSONResponse:
+        return exc.reponse()
+
+    @app.exception_handler(RequestValidationError)
+    async def requete_invalide(_: Request, exc: RequestValidationError) -> JSONResponse:
+        # Même forme que les autres erreurs du contrat : {"erreur": …, "detail": …}.
+        details = "; ".join(
+            f"{'.'.join(str(x) for x in e['loc'])} : {e['msg']}" for e in exc.errors()
+        )
+        return ErreurApi(422, "invalide", details).reponse()
+
     app.include_router(health_router(lambda: database_ready(settings)))
+    app.include_router(reception_router(ctx))
+    # En développement, FastAPI sert les listes et les segments ; Nginx plus tard (D11).
+    app.mount("/media", StaticFiles(directory=settings.media_dir, check_dir=False), name="media")
     return app
