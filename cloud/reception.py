@@ -104,7 +104,8 @@ def conflit(event: EventId) -> ErreurApi:
     return ErreurApi(409, "conflit", f"{event.key()} déjà reçu avec un autre contenu")
 
 
-def _reserve(ctx: Contexte) -> ConnectionPool:
+def exiger_reserve(ctx: Contexte) -> ConnectionPool:
+    """La réserve de connexions, ou 503 si la base n'est pas configurée."""
     if ctx.reserve is None:
         raise ErreurApi(503, "base_indisponible", "CLOUD_DATABASE_URL non définie")
     return ctx.reserve
@@ -147,7 +148,7 @@ def recevoir_video(ctx: Contexte, node: str, video: str, meta: VideoMeta) -> JSO
     if (meta.node, meta.video) != (node, video):
         raise ErreurApi(422, "cle_incoherente", "node ou video du corps ≠ adresse")
     empreinte = empreinte_json(meta)
-    with _reserve(ctx).connection() as conn, conn.transaction():
+    with exiger_reserve(ctx).connection() as conn, conn.transaction():
         ligne = conn.execute(
             "INSERT INTO videos (node, video, titre, mode, debut, segment_s, bloc_audio_s,"
             " variantes, audio, empreinte, recu)"
@@ -174,7 +175,7 @@ def recevoir_segment(ctx: Contexte, node: str, video: str, variante: str, numero
     event = EventId(node, video, numero, variante)
     if hashlib.sha256(corps).hexdigest() != entetes.sha256:
         raise ErreurApi(422, "empreinte_incorrecte", "X-VidP-Sha256 ne correspond pas au corps")
-    with _reserve(ctx).connection() as conn, conn.transaction():
+    with exiger_reserve(ctx).connection() as conn, conn.transaction():
         ligne = _verrouiller_video(conn, node, video)
         if variante not in ligne["variantes"]:
             raise ErreurApi(422, "variante_non_declaree", f"{variante} absente de video.json")
@@ -204,7 +205,7 @@ def recevoir_sous_titres(ctx: Contexte, node: str, video: str, bloc: int,
     if (st.node, st.video, st.bloc) != (node, video, bloc):
         raise ErreurApi(422, "cle_incoherente", "node, video ou bloc du corps ≠ adresse")
     empreinte = empreinte_json(st)
-    with _reserve(ctx).connection() as conn, conn.transaction():
+    with exiger_reserve(ctx).connection() as conn, conn.transaction():
         video_id = conn.execute(
             "SELECT id FROM videos WHERE node = %s AND video = %s", (node, video)
         ).fetchone()
@@ -234,7 +235,7 @@ def recevoir_sous_titres(ctx: Contexte, node: str, video: str, bloc: int,
 
 def recevoir_fin(ctx: Contexte, node: str, video: str, fin: Fin) -> JSONResponse:
     event = EventId(node, video)
-    with _reserve(ctx).connection() as conn, conn.transaction():
+    with exiger_reserve(ctx).connection() as conn, conn.transaction():
         ligne = _verrouiller_video(conn, node, video)
         if ligne["fin_dernier_segment"] is not None:
             if (ligne["fin_dernier_segment"], ligne["fin_produit"]) != (

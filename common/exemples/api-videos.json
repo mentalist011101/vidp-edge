@@ -1,0 +1,12 @@
+[
+  {
+    "id": "edge-a/cam1-20261214-090000",
+    "titre": "Caméra 1",
+    "site": "edge-a",
+    "etat": "en_cours",
+    "debut": "2026-12-14T09:00:00.000Z",
+    "duree_s": null,
+    "retard_s": 7.4,
+    "langue": "fr"
+  }
+]

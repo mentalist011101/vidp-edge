@@ -1,4 +1,4 @@
-"""Application HTTP du Cloud : santé, réception des Edge (F4) et fichiers HLS (F6)."""
+"""Application HTTP du Cloud : santé, réception (F4), lecture (F5) et fichiers HLS (F6)."""
 
 from __future__ import annotations
 
@@ -8,10 +8,12 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from cloud.db import ouvrir_reserve
+from cloud.lecture import lecture_router
 from cloud.reception import Contexte, ErreurApi, reception_router
 from cloud.settings import CloudSettings
 from cloud.stockage import Stockage
@@ -68,6 +70,13 @@ def create_app(settings: CloudSettings) -> FastAPI:
 
     app.include_router(health_router(lambda: database_ready(settings)))
     app.include_router(reception_router(ctx))
+    app.include_router(lecture_router(ctx))
+    if settings.origines_cors():
+        # CORS : le navigateur n'autorise une page d'une autre origine (ici le serveur de
+        # développement du front) à lire les réponses que si le serveur l'accepte par ces
+        # en-têtes. Lecture seule : GET uniquement.
+        app.add_middleware(CORSMiddleware, allow_origins=settings.origines_cors(),
+                           allow_methods=["GET"], allow_headers=["*"])
     # En développement, FastAPI sert les listes et les segments ; Nginx plus tard (D11).
     app.mount("/media", StaticFiles(directory=settings.media_dir, check_dir=False), name="media")
     return app

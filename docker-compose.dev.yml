@@ -44,6 +44,7 @@ services:
     environment:
       CLOUD_DATABASE_URL: postgresql://vidp@postgres:5432/vidp
       CLOUD_MEDIA_DIR: /data/media
+      CLOUD_CORS_ORIGINS: http://localhost:5173   # serveur de développement du front React
     volumes:
       - cloud-media:/data/media   # segments et listes HLS (F6)
     ports: ["8001:8000"]
