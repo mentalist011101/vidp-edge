@@ -45,6 +45,9 @@ PLAFONDS_KBITS = {"360p": 800, "480p": 1500}  # débit vidéo maximal par varian
 SEGMENT_S = 6
 IMAGE_CLE_S = 2
 BLOC_AUDIO_S = 30
+# Caméra muette (coupure réseau sans fermeture de la connexion TCP) : sans délai, ffmpeg attend
+# sans fin ; avec lui, il s'arrête au bout de ce temps et le découpeur ouvre une reprise.
+SILENCE_SOURCE_S = 10
 FILES = ("a-envoyer", "a-transcrire", "envoye")
 
 _EXTINF = re.compile(r"^#EXTINF:([0-9.]+)")
@@ -84,11 +87,16 @@ def _est_mire(source: str) -> bool:
     return source == "mire" or source.startswith("mire:")
 
 
+def _options_rtsp() -> list[str]:
+    """RTSP par TCP (S1-a) ; -timeout en microsecondes, pour chaque lecture sur la connexion."""
+    return ["-rtsp_transport", "tcp", "-timeout", str(SILENCE_SOURCE_S * 1_000_000)]
+
+
 def source_a_du_son(cfg: ConfigDecoupeur, timeout_s: float = 15) -> bool:
     """Interroge la source avec ffprobe ; lève une exception si elle est injoignable."""
     if _est_mire(cfg.source):
         return True
-    transport = ["-rtsp_transport", "tcp"] if cfg.source.startswith("rtsp://") else []
+    transport = _options_rtsp() if cfg.source.startswith("rtsp://") else []
     sortie = subprocess.run(  # noqa: S603 (liste d'arguments, sans shell)
         [cfg.ffprobe, "-v", "error", *transport, "-select_streams", "a",
          "-show_entries", "stream=index", "-of", "csv=p=0", cfg.source],
@@ -108,7 +116,7 @@ def entree_ffmpeg(cfg: ConfigDecoupeur, audio: bool) -> Entree:
             "0:v", "1:a",
         )
     if cfg.source.startswith("rtsp://"):
-        return Entree(["-rtsp_transport", "tcp", "-i", cfg.source], "0:v", "0:a" if audio else None)
+        return Entree([*_options_rtsp(), "-i", cfg.source], "0:v", "0:a" if audio else None)
     return Entree([*vitesse, "-i", cfg.source], "0:v", "0:a" if audio else None)
 
 

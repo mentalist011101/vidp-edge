@@ -279,7 +279,7 @@ Limite assumée : changement de langue au milieu d'un bloc → langue dominante 
 | Point | Décision | Options écartées | Raison |
 |---|---|---|---|
 | Protocole | HTTP, à l'initiative de l'Edge | Broker MQTT/NATS ; mixte | Un broker ne remplace pas le buffer ; un composant de moins ; MQTT non exigé |
-| Déduplication | Identifiant unique par envoi (nœud, vidéo, segment, résolution) ; le Cloud répond « déjà reçu » | — | Cas de la confirmation perdue |
+| Déduplication | Identifiant unique par envoi (nœud, vidéo, segment, variante) ; le Cloud répond « déjà reçu ». **Nom du 4e champ (2026-12-15, décision de Luciano)** : `variante` (`360p`, `480p`, `st` pour les sous-titres), comme dans les chemins de l'API ([INTERFACES.md](INTERFACES.md), section 3) | — ; pour le nom : garder « résolution », inexact pour les sous-titres | Cas de la confirmation perdue |
 | Numérotation (2026-12-11) | Décision de Luciano : une coupure de la caméra ou un redémarrage de ffmpeg ne crée pas de nouvelle vidéo ; segments et blocs audio gardent dans la vidéo une numérotation continue qui ne revient jamais en arrière ; chaque redémarrage ouvre une « reprise » numérotée, que le Cloud marque d'une discontinuité dans les listes HLS. Détail : [INTERFACES.md](INTERFACES.md), section 3 | Nouvelle vidéo à chaque redémarrage de ffmpeg (numéros repartant de 0) | L'identifiant d'envoi reste unique, coupures comprises, et la lecture continue d'une seule vidéo |
 | Sortie du buffer | Après confirmation du Cloud seulement | Supprimer à l'envoi | Zéro perte |
 | Échecs | Délai d'attente, nouvelles tentatives avec backoff exponentiel plafonné | Réessai immédiat | Ne pas surcharger un Cloud en difficulté |
