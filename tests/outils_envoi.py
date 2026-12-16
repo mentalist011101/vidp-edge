@@ -7,8 +7,11 @@ encore reçue. Partagé par tests/test_envoyeur.py, tests/test_buffer.py et les 
 
 from __future__ import annotations
 
+import argparse
+import hashlib
 import json
 import threading
+import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -35,7 +38,28 @@ class FauxCloud:
     journal: list[tuple[str, int]] = field(default_factory=list)  # (chemin, code)
     entetes: dict[str, dict[str, str]] = field(default_factory=dict)
     compteur: int = 0
+    latence_s: float = 0.0  # temps de traitement simulé de chaque requête
+    # Chemins reçus et enregistrés, mais dont la réponse est perdue (connexion coupée), une fois.
+    perdre_reponse: set[str] = field(default_factory=set)
+    tout_fermer: bool = False  # chaque requête : connexion coupée sans traitement ni réponse
+    en_cours: int = 0
+    max_simultanes: int = 0  # plus grand nombre de requêtes traitées en même temps
     verrou: threading.Lock = field(default_factory=threading.Lock)
+
+    def refuser_connexion(self, chemin: str) -> bool:
+        """Vrai si la requête n'est pas traitée (lien coupé) : code 0 dans le journal."""
+        with self.verrou:
+            if self.tout_fermer:
+                self.journal.append((chemin, 0))
+            return self.tout_fermer
+
+    def taire_reponse(self, chemin: str) -> bool:
+        """Vrai (une fois par chemin) si la réponse doit être perdue après traitement."""
+        with self.verrou:
+            if chemin in self.perdre_reponse:
+                self.perdre_reponse.discard(chemin)
+                return True
+            return False
 
     def repondre(self, chemin: str, corps: bytes, entetes: dict[str, str]) -> int:
         with self.verrou:
@@ -64,18 +88,44 @@ def _video_de(chemin: str) -> str:
     return f"/api/v1/videos/{node}/{video}"
 
 
-@contextmanager
-def faux_cloud(etat: FauxCloud | None = None, hote: str = "127.0.0.1",
-               port: int = 0) -> Iterator[tuple[FauxCloud, str]]:
-    """Lance le faux Cloud dans un fil ; donne son état et son adresse."""
-    etat = etat or FauxCloud()
+def serveur_http(etat: FauxCloud, hote: str = "127.0.0.1", port: int = 0) -> ThreadingHTTPServer:
+    """Serveur HTTP du faux Cloud. GET /__etat : journal et empreintes reçues, en JSON."""
 
     class Gestionnaire(BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"  # connexions gardées ouvertes, comme un vrai serveur
+
         def do_PUT(self) -> None:  # noqa: N802 (nom imposé par http.server)
             corps = self.rfile.read(int(self.headers["Content-Length"]))
-            code = etat.repondre(self.path, corps, dict(self.headers))
-            reponse = json.dumps({"cle": self.path, "statut": {201: "cree", 200: "deja_recu"}
-                                  .get(code, "erreur")}).encode()
+            with etat.verrou:
+                etat.en_cours += 1
+                etat.max_simultanes = max(etat.max_simultanes, etat.en_cours)
+            try:
+                if etat.latence_s:
+                    time.sleep(etat.latence_s)
+                if etat.refuser_connexion(self.path):
+                    self.close_connection = True  # fermée sans traitement ni réponse
+                    return
+                code = etat.repondre(self.path, corps, dict(self.headers))
+                if etat.taire_reponse(self.path):
+                    self.close_connection = True  # reçu, mais la confirmation se perd
+                    return
+            finally:
+                with etat.verrou:
+                    etat.en_cours -= 1
+            self._json(code, {"cle": self.path, "statut": {201: "cree", 200: "deja_recu"}
+                              .get(code, "erreur")})
+
+        def do_GET(self) -> None:  # noqa: N802
+            if self.path != "/__etat":
+                self._json(404, {"erreur": "inconnu"})
+                return
+            with etat.verrou:
+                self._json(200, {"journal": etat.journal,
+                                 "recus": {p: hashlib.sha256(c).hexdigest()
+                                           for p, c in etat.recus.items()}})
+
+        def _json(self, code: int, donnees: object) -> None:
+            reponse = json.dumps(donnees).encode()
             self.send_response(code)
             self.send_header("Content-Length", str(len(reponse)))
             self.end_headers()
@@ -84,7 +134,15 @@ def faux_cloud(etat: FauxCloud | None = None, hote: str = "127.0.0.1",
         def log_message(self, *args: object) -> None:
             pass
 
-    serveur = ThreadingHTTPServer((hote, port), Gestionnaire)
+    return ThreadingHTTPServer((hote, port), Gestionnaire)
+
+
+@contextmanager
+def faux_cloud(etat: FauxCloud | None = None, hote: str = "127.0.0.1",
+               port: int = 0) -> Iterator[tuple[FauxCloud, str]]:
+    """Lance le faux Cloud dans un fil ; donne son état et son adresse."""
+    etat = etat or FauxCloud()
+    serveur = serveur_http(etat, hote, port)
     fil = threading.Thread(target=serveur.serve_forever, args=(0.05,), daemon=True)
     fil.start()
     try:
@@ -142,3 +200,17 @@ def chemin(d: Descripteur) -> str:
     if d.type == "st":
         return f"/api/v1/sous-titres/{NODE}/{VIDEO}/{d.numero}"
     return f"/api/v1/segments/{NODE}/{VIDEO}/{d.variante}/{d.numero}"
+
+
+def main() -> None:
+    """Faux Cloud seul, pour un espace de noms réseau : python -m tests.outils_envoi --hote …"""
+    arguments = argparse.ArgumentParser(description=main.__doc__)
+    arguments.add_argument("--hote", default="127.0.0.1")
+    arguments.add_argument("--port", type=int, default=8000)
+    arguments.add_argument("--panne-tous-les", type=int, default=3)
+    a = arguments.parse_args()
+    serveur_http(FauxCloud(panne_tous_les=a.panne_tous_les), a.hote, a.port).serve_forever()
+
+
+if __name__ == "__main__":
+    main()

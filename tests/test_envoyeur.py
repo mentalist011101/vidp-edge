@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from edge.envoyeur import ConfigEnvoyeur, Envoyeur
+from edge.envoyeur import ConfigEnvoyeur, Envoyeur, Reponse, backoff
 from tests.outils_envoi import NODE, VIDEO, FauxCloud, chemin, deposer, deposer_tout, faux_cloud
 
 
@@ -25,8 +25,10 @@ def cloud() -> Iterator[tuple[FauxCloud, str]]:
 
 def envoyeur(racine: Path, url: str, **kw: float) -> Envoyeur:
     kw.setdefault("delai_requete_s", 2.0)
+    kw.setdefault("lien_base_s", 0.0)
+    kw.setdefault("alea", 0.0)
     return Envoyeur(ConfigEnvoyeur(racine=racine, cloud_url=url,
-                                   delai_nouvel_essai_s=kw.pop("delai", 0.0), **kw))
+                                   essai_base_s=kw.pop("delai", 0.0), **kw))
 
 
 def vider(e: Envoyeur, passes: int = 50) -> None:
@@ -62,7 +64,7 @@ def test_ordre_video_sous_titres_360p_480p(tmp_path: Path, cloud: tuple[FauxClou
     etat, url = cloud
     etat.panne_tous_les = 0
     deposer_tout(tmp_path, segments=3, blocs=3)
-    envoyeur(tmp_path, url).passe()
+    envoyeur(tmp_path, url, envois_simultanes=1).passe()  # un à la fois : ordre exact
     ordre = [p for p, _ in etat.journal]
     assert ordre == [
         f"/api/v1/videos/{NODE}/{VIDEO}",
@@ -219,3 +221,111 @@ def test_boucle_s_arrete(tmp_path: Path, cloud: tuple[FauxCloud, str]) -> None:
         arret.set()
         fil.join(timeout=5)
     assert not fil.is_alive()
+
+
+# --- Module d'envoi (S2-2) ------------------------------------------------------------------
+
+
+def test_backoff_double_jusqu_au_plafond() -> None:
+    assert [backoff(n, 1.0, 10.0) for n in range(1, 7)] == [1, 2, 4, 8, 10, 10]
+    for _ in range(200):
+        assert 0.8 <= backoff(1, 1.0, 10.0, alea=0.2) <= 1.2
+
+
+def test_ordre_respecte_avec_envois_simultanes(
+    tmp_path: Path, cloud: tuple[FauxCloud, str]
+) -> None:
+    """Deux envois en parallèle : chaque requête part au plus un rang plus tôt que dans l'ordre
+    d'envoi, la vidéo reste seule en tête, et aucun 404."""
+    etat, url = cloud
+    etat.panne_tous_les = 0
+    etat.latence_s = 0.05
+    deposer_tout(tmp_path, segments=3, blocs=3)
+    envoyeur(tmp_path, url, envois_simultanes=2).passe()
+    attendu = [
+        f"/api/v1/videos/{NODE}/{VIDEO}",
+        *(f"/api/v1/sous-titres/{NODE}/{VIDEO}/{n}" for n in (2, 1, 0)),
+        *(f"/api/v1/segments/{NODE}/{VIDEO}/360p/{n}" for n in range(3)),
+        *(f"/api/v1/segments/{NODE}/{VIDEO}/480p/{n}" for n in range(3)),
+    ]
+    ordre = [p for p, _ in etat.journal]
+    assert sorted(ordre) == sorted(attendu) and ordre[0] == attendu[0]
+    assert all(abs(ordre.index(p) - attendu.index(p)) <= 1 for p in attendu)
+    assert 404 not in [c for _, c in etat.journal]
+
+
+@pytest.mark.parametrize("simultanes", [1, 2, 3])
+def test_envois_simultanes_limites(
+    tmp_path: Path, cloud: tuple[FauxCloud, str], simultanes: int
+) -> None:
+    etat, url = cloud
+    etat.panne_tous_les = 0
+    etat.latence_s = 0.1
+    deposer_tout(tmp_path, segments=4, blocs=0)
+    vider(envoyeur(tmp_path, url, envois_simultanes=simultanes))
+    assert etat.max_simultanes == simultanes
+    assert len(etat.recus) == 9
+
+
+def test_connexion_reutilisee(tmp_path: Path, cloud: tuple[FauxCloud, str]) -> None:
+    etat, url = cloud
+    etat.panne_tous_les = 0
+    deposer_tout(tmp_path, segments=4, blocs=2)
+    e = envoyeur(tmp_path, url, envois_simultanes=2)
+    e.passe()
+    assert len(etat.recus) == 11
+    assert e.client.connexions_ouvertes <= 2  # une par fil d'envoi, pas une par requête
+
+
+def test_nouvelle_connexion_apres_confirmation_perdue(
+    tmp_path: Path, cloud: tuple[FauxCloud, str]
+) -> None:
+    """Le Cloud reçoit, la connexion est coupée avant la réponse : nouvelle connexion, rejeu,
+    200 « déjà reçu »."""
+    etat, url = cloud
+    etat.panne_tous_les = 0
+    video = deposer(tmp_path, "video")
+    etat.perdre_reponse.add(chemin(video))
+    e = envoyeur(tmp_path, url, envois_simultanes=1)
+    vider(e)
+    assert etat.codes(chemin(video)) == [201, 200]
+    assert e.client.connexions_ouvertes == 2
+    assert (tmp_path / "envoye" / video.nom_fichier()).exists()
+
+
+def test_lien_coupe_une_seule_sonde(tmp_path: Path, cloud: tuple[FauxCloud, str]) -> None:
+    """Cloud injoignable : un seul envoi tenté, puis plus rien jusqu'à la fin de l'attente du
+    lien ; au retour, une sonde à la fois, puis de nouveau tous les fils."""
+    etat, url = cloud
+    etat.panne_tous_les = 0
+    etat.tout_fermer = True
+    deposer_tout(tmp_path, segments=4, blocs=2)
+    e = envoyeur(tmp_path, url, envois_simultanes=3, lien_base_s=60, lien_plafond_s=120)
+    e.passe()
+    e.passe()
+    assert len(etat.journal) == 1  # une seule tentative, pas 3 en parallèle ni à chaque passe
+    assert e.lien_coupe and e.attente_lien_s() > 50
+    # Le lien revient (fin d'attente simulée) : une sonde seule, puis le reste.
+    etat.tout_fermer = False
+    e._lien_rouvert = 0.0
+    vider(e)
+    assert not e.lien_coupe
+    assert len(etat.recus) == 11
+    assert e.buffer.ligne(f"{NODE}__{VIDEO}__-__-.json")["essais"] == 2  # sans pénalité
+
+
+def test_backoff_par_element(tmp_path: Path, cloud: tuple[FauxCloud, str]) -> None:
+    import time
+
+    _, url = cloud
+    video = deposer(tmp_path, "video")
+    e = envoyeur(tmp_path, url, delai=10, essai_plafond_s=25)
+    e.a_envoyer()
+    nom = video.nom_fichier()
+    delais = []
+    for _ in range(3):
+        e.appliquer(nom, Reponse(video, 503, b"", 0, 1.0))
+        delais.append(round(e.buffer.ligne(nom)["prochain_essai"] - time.time()))
+    assert delais == [10, 20, 25]
+    assert not e.lien_coupe  # une erreur HTTP prouve que le lien marche
+

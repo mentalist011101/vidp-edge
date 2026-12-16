@@ -50,7 +50,20 @@ Parcourt `a-envoyer/` et envoie chaque élément au Cloud par un `PUT` adressé 
 | 409, 422 | erreur journalisée, pas de nouvel essai ; le descripteur reste dans `a-envoyer/` (rien n'est jeté) |
 | autre code, délai dépassé, Cloud injoignable | nouvel essai après 2 s |
 
-Le `PUT` est idempotent : si la confirmation se perd, le rejeu reçoit 200 « déjà reçu ». Encore simple : un envoi à la fois, délai fixe ; backoff exponentiel et envois simultanés en S2-2.
+Le `PUT` est idempotent : si la confirmation se perd, le rejeu reçoit 200 « déjà reçu ».
+
+Module d'envoi (S2-2) :
+
+| Mécanisme | Réglage (défaut) |
+|---|---|
+| Envois simultanés : des fils d'envoi ne font que le HTTP ; seul le fil de l'envoyeur écrit dans la base | `EDGE_ENVOIS_SIMULTANES` (2) |
+| Délai de connexion court, puis délai par opération réseau (un gros segment sur un lien lent n'est pas coupé tant qu'il progresse) | 3 s, 10 s |
+| Connexion réutilisée ; nouvelle connexion après toute erreur (S0-2) | — |
+| Backoff du lien : Cloud injoignable → plus d'envoi pendant 0,5 s, 1 s, 2 s… plafonné à 5 s, puis une seule requête « sonde » jusqu'au premier succès | 0,5 s → 5 s |
+| Backoff de l'élément : réponse non confirmée (5xx, 404…) → nouvel essai après 1 s, 2 s, 4 s… plafonné à 60 s | 1 s → 60 s |
+| Aléa de ±20 % sur chaque délai (deux Edge ne réessaient pas en même temps) | 20 % |
+
+Partage du débit direct / rattrapage : pas encore fait (en attente de décision).
 
 ## Buffer (S2-1)
 

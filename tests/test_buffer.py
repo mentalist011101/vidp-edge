@@ -152,7 +152,7 @@ import edge.buffer as buffer
 from edge.envoyeur import ConfigEnvoyeur, Envoyeur
 from tests.outils_envoi import deposer, deposer_tout
 
-racine, url, cas = Path(sys.argv[1]), sys.argv[2], sys.argv[3]
+racine, url, cas, simultanes = Path(sys.argv[1]), sys.argv[2], sys.argv[3], int(sys.argv[4])
 
 
 def tuer(*args, **kwargs):
@@ -193,14 +193,16 @@ elif cas == "entre_confirmation_et_deplacement":
     buffer._deplacer = apres(3, buffer._deplacer)
 elif cas == "reception_sans_confirmation":
     buffer.Buffer.confirmer = apres(3, buffer.Buffer.confirmer)
-Envoyeur(ConfigEnvoyeur(racine=racine, cloud_url=url, delai_nouvel_essai_s=0)).passe()
+Envoyeur(ConfigEnvoyeur(racine=racine, cloud_url=url, envois_simultanes=simultanes,
+                        essai_base_s=0, lien_base_s=0, alea=0)).passe()
 sys.exit(3)  # jamais atteint si le point d'arrêt a joué
 """
 
 
-def tuer_pendant(racine: Path, url: str, cas: str) -> None:
+def tuer_pendant(racine: Path, url: str, cas: str, simultanes: int = 1) -> None:
+    """Un envoi à la fois par défaut : l'arrêt tombe exactement au point visé."""
     env = {**os.environ, "PYTHONPATH": str(RACINE_DEPOT)}
-    commande = [sys.executable, "-c", _SCRIPT, str(racine), url, cas]
+    commande = [sys.executable, "-c", _SCRIPT, str(racine), url, cas, str(simultanes)]
     fini = subprocess.run(commande, env=env, cwd=RACINE_DEPOT,  # noqa: S603 (script du test)
                           capture_output=True, timeout=60)
     assert fini.returncode == -signal.SIGKILL, fini.stderr.decode()
@@ -226,7 +228,8 @@ def etat_apres_arret(racine: Path, cas: str) -> None:
 
 
 def redemarrer_et_vider(racine: Path, url: str) -> Envoyeur:
-    e = Envoyeur(ConfigEnvoyeur(racine=racine, cloud_url=url, delai_nouvel_essai_s=0))
+    e = Envoyeur(ConfigEnvoyeur(racine=racine, cloud_url=url, essai_base_s=0, lien_base_s=0,
+                                alea=0))
     for _ in range(20):
         if e.passe() == 0 and not e.a_envoyer():
             break
@@ -295,3 +298,20 @@ def test_base_lisible_apres_arret_brutal(tmp_path: Path, cloud: tuple[FauxCloud,
     db = sqlite3.connect(tmp_path / "buffer.sqlite3")
     assert db.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
     assert db.execute("SELECT count(*) FROM elements").fetchone()[0] == 3
+
+
+def test_arret_brutal_avec_envois_simultanes(
+    tmp_path: Path, cloud: tuple[FauxCloud, str]
+) -> None:
+    """Avec 2 envois simultanés, un arrêt brutal peut tomber pendant qu'un autre envoi est reçu
+    mais pas encore enregistré : au plus 2 rejeux (un par fil d'envoi), chacun reçu une seule
+    fois par le Cloud (réponse 200). Aucune perte."""
+    etat, url = cloud
+    tuer_pendant(tmp_path, url, "reception_sans_confirmation", simultanes=2)
+    e = redemarrer_et_vider(tmp_path, url)
+    verifier_zero_perte(tmp_path, etat, e)
+    chemins = {p for p, _ in etat.journal}
+    rejoues = [p for p in chemins if etat.codes(p) == [201, 200]]
+    assert 1 <= len(rejoues) <= 2
+    assert all(etat.codes(p) == [201] for p in chemins - set(rejoues))
+
