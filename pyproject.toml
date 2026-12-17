@@ -12,9 +12,11 @@ dependencies = [
 
 # Groupes optionnels par rôle : chaque image n'installe que le sien (uv sync --extra edge).
 [project.optional-dependencies]
-edge = []  # faster-whisper arrive avec la branche son (S1-3)
+edge = [
+    "faster-whisper>=1.1",  # transcripteur (S1-3) : modèle small sur CPU, int8
+]
 cloud = [
-    "psycopg[binary]>=3.2",
+    "psycopg[binary,pool]>=3.2",
 ]
 
 # Outils de développement : installés en local et en CI, jamais dans les images.

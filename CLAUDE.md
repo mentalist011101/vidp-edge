@@ -29,7 +29,7 @@ Toutes les décisions d'architecture sont dans [`docs/JOURNAL.md`](docs/JOURNAL.
 |---|---|
 | D1 | Flux continu ; segments vidéo de 6 s ; blocs audio de ~30 s ; extrait utile = métadonnées + 360p + 480p ; priorité métadonnées → 360p → 480p ; résultat utile = reçu une fois et conforme à une référence |
 | D2 | 2 Edge, 1 Cloud, 1 Observation (4 VM pour les mesures, repli sur 3 ou 2) ; rôles = groupes Ansible |
-| D3 | HTTP à l'initiative de l'Edge ; identifiant unique par envoi (nœud, vidéo, segment, résolution) ; suppression du buffer après confirmation ; backoff exponentiel ; pas de broker |
+| D3 | HTTP à l'initiative de l'Edge ; identifiant unique par envoi (nœud, vidéo, segment, variante : 360p, 480p ou st) ; suppression du buffer après confirmation ; backoff exponentiel ; pas de broker |
 | D4 | Buffer = fichiers + SQLite, volume dédié avec plafond ; écriture `.tmp` puis renommage ; vérification au redémarrage ; paliers de dégradation ; rien n'est jeté ; envois simultanés limités |
 | D5 | Politique adaptative par règles lisibles, par flux, avec hystérésis ; signaux : autonomie du buffer, retard de traitement, confiance de Whisper |
 | D6 | Services indépendants de l'orchestrateur (env vars, `/healthz`, logs sur stdout, état dans des volumes) ; **révisé le 2026-12-04** : alignement sur Kubernetes, k3s en un seul cluster (serveur au Cloud, agents sur les Edge) par défaut, **k3s retenu par le banc S2-6 le 2026-12-17** (`spikes/s2-6-banc-k3s/`, décidé dans k3d, confirmation sur VM à faire, coût au repos en priorité ; KubeEdge en repli si elle échoue), trafic applicatif par l'adresse du nœud Cloud et Nginx (pas le réseau des pods), Compose pour le développement seulement ; images par GitHub Actions, registre GHCR, modèles inclus |

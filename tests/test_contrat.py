@@ -16,6 +16,7 @@ SCHEMAS = {
     "video.json": VideoMeta,
     "etat.json": EtatDecoupeur,
     "descripteur-segment.json": Descripteur,
+    "descripteur-original.json": Descripteur,
     "sous-titres.json": SousTitres,
 }
 
@@ -47,3 +48,19 @@ def test_nom_de_fichier_du_descripteur() -> None:
     d = Descripteur.model_validate_json((EXEMPLES / "descripteur-segment.json").read_text())
     assert d.nom_fichier() == d.cle.replace("/", "__") + ".json"
     assert "/" not in d.nom_fichier()
+
+
+def test_descripteur_d_original_jamais_envoye_a_sa_propre_cle() -> None:
+    d = Descripteur.model_validate_json((EXEMPLES / "descripteur-original.json").read_text())
+    assert d.type == "original" and d.variante == "original"
+    assert d.cle == f"{d.node}/{d.video}/{d.numero}/original"
+
+
+def test_etat_ecrit_avant_les_originaux_reste_lisible() -> None:
+    donnees = json.loads((EXEMPLES / "etat.json").read_text())
+    del donnees["prochain_original"]
+    for reprise in donnees["reprises"]:
+        del reprise["premier_original"]
+    etat = EtatDecoupeur.model_validate(donnees)
+    assert etat.prochain_original == 0
+    assert all(r.premier_original == 0 for r in etat.reprises)

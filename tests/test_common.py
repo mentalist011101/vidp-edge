@@ -38,9 +38,16 @@ def test_event_id_key_and_log_fields() -> None:
     assert EventId("edge-a", "video-42").key() == "edge-a/video-42/-/-"
 
 
+def test_event_id_fourth_field_is_named_variante() -> None:
+    event = EventId("edge-a", "video-42", segment=3, variante="st")
+    assert event.key() == "edge-a/video-42/3/st"
+    assert event.log_fields()["variante"] == "st"
+    assert "resolution" not in event.log_fields()
+
+
 @pytest.mark.parametrize("bad", [{"node": ""}, {"video": "a/b"}, {"segment": -1}])
 def test_event_id_rejects_invalid_parts(bad: dict) -> None:
-    fields = {"node": "edge-a", "video": "v", "segment": 1, "resolution": "360p"} | bad
+    fields = {"node": "edge-a", "video": "v", "segment": 1, "variante": "360p"} | bad
     with pytest.raises(ValueError):
         EventId(**fields)
 

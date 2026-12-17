@@ -16,7 +16,10 @@ from common.ids import EventId
 IDENT = r"^[a-z0-9][a-z0-9-]*$"
 HORODATAGE = r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$"
 
-Variante = Literal["360p", "480p", "audio", "st"]
+# 4e champ de EventId (contrat, sections 3 et 10) : 360p et 480p pour les segments vidéo, st pour
+# les sous-titres d'un bloc ; audio pour les blocs audio et original pour les morceaux de
+# l'original (2026-12-16), internes à l'Edge et jamais envoyés.
+Variante = Literal["360p", "480p", "audio", "original", "st"]
 
 
 class _Strict(BaseModel):
@@ -45,6 +48,7 @@ class Reprise(_Strict):
     lancee: str = Field(pattern=HORODATAGE)
     premier_segment: int = Field(ge=0)
     premier_bloc: int = Field(ge=0)
+    premier_original: int = Field(0, ge=0)  # 0 pour un etat.json écrit avant le 2026-12-16
     # Position (s) du début de la reprise dans la vidéo : le temps écoulé depuis `debut`, mais
     # jamais moins que `fin_s` au moment du lancement, pour que les positions ne reculent pas.
     decalage_s: float = Field(ge=0)
@@ -56,15 +60,16 @@ class EtatDecoupeur(_Strict):
     schema_: Literal[1] = Field(1, alias="schema")
     prochain_segment: int = Field(0, ge=0)
     prochain_bloc: int = Field(0, ge=0)
+    prochain_original: int = Field(0, ge=0)  # morceaux de l'original (2026-12-16)
     fin_s: float = Field(0.0, ge=0)  # position de la fin du dernier segment publié
     reprises: list[Reprise] = []
 
 
 class Descripteur(_Strict):
-    """Schéma D : un élément prêt, déposé dans a-transcrire/ ou a-envoyer/."""
+    """Schéma D : un élément prêt, déposé dans a-transcrire/, a-envoyer/ ou originaux/."""
 
     schema_: Literal[1] = Field(1, alias="schema")
-    type: Literal["video", "segment", "audio", "st"]
+    type: Literal["video", "segment", "audio", "original", "st"]
     cle: str
     node: str = Field(pattern=IDENT)
     video: str = Field(pattern=IDENT)
@@ -85,7 +90,7 @@ class Descripteur(_Strict):
         return self
 
     def event_id(self) -> EventId:
-        return EventId(self.node, self.video, self.numero, self.variante)
+        return EventId(self.node, self.video, segment=self.numero, variante=self.variante)
 
     def nom_fichier(self) -> str:
         """Nom du descripteur : la clé, « / » remplacé par « __ »."""

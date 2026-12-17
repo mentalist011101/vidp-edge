@@ -1,0 +1,14 @@
+{
+  "id": "edge-a/cam1-20261214-090000",
+  "titre": "Caméra 1",
+  "site": "edge-a",
+  "etat": "en_cours",
+  "debut": "2026-12-14T09:00:00.000Z",
+  "duree_s": null,
+  "retard_s": 7.4,
+  "langue": "fr",
+  "hls": "/media/edge-a/cam1-20261214-090000/maitre.m3u8",
+  "transcription": [
+    {"t": 90.42, "fin": 93.10, "texte": "Bonjour, je m'appelle Ida.", "langue": "fr", "version": "brouillon"}
+  ]
+}

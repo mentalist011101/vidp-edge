@@ -21,15 +21,17 @@ Hors tranche (sprints suivants) : buffer SQLite et priorités fines (S2-1), back
 
 | Bloc | Rôle | Entrée | Sortie | Propriétaire | Tâche |
 |---|---|---|---|---|---|
-| B1 Caméra simulée | Rediffuser une vidéo à vitesse réelle comme une caméra IP | Fichier H.264 ≤ 720p | Flux RTSP (F1) | Serena | S1-1 |
+| B1 Caméra simulée | Rediffuser une vidéo à vitesse réelle comme une caméra IP | Fichier H.264 ≤ 720p | Flux RTSP (F1) | Agent A ; Serena relit et présente | S1-1 |
 | B2 Découpeur | Un seul ffmpeg, trois sorties ; numéroter, horodater, relancer | Flux RTSP (F1) | Segments, blocs audio et descripteurs dans le volume de l'Edge (F2) | Luciano | S1-2 |
-| B3 Transcripteur brouillon | Transcrire chaque bloc audio de 30 s | Blocs audio (F2) | Sous-titres JSON (F3) | Luciano | S1-3 |
-| B4 Envoyeur | Envoyer au Cloud tout élément prêt, jusqu'à confirmation | Descripteurs (F2) | Appels HTTP (F4) | Serena | S1-5 |
-| B5 Réception Cloud | Enregistrer sans doublon, stocker, construire les listes HLS, servir l'API de lecture | Appels HTTP (F4) | Base, fichiers, API de lecture (F5), listes HLS (F6) | Douglas | S1-4 |
+| B3 Transcripteur brouillon | Transcrire chaque bloc audio de 30 s | Blocs audio (F2) | Sous-titres JSON (F3) | Agent A | S1-3 |
+| B4 Envoyeur | Envoyer au Cloud tout élément prêt, jusqu'à confirmation | Descripteurs (F2) | Appels HTTP (F4) | Agent B ; Serena relit et présente | S1-5 |
+| B5 Réception Cloud | Enregistrer sans doublon, stocker, construire les listes HLS, servir l'API de lecture | Appels HTTP (F4) | Base, fichiers, API de lecture (F5), listes HLS (F6) | Agent C ; Douglas relit et présente | S1-4 |
 | B6 Front | Liste des vidéos, lecture, transcription (React) | F5 et F6 | Page | Ida | S1-6 suite |
-| B7 Cas de test | Fabriquer les cas limites du son | C1, C6, C9 | Fichiers de test | Ida | S1-7 |
+| B7 Cas de test | Fabriquer les cas limites du son | C1, C6, C9 | Fichiers de test | Agent A | S1-7 |
 
 B7 n'a pas d'interface : il fournit des entrées à B1 et B3.
+
+**Répartition du 2026-12-15** : les blocs non commencés de Serena, Douglas et Ida sont repris par des agents de code (A, B, C), chacun dans sa session ; Serena et Douglas relisent et présentent leurs blocs à la démo ; Ida garde le front React (B6). L'agent D tient la plateforme, l'intégration (tests de bout en bout) et les documents partagés, dont ce contrat. Luciano relit et fusionne toutes les PR.
 
 ```
 B1 caméra ──F1 RTSP──► B2 découpeur ──F2 fichiers──► B3 transcripteur
@@ -46,7 +48,7 @@ B1 caméra ──F1 RTSP──► B2 découpeur ──F2 fichiers──► B3 tr
 - `node` = `EDGE_NODE_ID` (`edge-a`, `edge-b`).
 - `video` = nom du flux + date de première capture en UTC, en `[a-z0-9-]` seulement : `cam1-20261214-090000`. Une vidéo commence quand l'Edge ne trouve pas d'état pour ce flux (premier démarrage) ; une coupure de la caméra ou un redémarrage de ffmpeg **ne crée pas** de nouvelle vidéo.
 - **Numérotation unique** (décision du 2026-12-11) : dans une vidéo, les segments sont numérotés `0, 1, 2…` **sans jamais revenir en arrière** ; les blocs audio aussi, avec leur propre compteur. Le découpeur garde les compteurs dans `etat.json` (section 5) et relance ffmpeg avec `-start_number` (HLS) et `-segment_start_number` (audio) égaux au numéro suivant. Chaque démarrage de ffmpeg ouvre une nouvelle **reprise** (`0` au premier démarrage, puis `1`, `2`…), portée par chaque élément.
-- **Clé d'envoi** : `EventId(node, video, segment, resolution).key()` (D3), déjà dans `common/ids.py`. Le 4e champ prend les valeurs `360p`, `480p` ou `st` (sous-titres, avec `segment` = numéro du bloc) ; il est absent pour la vidéo elle-même. Comme les numéros ne reviennent jamais en arrière, une clé désigne un seul élément, coupures comprises.
+- **Clé d'envoi** : `EventId(node, video, segment, variante).key()` (D3), dans `common/ids.py`. Le 4e champ s'appelle `variante` (tranché le 2026-12-15, section 10), comme dans les chemins de F4 et les descripteurs ; il prend les valeurs `360p`, `480p` ou `st` (sous-titres, avec `segment` = numéro du bloc) ; il est absent pour la vidéo elle-même. Les descripteurs internes, jamais envoyés, utilisent `audio` (blocs audio) et `original` (morceaux de l'original, section 5). Comme les numéros ne reviennent jamais en arrière, une clé désigne un seul élément, coupures comprises.
 
 **Temps**
 
@@ -84,11 +86,13 @@ Racine : `EDGE_BUFFER_DIR` (`/data/buffer`), volume de l'Edge. Les trois blocs t
     360p/seg_000017.ts
     480p/seg_000017.ts
     audio/blk_000003.wav
+    original/orig_000017.ts    # morceau de l'original, recopié sans réencodage (2026-12-16)
     st/blk_000003.json         # sous-titres (schéma S, frontière F3)
   a-transcrire/<descripteur>.json   # écrit par B2, lu par B3
   a-envoyer/<descripteur>.json      # écrit par B2 et B3, lu par B4
   envoye/<descripteur>.json         # déplacé par B4 après confirmation
   transcrit/<descripteur>.json      # descripteur audio déplacé par B3 après transcription
+  originaux/<descripteur>.json      # écrit par B2, lu par le buffer (S2-3) ; jamais envoyé
   flux/<flux>.json                  # vidéo en cours du flux (interne à B2)
 ```
 
@@ -100,6 +104,7 @@ Le nom d'un descripteur est la clé avec `/` remplacé par `__` : `edge-a__cam1-
 |---|---|
 | Segment vidéo | MPEG-TS, H.264 `veryfast`, CRF 23, plafonné à 800 kbit/s (360p) et 1 500 kbit/s (480p), image clé toutes les 2 s, 6 s, son AAC (S0-4, S1-a) |
 | Bloc audio | WAV PCM 16 kHz mono 16 bits, 30 s (plus court en fin de reprise) |
+| Morceau d'original | MPEG-TS recopié de la source sans réencodage (`-c copy`), environ 6 s, coupé sur les images clés de la source (4e sortie du ffmpeg unique, décision du 2026-12-16, #85) ; aucun pour la mire |
 
 Côté ffmpeg : `-f hls -hls_time 6 -hls_list_size 0 -hls_flags temp_file -start_number N -hls_segment_filename …/seg_%06d.ts` pour la vidéo ; `-f segment -segment_time 30 -segment_start_number B -segment_list …/blocs.csv -segment_list_type csv` pour l'audio. Un segment est complet quand il apparaît dans la liste tenue par ffmpeg ; le superviseur Python de B2 lit ces listes et écrit les descripteurs.
 
@@ -124,7 +129,9 @@ Côté ffmpeg : `-f hls -hls_time 6 -hls_list_size 0 -hls_flags temp_file -start
 }
 ```
 
-`type` vaut `video`, `segment`, `audio` (dans `a-transcrire/`, puis `transcrit/` une fois traité ; jamais envoyé) ou `st`. Le découpeur cherche un descripteur dans les quatre files avant d'en publier un, pour ne jamais republier un élément. Pour `video`, `numero`, `variante`, `reprise`, `debut_s` et `duree_s` sont `null`, et la clé vaut `edge-a/<video>/-/-` (champs absents de `EventId`).
+`type` vaut `video`, `segment`, `audio` (dans `a-transcrire/`, puis `transcrit/` une fois traité ; jamais envoyé), `original` (dans `originaux/` ; jamais envoyé) ou `st`. Le découpeur cherche un descripteur dans les cinq files avant d'en publier un, pour ne jamais republier un élément.
+
+**Morceaux de l'original** (décision de Luciano du 2026-12-16, option 1 de l'agent A, #87) : un descripteur par morceau, `type` = `original`, `variante` = `original`, `numero` = numéro du morceau. Les morceaux sont numérotés comme les segments : sans jamais revenir en arrière dans la vidéo, avec le compteur `prochain_original` de `etat.json` passé à ffmpeg à chaque relance, et `premier_original` dans chaque reprise. `debut_s` et `duree_s` viennent des bornes tenues par ffmpeg (même horloge que les segments, plus le `decalage_s` de la reprise) ; en direct, ces bornes suivent les images clés de la caméra et ne coïncident pas avec celles des segments : pour rattraper le segment *n*, on prend les morceaux qui couvrent `[debut_s, debut_s + duree_s)`. Le descripteur n'est **jamais envoyé** : il sert au buffer (S2-3) à protéger l'original tant que ses versions ne sont pas confirmées, puis à le supprimer (D4). Pour `video`, `numero`, `variante`, `reprise`, `debut_s` et `duree_s` sont `null`, et la clé vaut `edge-a/<video>/-/-` (champs absents de `EventId`).
 
 **Schéma V (`video.json`)**
 
@@ -152,10 +159,11 @@ Côté ffmpeg : `-f hls -hls_time 6 -hls_list_size 0 -hls_flags temp_file -start
   "schema": 1,
   "prochain_segment": 118,
   "prochain_bloc": 24,
+  "prochain_original": 117,
   "fin_s": 780.317,
   "reprises": [
-    {"reprise": 0, "lancee": "2026-12-14T09:00:00.000Z", "premier_segment": 0, "premier_bloc": 0, "decalage_s": 0.0},
-    {"reprise": 1, "lancee": "2026-12-14T09:11:42.317Z", "premier_segment": 105, "premier_bloc": 21, "decalage_s": 702.317}
+    {"reprise": 0, "lancee": "2026-12-14T09:00:00.000Z", "premier_segment": 0, "premier_bloc": 0, "premier_original": 0, "decalage_s": 0.0},
+    {"reprise": 1, "lancee": "2026-12-14T09:11:42.317Z", "premier_segment": 105, "premier_bloc": 21, "premier_original": 105, "decalage_s": 702.317}
   ]
 }
 ```
@@ -282,11 +290,12 @@ Décision du 2026-12-11 : le front est une application **React** développée à
 |---|---|---|
 | Format des blocs audio qui traverseront le WAN | S1-a ; D7 révisé prévoit Opus ≈ 24 kbit/s | WAV sur l'Edge ; audio non envoyé dans la tranche |
 | Machine de la caméra simulée au déploiement | S1-a | Service à part dans le Compose ; déploiement plus tard |
-| Nom du 4e champ de `EventId` | `common/ids.py` | Garder `resolution` avec la valeur `st` pour les sous-titres, ou le renommer `variante` |
 | Mesure de confiance et seuil « incertain » | D1 bis | `logprob` moyen enregistré ; seuil plus tard |
 | Définition de `debut` et de `lancee` | D8, S1-2 | Instant où le découpeur lance ffmpeg ; l'écart avec l'image réellement captée n'est pas mesuré (approximation déclarée) |
 
 Points tranchés le 2026-12-11 : numérotation après une coupure (section 3) ; API JSON et front React (section 8) ; deux Edge dans le Compose de développement ; un seul conteneur par Edge (section 5).
+
+Point tranché le 2026-12-15 : le 4e champ de `EventId` s'appelle `variante` (valeurs `360p`, `480p`, `st`), comme dans les chemins de F4 (section 3). Option écartée : garder `resolution`, inexact pour les sous-titres.
 
 ## 11. Ordre de travail
 

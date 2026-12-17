@@ -1,0 +1,410 @@
+"""Envoyeur (S1-5) contre un faux Cloud (docs/INTERFACES.md, section 7).
+
+Le faux Cloud répond 201 au premier PUT d'une clé, 200 « déjà reçu » au rejeu, 503 une fois sur
+trois, et 404 à un élément dont la vidéo n'est pas encore reçue. Critère du contrat : tout finit
+dans envoye/ et rien n'est renvoyé après confirmation.
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections.abc import Iterator
+from pathlib import Path
+
+import pytest
+
+from common.timeutil import utc_now
+from edge.envoyeur import (
+    DIRECT,
+    HORS_PARTAGE,
+    RATTRAPAGE,
+    ConfigEnvoyeur,
+    Envoyeur,
+    Partage,
+    Reponse,
+    backoff,
+)
+from tests.outils_envoi import NODE, VIDEO, FauxCloud, chemin, deposer, deposer_tout, faux_cloud
+
+
+@pytest.fixture
+def cloud() -> Iterator[tuple[FauxCloud, str]]:
+    with faux_cloud() as c:
+        yield c
+
+
+def envoyeur(racine: Path, url: str, **kw: float) -> Envoyeur:
+    kw.setdefault("delai_requete_s", 2.0)
+    kw.setdefault("lien_base_s", 0.0)
+    kw.setdefault("alea", 0.0)
+    return Envoyeur(ConfigEnvoyeur(racine=racine, cloud_url=url,
+                                   essai_base_s=kw.pop("delai", 0.0), **kw))
+
+
+def vider(e: Envoyeur, passes: int = 50) -> None:
+    for _ in range(passes):
+        e.passe()
+        if not e.a_envoyer():
+            return
+
+
+# --- Tests ----------------------------------------------------------------------------------
+
+
+def test_tout_finit_dans_envoye_sans_renvoi_apres_confirmation(
+    tmp_path: Path, cloud: tuple[FauxCloud, str]
+) -> None:
+    etat, url = cloud
+    tous = deposer_tout(tmp_path)
+    vider(envoyeur(tmp_path, url))
+
+    assert list((tmp_path / "a-envoyer").iterdir()) == []
+    assert sorted(p.name for p in (tmp_path / "envoye").iterdir()) == sorted(
+        d.nom_fichier() for d in tous)
+    assert 503 in [c for _, c in etat.journal], "le faux Cloud doit avoir répondu 503"
+    for d in tous:
+        codes = etat.codes(chemin(d))
+        assert codes.count(201) == 1
+        # Plus aucune requête après la confirmation.
+        assert codes[-1] in (200, 201) and sum(c in (200, 201) for c in codes) == 1
+        assert etat.recus[chemin(d)] == (tmp_path / d.fichier).read_bytes()
+
+
+def test_ordre_video_sous_titres_360p_480p(tmp_path: Path, cloud: tuple[FauxCloud, str]) -> None:
+    etat, url = cloud
+    etat.panne_tous_les = 0
+    deposer_tout(tmp_path, segments=3, blocs=3)
+    envoyeur(tmp_path, url, envois_simultanes=1).passe()  # un à la fois : ordre exact
+    ordre = [p for p, _ in etat.journal]
+    assert ordre == [
+        f"/api/v1/videos/{NODE}/{VIDEO}",
+        *(f"/api/v1/sous-titres/{NODE}/{VIDEO}/{n}" for n in (2, 1, 0)),  # récents d'abord
+        *(f"/api/v1/segments/{NODE}/{VIDEO}/360p/{n}" for n in range(3)),
+        *(f"/api/v1/segments/{NODE}/{VIDEO}/480p/{n}" for n in range(3)),
+    ]
+    assert 404 not in [c for _, c in etat.journal]
+
+
+def test_elements_attendent_la_video(tmp_path: Path, cloud: tuple[FauxCloud, str]) -> None:
+    etat, url = cloud
+    etat.panne_tous_les = 0
+    video = deposer(tmp_path, "video")
+    deposer(tmp_path, "segment", 0, "360p")
+    etat.imposes[chemin(video)] = 503
+    e = envoyeur(tmp_path, url)
+    for _ in range(3):
+        e.passe()
+    # Aucun segment tenté tant que la vidéo n'est pas confirmée : pas de 404 inutile.
+    assert {p for p, _ in etat.journal} == {chemin(video)}
+    del etat.imposes[chemin(video)]
+    vider(e)
+    assert list((tmp_path / "a-envoyer").iterdir()) == []
+
+
+def test_rejeu_apres_confirmation_perdue(tmp_path: Path, cloud: tuple[FauxCloud, str]) -> None:
+    """Le Cloud a reçu l'élément mais la confirmation s'est perdue : 200 au rejeu, confirmé."""
+    etat, url = cloud
+    etat.panne_tous_les = 0
+    video = deposer(tmp_path, "video")
+    etat.recus[chemin(video)] = (tmp_path / video.fichier).read_bytes()
+    assert envoyeur(tmp_path, url).passe() == 1
+    assert etat.codes(chemin(video)) == [200]
+    assert (tmp_path / "envoye" / video.nom_fichier()).exists()
+
+
+@pytest.mark.parametrize("code", [409, 422])
+def test_refus_journalise_sans_nouvel_essai(
+    tmp_path: Path, cloud: tuple[FauxCloud, str], code: int, caplog: pytest.LogCaptureFixture
+) -> None:
+    etat, url = cloud
+    etat.panne_tous_les = 0
+    deposer(tmp_path, "video")
+    seg = deposer(tmp_path, "segment", 0, "480p")
+    etat.imposes[chemin(seg)] = code
+    e = envoyeur(tmp_path, url)
+    for _ in range(5):
+        e.passe()
+    assert etat.codes(chemin(seg)) == [code]
+    assert (tmp_path / "a-envoyer" / seg.nom_fichier()).exists()  # rien n'est jeté (D4)
+    refus = [r for r in caplog.records if r.levelname == "ERROR"]
+    assert refus and refus[0].event == seg.cle and refus[0].http == code
+    # Refusé = perte au sens du protocole, avec sa raison ; même après un redémarrage.
+    assert e.buffer.pertes()["refuse"] == 1
+    redemarre = envoyeur(tmp_path, url)
+    redemarre.passe()
+    assert etat.codes(chemin(seg)) == [code]
+    assert redemarre.buffer.pertes()["refuse"] == 1
+
+
+def test_cloud_injoignable_puis_revenu(tmp_path: Path, cloud: tuple[FauxCloud, str]) -> None:
+    etat, url = cloud
+    etat.panne_tous_les = 0
+    tous = deposer_tout(tmp_path, segments=2, blocs=1)
+    # Port fermé : connexion refusée, rien ne bouge, pas d'exception.
+    hors_ligne = envoyeur(tmp_path, "http://127.0.0.1:9", delai_requete_s=0.5)
+    assert hors_ligne.passe() == 0
+    assert len(list((tmp_path / "a-envoyer").iterdir())) == len(tous)
+    vider(envoyeur(tmp_path, url))
+    assert len(list((tmp_path / "envoye").iterdir())) == len(tous)
+
+
+def test_delai_avant_nouvel_essai(tmp_path: Path, cloud: tuple[FauxCloud, str]) -> None:
+    etat, url = cloud
+    etat.panne_tous_les = 0
+    video = deposer(tmp_path, "video")
+    etat.imposes[chemin(video)] = 503
+    e = envoyeur(tmp_path, url, delai=60)
+    e.passe()
+    e.passe()
+    assert etat.codes(chemin(video)) == [503]
+
+
+def test_entetes_et_corps_du_segment(tmp_path: Path, cloud: tuple[FauxCloud, str]) -> None:
+    etat, url = cloud
+    etat.panne_tous_les = 0
+    deposer(tmp_path, "video")
+    seg = deposer(tmp_path, "segment", 17, "480p", contenu=b"\x47" * 188 * 10)
+    vider(envoyeur(tmp_path, url))
+    entetes = etat.entetes[chemin(seg)]
+    assert entetes["Content-Type"] == "video/mp2t"
+    assert entetes["X-VidP-Sha256"] == seg.sha256
+    assert float(entetes["X-VidP-Duree-S"]) == 6.0
+    assert float(entetes["X-VidP-Debut-S"]) == 102.0
+    assert entetes["X-VidP-Reprise"] == "0"
+    assert entetes["X-VidP-Produit"] == seg.produit
+    assert etat.recus[chemin(seg)] == b"\x47" * 188 * 10
+
+
+def test_ignore_tmp_et_descripteur_illisible(
+    tmp_path: Path, cloud: tuple[FauxCloud, str]
+) -> None:
+    etat, url = cloud
+    etat.panne_tous_les = 0
+    e = envoyeur(tmp_path, url)
+    (tmp_path / "a-envoyer" / "x.json.tmp").write_text("{}")
+    (tmp_path / "a-envoyer" / "casse.json").write_text("{pas du json")
+    assert e.a_envoyer() == []
+    assert e.passe() == 0
+    assert etat.journal == []
+    assert e.buffer.pertes()["descripteur_illisible"] == 1  # compté, pas ignoré en silence
+
+
+def test_fichier_absent_non_reessaye(tmp_path: Path, cloud: tuple[FauxCloud, str]) -> None:
+    etat, url = cloud
+    etat.panne_tous_les = 0
+    video = deposer(tmp_path, "video")
+    (tmp_path / video.fichier).unlink()
+    e = envoyeur(tmp_path, url)
+    e.passe()
+    e.passe()
+    assert etat.journal == []
+    assert (tmp_path / "a-envoyer" / video.nom_fichier()).exists()
+    assert e.buffer.pertes()["fichier_absent"] == 1
+
+
+def test_empreinte_fausse_non_envoyee(tmp_path: Path, cloud: tuple[FauxCloud, str]) -> None:
+    etat, url = cloud
+    etat.panne_tous_les = 0
+    e = envoyeur(tmp_path, url)
+    deposer(tmp_path, "video")
+    seg = deposer(tmp_path, "segment", 0, "360p")
+    (tmp_path / seg.fichier).write_bytes(b"corrompu")  # le fichier a changé après publication
+    vider(e)
+    assert chemin(seg) not in etat.recus
+    assert e.buffer.pertes()["empreinte"] == 1
+
+
+def test_boucle_s_arrete(tmp_path: Path, cloud: tuple[FauxCloud, str]) -> None:
+    _, url = cloud
+    deposer_tout(tmp_path, segments=1, blocs=1)
+    arret = threading.Event()
+    fil = threading.Thread(target=envoyeur(tmp_path, url, scrutation_s=0.05).executer,
+                           args=(arret,))
+    fil.start()
+    try:
+        for _ in range(100):
+            if not list((tmp_path / "a-envoyer").iterdir()):
+                break
+            arret.wait(0.05)
+        assert list((tmp_path / "a-envoyer").iterdir()) == []
+    finally:
+        arret.set()
+        fil.join(timeout=5)
+    assert not fil.is_alive()
+
+
+# --- Module d'envoi (S2-2) ------------------------------------------------------------------
+
+
+def test_backoff_double_jusqu_au_plafond() -> None:
+    assert [backoff(n, 1.0, 10.0) for n in range(1, 7)] == [1, 2, 4, 8, 10, 10]
+    for _ in range(200):
+        assert 0.8 <= backoff(1, 1.0, 10.0, alea=0.2) <= 1.2
+
+
+def test_ordre_respecte_avec_envois_simultanes(
+    tmp_path: Path, cloud: tuple[FauxCloud, str]
+) -> None:
+    """Deux envois en parallèle : chaque requête part au plus un rang plus tôt que dans l'ordre
+    d'envoi, la vidéo reste seule en tête, et aucun 404."""
+    etat, url = cloud
+    etat.panne_tous_les = 0
+    etat.latence_s = 0.05
+    deposer_tout(tmp_path, segments=3, blocs=3)
+    envoyeur(tmp_path, url, envois_simultanes=2).passe()
+    attendu = [
+        f"/api/v1/videos/{NODE}/{VIDEO}",
+        *(f"/api/v1/sous-titres/{NODE}/{VIDEO}/{n}" for n in (2, 1, 0)),
+        *(f"/api/v1/segments/{NODE}/{VIDEO}/360p/{n}" for n in range(3)),
+        *(f"/api/v1/segments/{NODE}/{VIDEO}/480p/{n}" for n in range(3)),
+    ]
+    ordre = [p for p, _ in etat.journal]
+    assert sorted(ordre) == sorted(attendu) and ordre[0] == attendu[0]
+    assert all(abs(ordre.index(p) - attendu.index(p)) <= 1 for p in attendu)
+    assert 404 not in [c for _, c in etat.journal]
+
+
+@pytest.mark.parametrize("simultanes", [1, 2, 3])
+def test_envois_simultanes_limites(
+    tmp_path: Path, cloud: tuple[FauxCloud, str], simultanes: int
+) -> None:
+    etat, url = cloud
+    etat.panne_tous_les = 0
+    etat.latence_s = 0.1
+    deposer_tout(tmp_path, segments=4, blocs=0)
+    vider(envoyeur(tmp_path, url, envois_simultanes=simultanes))
+    assert etat.max_simultanes == simultanes
+    assert len(etat.recus) == 9
+
+
+def test_connexion_reutilisee(tmp_path: Path, cloud: tuple[FauxCloud, str]) -> None:
+    etat, url = cloud
+    etat.panne_tous_les = 0
+    deposer_tout(tmp_path, segments=4, blocs=2)
+    e = envoyeur(tmp_path, url, envois_simultanes=2)
+    e.passe()
+    assert len(etat.recus) == 11
+    assert e.client.connexions_ouvertes <= 2  # une par fil d'envoi, pas une par requête
+
+
+def test_nouvelle_connexion_apres_confirmation_perdue(
+    tmp_path: Path, cloud: tuple[FauxCloud, str]
+) -> None:
+    """Le Cloud reçoit, la connexion est coupée avant la réponse : nouvelle connexion, rejeu,
+    200 « déjà reçu »."""
+    etat, url = cloud
+    etat.panne_tous_les = 0
+    video = deposer(tmp_path, "video")
+    etat.perdre_reponse.add(chemin(video))
+    e = envoyeur(tmp_path, url, envois_simultanes=1)
+    vider(e)
+    assert etat.codes(chemin(video)) == [201, 200]
+    assert e.client.connexions_ouvertes == 2
+    assert (tmp_path / "envoye" / video.nom_fichier()).exists()
+
+
+def test_lien_coupe_une_seule_sonde(tmp_path: Path, cloud: tuple[FauxCloud, str]) -> None:
+    """Cloud injoignable : un seul envoi tenté, puis plus rien jusqu'à la fin de l'attente du
+    lien ; au retour, une sonde à la fois, puis de nouveau tous les fils."""
+    etat, url = cloud
+    etat.panne_tous_les = 0
+    etat.tout_fermer = True
+    deposer_tout(tmp_path, segments=4, blocs=2)
+    e = envoyeur(tmp_path, url, envois_simultanes=3, lien_base_s=60, lien_plafond_s=120)
+    e.passe()
+    e.passe()
+    assert len(etat.journal) == 1  # une seule tentative, pas 3 en parallèle ni à chaque passe
+    assert e.lien_coupe and e.attente_lien_s() > 50
+    # Le lien revient (fin d'attente simulée) : une sonde seule, puis le reste.
+    etat.tout_fermer = False
+    e._lien_rouvert = 0.0
+    vider(e)
+    assert not e.lien_coupe
+    assert len(etat.recus) == 11
+    assert e.buffer.ligne(f"{NODE}__{VIDEO}__-__-.json")["essais"] == 2  # sans pénalité
+
+
+def test_backoff_par_element(tmp_path: Path, cloud: tuple[FauxCloud, str]) -> None:
+    import time
+
+    _, url = cloud
+    video = deposer(tmp_path, "video")
+    e = envoyeur(tmp_path, url, delai=10, essai_plafond_s=25)
+    e.a_envoyer()
+    nom = video.nom_fichier()
+    delais = []
+    for _ in range(3):
+        e.appliquer(nom, Reponse(video, 503, b"", 0, 1.0))
+        delais.append(round(e.buffer.ligne(nom)["prochain_essai"] - time.time()))
+    assert delais == [10, 20, 25]
+    assert not e.lien_coupe  # une erreur HTTP prouve que le lien marche
+
+
+
+# --- Partage direct / rattrapage (S2-2, D4) -------------------------------------------------
+
+
+def test_partage_classe_par_age() -> None:
+    p = Partage(seuil_s=12.0)
+    maintenant = time.time()
+    recent, ancien = utc_now(), "2026-12-14T09:01:48.412Z"
+    assert p.flux("video", ancien, maintenant) == HORS_PARTAGE
+    assert p.flux("st", ancien, maintenant) == HORS_PARTAGE
+    assert p.flux("segment", recent, maintenant) == DIRECT
+    assert p.flux("segment", ancien, maintenant) == RATTRAPAGE
+    assert p.flux("segment", None, maintenant) == DIRECT  # âge inconnu : traité en direct
+
+
+def test_partage_une_file_vide_laisse_tout_a_l_autre() -> None:
+    p = Partage(part_rattrapage=0.3)
+    for _ in range(5):
+        p.noter(RATTRAPAGE, 1000, 0.0)
+    assert p.choisir(direct=False, rattrapage=True, maintenant=0.0) == RATTRAPAGE
+    assert p.choisir(direct=True, rattrapage=False, maintenant=0.0) == DIRECT
+    assert p.choisir(direct=False, rattrapage=False, maintenant=0.0) is None
+
+
+@pytest.mark.parametrize("taille_rattrapage", [100, 400])
+def test_partage_donne_30_pour_cent_des_octets_au_rattrapage(taille_rattrapage: int) -> None:
+    """Les deux files attendent toujours : 30 % des octets au rattrapage, quelles que soient
+    les tailles des éléments (le partage compte en octets, pas en requêtes)."""
+    p = Partage(part_rattrapage=0.3, fenetre_s=1e9)
+    taille = {DIRECT: 100, RATTRAPAGE: taille_rattrapage}
+    for _ in range(1000):
+        flux = p.choisir(direct=True, rattrapage=True, maintenant=0.0)
+        p.noter(flux, taille[flux], 0.0)
+    octets = p.octets(0.0)
+    assert 0.29 < octets[RATTRAPAGE] / (octets[DIRECT] + octets[RATTRAPAGE]) < 0.31
+
+
+def test_partage_fenetre_glissante() -> None:
+    p = Partage(fenetre_s=30.0)
+    p.noter(RATTRAPAGE, 1000, 0.0)
+    p.noter(DIRECT, 500, 20.0)
+    assert p.octets(29.0) == {DIRECT: 500, RATTRAPAGE: 1000}
+    assert p.octets(31.0) == {DIRECT: 500, RATTRAPAGE: 0}  # le premier envoi est sorti
+
+
+def test_envoi_partage_direct_et_rattrapage(tmp_path: Path) -> None:
+    """Retard accumulé (segments 0 à 4, anciens) et direct (5 à 9, récents) : le direct passe
+    d'abord et prend l'essentiel ; dans chaque file, 360p avant 480p, le plus ancien d'abord."""
+    deposer(tmp_path, "video")
+    for n in range(10):
+        produit = "2026-12-14T09:01:48.412Z" if n < 5 else utc_now()
+        for variante in ("360p", "480p"):
+            deposer(tmp_path, "segment", n, variante, produit=produit)
+    with faux_cloud(FauxCloud(panne_tous_les=0)) as (etat, url):
+        e = envoyeur(tmp_path, url, envois_simultanes=1)
+        vider(e)
+        ordre = [c for c, code in etat.journal if code == 201][1:]  # sans la vidéo
+        marques = sorted(e.buffer.ligne(f.name)["flux"]
+                         for f in (tmp_path / "envoye").glob("*p.json"))  # 360p et 480p
+    assert len(ordre) == 20
+    flux = ["rattrapage" if int(c.rsplit("/", 1)[1]) < 5 else "direct" for c in ordre]
+    assert flux[0] == "direct"
+    assert 2 <= flux[:10].count("rattrapage") <= 4  # environ 30 % tant que les deux attendent
+    for f in ("direct", "rattrapage"):
+        sous_ordre = [c.split("/")[-2:] for c, x in zip(ordre, flux, strict=True) if x == f]
+        assert sous_ordre == sorted(sous_ordre, key=lambda v: (v[0], int(v[1])))
+    assert marques == ["direct"] * 10 + ["rattrapage"] * 10  # flux noté dans la base

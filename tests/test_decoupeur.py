@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import shutil
+import subprocess
 import threading
 import time
 from pathlib import Path
@@ -125,3 +126,164 @@ def test_source_injoignable(tmp_path: Path) -> None:
     decoupeur = Decoupeur(config(tmp_path, str(tmp_path / "absent.mp4")))
     assert decoupeur.executer_reprise() is None
     assert not list((tmp_path / "videos").iterdir())
+
+
+# --- Original (4e sortie, #85) ---------------------------------------------------------------
+
+
+def nombre_images(*fichiers: Path) -> int:
+    """Images vidéo de fichiers mis bout à bout (paquets comptés, sans décoder)."""
+    entree = "concat:" + "|".join(str(f) for f in fichiers) if len(fichiers) > 1 else fichiers[0]
+    sortie = subprocess.run(  # noqa: S603
+        ["ffprobe", "-v", "error", "-select_streams", "v", "-count_packets",  # noqa: S607
+         "-show_entries", "stream=nb_read_packets", "-of", "csv=p=0", str(entree)],
+        capture_output=True, text=True, check=True).stdout
+    return int(sortie.split()[0].strip(","))  # un flux TS est listé deux fois (programme)
+
+
+@pytest.fixture(scope="module")
+def source_fichier(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """Vidéo de 20 s comme une caméra : H.264 sans images B, image clé toutes les 2 s, AAC."""
+    fichier = tmp_path_factory.mktemp("source") / "cam1.mp4"
+    subprocess.run(  # noqa: S603
+        ["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i",  # noqa: S607
+         "testsrc2=size=1280x720:rate=30:duration=20", "-f", "lavfi", "-i",
+         "sine=frequency=440:duration=20", "-c:v", "libx264", "-preset", "ultrafast",
+         "-g", "60", "-keyint_min", "60", "-bf", "0", "-c:a", "aac", str(fichier)],
+        check=True)
+    return fichier
+
+
+@pytest.fixture(scope="module")
+def original_deux_reprises(tmp_path_factory: pytest.TempPathFactory,
+                           source_fichier: Path) -> Path:
+    racine = tmp_path_factory.mktemp("buffer")
+    for _ in range(2):  # deux lancements de ffmpeg sur la même vidéo, comme après une coupure
+        assert Decoupeur(config(racine, str(source_fichier))).executer_reprise() == 0
+    return racine
+
+
+def test_original_aligne_sur_les_segments(original_deux_reprises: Path) -> None:
+    [video] = (original_deux_reprises / "videos").iterdir()
+    morceaux = lire_liste_blocs(video / "original" / "morceaux-r0.csv")
+    bornes = [debut for _, debut, _ in morceaux] + [morceaux[-1][2]]
+    # Images clés toutes les 2 s : morceaux de 6 s, mêmes bornes que les segments 360p et 480p,
+    # à moins d'une image près (la copie garde le délai de démarrage de l'AAC, ≈ 23 ms ici).
+    segments = [d for d in elements(original_deux_reprises, "segment", "480p") if d.reprise == 0]
+    attendu = [d.debut_s for d in segments] + [20.0]
+    assert bornes == pytest.approx(attendu, abs=0.05)
+    assert [nom for nom, _, _ in morceaux] == [f"orig_{i:06d}.ts" for i in range(4)]
+
+
+def test_original_sans_perte_d_image(original_deux_reprises: Path, source_fichier: Path) -> None:
+    [video] = (original_deux_reprises / "videos").iterdir()
+    for reprise in (0, 1):
+        noms = [nom for nom, _, _ in lire_liste_blocs(
+            video / "original" / f"morceaux-r{reprise}.csv")]
+        assert nombre_images(*(video / "original" / n for n in noms)) == \
+            nombre_images(source_fichier) == 600
+
+
+def test_original_rien_n_est_ecrase_a_la_reprise(original_deux_reprises: Path) -> None:
+    [video] = (original_deux_reprises / "videos").iterdir()
+    fichiers = sorted(p.name for p in (video / "original").glob("*.ts"))
+    # Numéros continus : la reprise 1 commence où la reprise 0 s'est arrêtée (#89).
+    assert fichiers == [f"orig_{i:06d}.ts" for i in range(8)]
+
+
+def test_pas_d_original_pour_la_mire(deux_reprises: Path) -> None:
+    [video] = (deux_reprises / "videos").iterdir()
+    assert not list((video / "original").iterdir())
+    assert not list((deux_reprises / "originaux").iterdir())
+    etat = EtatDecoupeur.model_validate_json((video / "etat.json").read_text())
+    assert etat.prochain_original == 0
+
+
+def test_un_descripteur_par_morceau_d_original(original_deux_reprises: Path) -> None:
+    racine = original_deux_reprises
+    [video] = (racine / "videos").iterdir()
+    etat = EtatDecoupeur.model_validate_json((video / "etat.json").read_text())
+    assert etat.prochain_original == 8
+    assert [r.premier_original for r in etat.reprises] == [0, 4]
+    originaux = sorted(descripteurs(racine, "originaux"), key=lambda d: d.numero)
+    assert [d.numero for d in originaux] == list(range(8))
+    assert [d.reprise for d in originaux] == [0] * 4 + [1] * 4
+    for d in originaux:
+        assert (d.type, d.variante) == ("original", "original")
+        assert d.cle == f"edge-a/{video.name}/{d.numero}/original"
+        fichier = racine / d.fichier
+        assert fichier == video / "original" / f"orig_{d.numero:06d}.ts"
+        assert (d.octets, d.sha256) == (fichier.stat().st_size, sha256(fichier))
+    # Bornes : liste de ffmpeg plus le décalage de la reprise, sans trou dans chaque reprise.
+    for reprise in etat.reprises:
+        morceaux = [d for d in originaux if d.reprise == reprise.reprise]
+        assert morceaux[0].debut_s == pytest.approx(reprise.decalage_s, abs=0.05)
+        for a, b in zip(morceaux, morceaux[1:], strict=False):
+            assert b.debut_s == pytest.approx(a.debut_s + a.duree_s, abs=0.002)
+    # Jamais envoyés : rien dans les files de l'envoyeur ni du transcripteur.
+    assert not [d for d in descripteurs(racine, "a-envoyer") + descripteurs(racine, "a-transcrire")
+                if d.type == "original"]
+
+
+def test_original_ni_republie_ni_renumerote(original_deux_reprises: Path, tmp_path: Path) -> None:
+    """Relecture après un arrêt brutal : etat.json en retard, morceau supprimé par le buffer."""
+    racine = tmp_path / "buffer"
+    shutil.copytree(original_deux_reprises, racine)
+    [video] = (racine / "videos").iterdir()
+    # Le buffer a traité le morceau 2 : fichier et descripteur supprimés (D4).
+    [d2] = [d for d in descripteurs(racine, "originaux") if d.numero == 2]
+    (racine / d2.fichier).unlink()
+    (racine / "originaux" / d2.nom_fichier()).unlink()
+    # Arrêt entre le dépôt des descripteurs et l'écriture de etat.json : compteur en retard.
+    etat = EtatDecoupeur.model_validate_json((video / "etat.json").read_text())
+    en_retard = etat.model_copy(update={"prochain_original": 3})
+    (video / "etat.json").write_text(en_retard.model_dump_json(by_alias=True))
+    avant = sorted(p.name for p in (racine / "originaux").iterdir())
+    decoupeur = Decoupeur(config(racine, "inutile"))
+    decoupeur.ouvrir_video(audio=True)
+    for reprise in decoupeur.etat.reprises:
+        assert decoupeur.scruter(reprise) == 0
+    assert sorted(p.name for p in (racine / "originaux").iterdir()) == avant
+    assert decoupeur.etat.prochain_original == 8
+    relu = EtatDecoupeur.model_validate_json((video / "etat.json").read_text())
+    assert relu.prochain_original == 8
+
+
+def test_panne_de_l_original_puis_reprise_du_direct(
+    tmp_path: Path, source_fichier: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Sortie de l'original en panne (dossier disparu) : le direct repart, sans trou.
+
+    Selon la version, ffmpeg continue les autres sorties (6.1) ou s'arrête entièrement (8.x) ;
+    dans le second cas, le découpeur le relance (nouvelle reprise, dossier recréé). Ce test
+    vérifie ce que le découpeur garantit dans les deux cas.
+    """
+    decoupeur = Decoupeur(ConfigDecoupeur(
+        node="edge-a", flux="cam1", titre="Caméra 1", source=str(source_fichier),
+        racine=tmp_path, temps_reel=True, scrutation_s=0.1, attente_max_s=1))
+    arret = threading.Event()
+    fil = threading.Thread(target=decoupeur.executer, args=(arret,))
+    fil.start()
+    try:
+        limite = time.monotonic() + 30
+        while not list((tmp_path / "videos").glob("*/original/orig_000001.ts")):
+            assert time.monotonic() < limite, "aucun morceau d'original"
+            time.sleep(0.1)
+        video = next((tmp_path / "videos").iterdir())
+        shutil.rmtree(video / "original")
+        panne = max((d.debut_s for d in elements(tmp_path, "segment", "480p")), default=0.0)
+        # Le direct doit encore produire au moins deux segments après la panne.
+        limite = time.monotonic() + 40
+        while sum(d.debut_s > panne for d in elements(tmp_path, "segment", "480p")) < 2:
+            assert time.monotonic() < limite, "le direct ne repart pas après la panne"
+            time.sleep(0.2)
+    finally:
+        arret.set()
+        fil.join(timeout=30)
+    assert not fil.is_alive()
+    segments = elements(tmp_path, "segment", "480p")
+    assert [d.numero for d in segments] == list(range(len(segments)))
+    # La panne se voit : ffmpeg relancé (nouvelle reprise, 8.x) ou avertissement (6.1).
+    relance = any(d.reprise > 0 for d in segments)
+    alerte = any(r.getMessage() == "original en retard ou en panne" for r in caplog.records)
+    assert relance or alerte
