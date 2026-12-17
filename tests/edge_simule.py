@@ -3,7 +3,8 @@
     python -m tests.edge_simule RACINE URL --segments 40 --periode-s 1
 
 Le producteur dépose la vidéo, puis à chaque période un segment 360p et 480p (et un bloc de
-sous-titres tous les 5 segments), comme B2 et B3, par `tests.outils_envoi.deposer` (fichier
+sous-titres tous les 5 segments), horodatés à l'heure réelle (le partage direct / rattrapage
+s'applique donc comme en vrai), comme B2 et B3, par `tests.outils_envoi.deposer` (fichier
 `.tmp` puis renommage, puis descripteur `.tmp` puis renommage). Au redémarrage, il reprend sans
 rien refaire : un élément dont le descripteur est publié (dans a-envoyer/ ou envoye/) est sauté.
 
@@ -20,6 +21,7 @@ import threading
 from pathlib import Path
 
 from common.ids import EventId
+from common.timeutil import utc_now
 from edge.buffer import A_ENVOYER, ENVOYE
 from edge.envoyeur import ConfigEnvoyeur, Envoyeur
 from tests.outils_envoi import NODE, VIDEO, deposer
@@ -53,7 +55,7 @@ def produire(racine: Path, segments: int, periode_s: float, arret: threading.Eve
             nouveau = True
         for variante in ("360p", "480p"):
             if not _publie(racine, EventId(NODE, VIDEO, n, variante).key()):
-                deposer(racine, "segment", n, variante)
+                deposer(racine, "segment", n, variante, produit=utc_now())
                 nouveau = True
         if nouveau and arret.wait(periode_s):
             return
