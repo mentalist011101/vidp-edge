@@ -27,7 +27,7 @@ Décisions : D1, D3, D4, D5, D7 (voir `docs/JOURNAL.md`). Contrat entre les bloc
 | `EDGE_ENVOYEUR` | `true` | `false` : envoyeur non démarré |
 | `EDGE_TRANSCRIPTEUR` | `true` | `false` : transcripteur arrêté |
 | `EDGE_WHISPER_MODELE` | `small` | modèle faster-whisper (D7) |
-| `EDGE_WHISPER_DOSSIER` | `/modeles` dans l'image | où le modèle est téléchargé et gardé (volume `whisper-modeles` en dev) |
+| `EDGE_WHISPER_DOSSIER` | `/opt/whisper` dans l'image | dossier des modèles ; `small` y est inclus (`<dossier>/small/model.bin`). Hors de l'image, le modèle y est téléchargé au premier usage |
 | `EDGE_WHISPER_THREADS` | `0` | fils de calcul de Whisper, `0` = choix de CTranslate2 |
 
 ## Découpeur
@@ -114,4 +114,4 @@ Tests : `pytest tests/test_buffer.py` (dont arrêts brutaux par `kill -9` à cha
 
 Tests : `pytest tests/test_envoyeur.py` (faux Cloud : 201, 200 au rejeu, 503 une fois sur trois).
 
-Image : `edge/Dockerfile` (ffmpeg de Debian inclus ; le modèle de Whisper est téléchargé au premier usage dans `/modeles`).
+Image : `edge/Dockerfile` (ffmpeg de Debian inclus). Le modèle `small` de faster-whisper est **inclus dans l'image** (D6 ; D12 : pas d'Internet à la démo) : téléchargé à la construction depuis `Systran/faster-whisper-small`, à la révision mesurée par S0-1 (`536b066…`, arguments `WHISPER_*` du Dockerfile), dans `/opt/whisper/small`. À l'exécution, `HF_HUB_OFFLINE=1` interdit tout accès à Hugging Face : un modèle absent est une erreur, pas un téléchargement. L'image grossit de la taille du modèle (taille non mesurée ici).
