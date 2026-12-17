@@ -55,8 +55,9 @@ BLOC_AUDIO_S = 30
 SILENCE_SOURCE_S = 10
 # Segments 480p d'avance sur l'original au-delà desquels sa sortie est jugée en panne.
 RETARD_ORIGINAL_MAX = 3
-# Files où un descripteur publié peut se trouver ; originaux/ : morceaux de l'original.
-FILES = ("a-envoyer", "a-transcrire", "envoye", "originaux")
+# Files où un descripteur publié peut se trouver ; transcrit/ : blocs audio déjà traités par B3 ;
+# originaux/ : morceaux de l'original.
+FILES = ("a-envoyer", "a-transcrire", "envoye", "transcrit", "originaux")
 
 _EXTINF = re.compile(r"^#EXTINF:([0-9.]+)")
 _NUMERO = re.compile(r"_(\d+)\.(?:ts|wav)$")

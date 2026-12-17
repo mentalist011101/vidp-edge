@@ -12,6 +12,8 @@
 # (décision du 2026-12-11). Chaque Edge lit sa caméra simulée (S1-1, camera/README.md) :
 # edge-a ← rtsp://camera:8554/cam1, edge-b ← rtsp://camera:8554/cam2. Sans vidéo dans
 # camera/videos/ (cam1.mp4, cam2.mp4), la caméra diffuse une mire.
+# Le modèle faster-whisper est téléchargé depuis Hugging Face au premier bloc avec de la voix,
+# dans le volume whisper-modeles.
 
 x-hardening: &hardening
   read_only: true          # système de fichiers en lecture seule (D9)
@@ -84,6 +86,7 @@ services:
       EDGE_SOURCE_URL: rtsp://camera:8554/cam1
     volumes:
       - edge-a-buffer:/data/buffer
+      - whisper-modeles:/modeles   # modèle small partagé par les deux Edge, téléchargé une fois
     ports: ["8000:8000"]
     depends_on:
       cloud: { condition: service_healthy }
@@ -103,6 +106,7 @@ services:
       EDGE_TITRE: Caméra 2
     volumes:
       - edge-b-buffer:/data/buffer
+      - whisper-modeles:/modeles
     ports: ["8002:8000"]
 
 volumes:
@@ -110,3 +114,4 @@ volumes:
   cloud-media:
   edge-a-buffer:
   edge-b-buffer:
+  whisper-modeles:
