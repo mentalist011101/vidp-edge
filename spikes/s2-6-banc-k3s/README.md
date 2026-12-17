@@ -106,7 +106,7 @@ Ces deux réglages (2 et 3) s'écartent des « réglages par défaut » de P1 ; 
 - **k3s v1.35.11-k3s1** épinglé (`rancher/k3s:v1.35.11-k3s1`) ; `kubectl` v1.35.0.
 - **Images chargées avant la chauffe** : les nœuds téléchargent les images (en faisant confiance au certificat du proxy de la session) pendant la création du cluster ; la chauffe ne commence que lorsque tous les pods sont prêts. Aucune image n'est téléchargée pendant une mesure, et ces téléchargements ne passent pas par les ports comptés.
 
-**Précisions de méthode de l'agent D** (écrites avant la mesure ; non tranchées par la règle) :
+**Précisions de méthode de l'agent D** (écrites avant la mesure ; non tranchées par la règle ; **validées par Luciano le 2026-12-17, après la campagne**) :
 - **Un seul Edge coupé par passage**, en alternant `agent-0` et `agent-1` (chaque durée de coupure touche les deux Edge). Raison : avec deux nœuds sur trois injoignables (66 % > 55 %), Kubernetes considère la zone en « panne partielle » et, dans un petit cluster, **arrête les évictions** ; couper les deux Edge à la fois rendrait le test plus indulgent que la réalité. L'Edge non coupé est observé comme témoin.
 - **Un cluster neuf par passage** (pas d'état hérité d'un passage précédent), avec 5 min de chauffe, puis 2 min de régime nominal avant la coupure, puis la fenêtre « après » de 10 min (P3).
 - **Trafic de contrôle et coût au repos dans la même fenêtre** : 10 min de chauffe, puis 60 min de comptage (P4), dont les 30 premières minutes servent aussi au coût au repos (P5) ; 3 passages.
