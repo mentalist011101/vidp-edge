@@ -1,0 +1,22 @@
+# Réseaux du test de coupure (tests/e2e, issue #99), ajoutés au Compose de développement :
+#   docker compose -f docker-compose.dev.yml -f tests/e2e/docker-compose.coupure.yml …
+#
+# Le Cloud n'est joignable depuis les Edge que par le réseau « wan ». La caméra reste sur le
+# réseau par défaut, et PostgreSQL sur un réseau interne au Cloud. Débrancher un Edge du réseau
+# « wan » (docker network disconnect) coupe donc son lien vers le Cloud, et lui seul : l'Edge
+# continue de lire la caméra et de produire, comme lors d'une coupure du WAN (D12), sans tc.
+services:
+  postgres:
+    networks: [interne]
+  cloud:
+    networks: [interne, wan]
+  camera:
+    networks: [default]
+  edge-a:
+    networks: [default, wan]
+  edge-b:
+    networks: [default, wan]
+
+networks:
+  interne:
+  wan:
