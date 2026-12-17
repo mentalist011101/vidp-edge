@@ -1,0 +1,1919 @@
+[
+ {
+  "ts": "2026-12-17T06:12:33Z",
+  "ns": "default",
+  "type": "Normal",
+  "reason": "CertificateExpirationOK",
+  "objet": "Node/k3d-banc-agent-0",
+  "message": "Node and Certificate Authority certificates managed by k3s are OK",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:35Z",
+  "ns": "default",
+  "type": "Normal",
+  "reason": "Starting",
+  "objet": "Node/k3d-banc-agent-0",
+  "message": "Starting kubelet.",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:35Z",
+  "ns": "default",
+  "type": "Warning",
+  "reason": "CgroupV1",
+  "objet": "Node/k3d-banc-agent-0",
+  "message": "cgroup v1 detected. cgroup v1 support is deprecated and will be removed in a future release. Please migrate to cgroup v2. More information at https://git.k8s.io/enhancements/keps/sig-node/5573-remove-cgroup-v1",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:35Z",
+  "ns": "default",
+  "type": "Warning",
+  "reason": "InvalidDiskCapacity",
+  "objet": "Node/k3d-banc-agent-0",
+  "message": "invalid capacity 0 on image filesystem",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:35Z",
+  "ns": "default",
+  "type": "Normal",
+  "reason": "NodeHasSufficientMemory",
+  "objet": "Node/k3d-banc-agent-0",
+  "message": "Node k3d-banc-agent-0 status is now: NodeHasSufficientMemory",
+  "count": 3
+ },
+ {
+  "ts": "2026-12-17T06:12:35Z",
+  "ns": "default",
+  "type": "Normal",
+  "reason": "NodeHasNoDiskPressure",
+  "objet": "Node/k3d-banc-agent-0",
+  "message": "Node k3d-banc-agent-0 status is now: NodeHasNoDiskPressure",
+  "count": 3
+ },
+ {
+  "ts": "2026-12-17T06:12:35Z",
+  "ns": "default",
+  "type": "Normal",
+  "reason": "NodeHasSufficientPID",
+  "objet": "Node/k3d-banc-agent-0",
+  "message": "Node k3d-banc-agent-0 status is now: NodeHasSufficientPID",
+  "count": 3
+ },
+ {
+  "ts": "2026-12-17T06:12:35Z",
+  "ns": "default",
+  "type": "Normal",
+  "reason": "NodeAllocatableEnforced",
+  "objet": "Node/k3d-banc-agent-0",
+  "message": "Updated Node Allocatable limit across pods",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:35Z",
+  "ns": "default",
+  "type": "Normal",
+  "reason": "NodeReady",
+  "objet": "Node/k3d-banc-agent-0",
+  "message": "Node k3d-banc-agent-0 status is now: NodeReady",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:35.990795Z",
+  "ns": "default",
+  "type": "Normal",
+  "reason": "Starting",
+  "objet": "Node/k3d-banc-agent-0",
+  "message": null,
+  "count": null
+ },
+ {
+  "ts": "2026-12-17T06:12:36Z",
+  "ns": "default",
+  "type": "Normal",
+  "reason": "Synced",
+  "objet": "Node/k3d-banc-agent-0",
+  "message": "Node synced successfully",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:36Z",
+  "ns": "default",
+  "type": "Normal",
+  "reason": "RegisteredNode",
+  "objet": "Node/k3d-banc-agent-0",
+  "message": "Node k3d-banc-agent-0 event: Registered Node k3d-banc-agent-0 in Controller",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:36Z",
+  "ns": "default",
+  "type": "Normal",
+  "reason": "CIDRAssignmentFailed",
+  "objet": "Node/k3d-banc-agent-0",
+  "message": "Node k3d-banc-agent-0 status is now: CIDRAssignmentFailed",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:33Z",
+  "ns": "default",
+  "type": "Normal",
+  "reason": "CertificateExpirationOK",
+  "objet": "Node/k3d-banc-agent-1",
+  "message": "Node and Certificate Authority certificates managed by k3s are OK",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:35Z",
+  "ns": "default",
+  "type": "Normal",
+  "reason": "Starting",
+  "objet": "Node/k3d-banc-agent-1",
+  "message": "Starting kubelet.",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:35Z",
+  "ns": "default",
+  "type": "Warning",
+  "reason": "CgroupV1",
+  "objet": "Node/k3d-banc-agent-1",
+  "message": "cgroup v1 detected. cgroup v1 support is deprecated and will be removed in a future release. Please migrate to cgroup v2. More information at https://git.k8s.io/enhancements/keps/sig-node/5573-remove-cgroup-v1",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:35Z",
+  "ns": "default",
+  "type": "Warning",
+  "reason": "InvalidDiskCapacity",
+  "objet": "Node/k3d-banc-agent-1",
+  "message": "invalid capacity 0 on image filesystem",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:35:16Z",
+  "ns": "default",
+  "type": "Normal",
+  "reason": "NodeHasSufficientMemory",
+  "objet": "Node/k3d-banc-agent-1",
+  "message": "Node k3d-banc-agent-1 status is now: NodeHasSufficientMemory",
+  "count": 4
+ },
+ {
+  "ts": "2026-12-17T06:35:16Z",
+  "ns": "default",
+  "type": "Normal",
+  "reason": "NodeHasNoDiskPressure",
+  "objet": "Node/k3d-banc-agent-1",
+  "message": "Node k3d-banc-agent-1 status is now: NodeHasNoDiskPressure",
+  "count": 4
+ },
+ {
+  "ts": "2026-12-17T06:35:16Z",
+  "ns": "default",
+  "type": "Normal",
+  "reason": "NodeHasSufficientPID",
+  "objet": "Node/k3d-banc-agent-1",
+  "message": "Node k3d-banc-agent-1 status is now: NodeHasSufficientPID",
+  "count": 4
+ },
+ {
+  "ts": "2026-12-17T06:12:35Z",
+  "ns": "default",
+  "type": "Normal",
+  "reason": "NodeAllocatableEnforced",
+  "objet": "Node/k3d-banc-agent-1",
+  "message": "Updated Node Allocatable limit across pods",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:35:16Z",
+  "ns": "default",
+  "type": "Normal",
+  "reason": "NodeReady",
+  "objet": "Node/k3d-banc-agent-1",
+  "message": "Node k3d-banc-agent-1 status is now: NodeReady",
+  "count": 2
+ },
+ {
+  "ts": "2026-12-17T06:12:35.957543Z",
+  "ns": "default",
+  "type": "Normal",
+  "reason": "Starting",
+  "objet": "Node/k3d-banc-agent-1",
+  "message": null,
+  "count": null
+ },
+ {
+  "ts": "2026-12-17T06:12:36Z",
+  "ns": "default",
+  "type": "Normal",
+  "reason": "Synced",
+  "objet": "Node/k3d-banc-agent-1",
+  "message": "Node synced successfully",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:36Z",
+  "ns": "default",
+  "type": "Normal",
+  "reason": "RegisteredNode",
+  "objet": "Node/k3d-banc-agent-1",
+  "message": "Node k3d-banc-agent-1 event: Registered Node k3d-banc-agent-1 in Controller",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:36Z",
+  "ns": "default",
+  "type": "Normal",
+  "reason": "CIDRAssignmentFailed",
+  "objet": "Node/k3d-banc-agent-1",
+  "message": "Node k3d-banc-agent-1 status is now: CIDRAssignmentFailed",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:20:56Z",
+  "ns": "default",
+  "type": "Normal",
+  "reason": "NodeNotReady",
+  "objet": "Node/k3d-banc-agent-1",
+  "message": "Node k3d-banc-agent-1 status is now: NodeNotReady",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:32Z",
+  "ns": "default",
+  "type": "Normal",
+  "reason": "CertificateExpirationOK",
+  "objet": "Node/k3d-banc-server-0",
+  "message": "Node and Certificate Authority certificates managed by k3s are OK",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:32Z",
+  "ns": "default",
+  "type": "Normal",
+  "reason": "Starting",
+  "objet": "Node/k3d-banc-server-0",
+  "message": "Starting kubelet.",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:32Z",
+  "ns": "default",
+  "type": "Warning",
+  "reason": "InvalidDiskCapacity",
+  "objet": "Node/k3d-banc-server-0",
+  "message": "invalid capacity 0 on image filesystem",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:32Z",
+  "ns": "default",
+  "type": "Warning",
+  "reason": "CgroupV1",
+  "objet": "Node/k3d-banc-server-0",
+  "message": "cgroup v1 detected. cgroup v1 support is deprecated and will be removed in a future release. Please migrate to cgroup v2. More information at https://git.k8s.io/enhancements/keps/sig-node/5573-remove-cgroup-v1",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:32Z",
+  "ns": "default",
+  "type": "Normal",
+  "reason": "NodeHasSufficientMemory",
+  "objet": "Node/k3d-banc-server-0",
+  "message": "Node k3d-banc-server-0 status is now: NodeHasSufficientMemory",
+  "count": 3
+ },
+ {
+  "ts": "2026-12-17T06:12:32Z",
+  "ns": "default",
+  "type": "Normal",
+  "reason": "NodeHasNoDiskPressure",
+  "objet": "Node/k3d-banc-server-0",
+  "message": "Node k3d-banc-server-0 status is now: NodeHasNoDiskPressure",
+  "count": 3
+ },
+ {
+  "ts": "2026-12-17T06:12:32Z",
+  "ns": "default",
+  "type": "Normal",
+  "reason": "NodeHasSufficientPID",
+  "objet": "Node/k3d-banc-server-0",
+  "message": "Node k3d-banc-server-0 status is now: NodeHasSufficientPID",
+  "count": 3
+ },
+ {
+  "ts": "2026-12-17T06:12:32Z",
+  "ns": "default",
+  "type": "Normal",
+  "reason": "NodeAllocatableEnforced",
+  "objet": "Node/k3d-banc-server-0",
+  "message": "Updated Node Allocatable limit across pods",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:32Z",
+  "ns": "default",
+  "type": "Normal",
+  "reason": "NodeReady",
+  "objet": "Node/k3d-banc-server-0",
+  "message": "Node k3d-banc-server-0 status is now: NodeReady",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:33.475623Z",
+  "ns": "default",
+  "type": "Normal",
+  "reason": "Starting",
+  "objet": "Node/k3d-banc-server-0",
+  "message": null,
+  "count": null
+ },
+ {
+  "ts": "2026-12-17T06:12:34Z",
+  "ns": "default",
+  "type": "Normal",
+  "reason": "NodePasswordValidationComplete",
+  "objet": "Node/k3d-banc-server-0",
+  "message": "Deferred node password secret validation complete",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:36Z",
+  "ns": "default",
+  "type": "Normal",
+  "reason": "Synced",
+  "objet": "Node/k3d-banc-server-0",
+  "message": "Node synced successfully",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:36Z",
+  "ns": "default",
+  "type": "Normal",
+  "reason": "RegisteredNode",
+  "objet": "Node/k3d-banc-server-0",
+  "message": "Node k3d-banc-server-0 event: Registered Node k3d-banc-server-0 in Controller",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:36Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "ApplyingManifest",
+  "objet": "Addon/aggregated-metrics-reader",
+  "message": "Applying manifest at \"/var/lib/rancher/k3s/server/manifests/metrics-server/aggregated-metrics-reader.yaml\"",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:36Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "AppliedManifest",
+  "objet": "Addon/aggregated-metrics-reader",
+  "message": "Applied manifest at \"/var/lib/rancher/k3s/server/manifests/metrics-server/aggregated-metrics-reader.yaml\"",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:36Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "ApplyingManifest",
+  "objet": "Addon/auth-delegator",
+  "message": "Applying manifest at \"/var/lib/rancher/k3s/server/manifests/metrics-server/auth-delegator.yaml\"",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:36Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "AppliedManifest",
+  "objet": "Addon/auth-delegator",
+  "message": "Applied manifest at \"/var/lib/rancher/k3s/server/manifests/metrics-server/auth-delegator.yaml\"",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:36Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "ApplyingManifest",
+  "objet": "Addon/auth-reader",
+  "message": "Applying manifest at \"/var/lib/rancher/k3s/server/manifests/metrics-server/auth-reader.yaml\"",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:36Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "AppliedManifest",
+  "objet": "Addon/auth-reader",
+  "message": "Applied manifest at \"/var/lib/rancher/k3s/server/manifests/metrics-server/auth-reader.yaml\"",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:35Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "ApplyingManifest",
+  "objet": "Addon/ccm",
+  "message": "Applying manifest at \"/var/lib/rancher/k3s/server/manifests/ccm.yaml\"",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:35Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "AppliedManifest",
+  "objet": "Addon/ccm",
+  "message": "Applied manifest at \"/var/lib/rancher/k3s/server/manifests/ccm.yaml\"",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:37.925335Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "Scheduled",
+  "objet": "Pod/coredns-5cb5d68b4b-hzbhf",
+  "message": "Successfully assigned kube-system/coredns-5cb5d68b4b-hzbhf to k3d-banc-agent-1",
+  "count": null
+ },
+ {
+  "ts": "2026-12-17T06:12:39Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "Pulling",
+  "objet": "Pod/coredns-5cb5d68b4b-hzbhf",
+  "message": "Pulling image \"rancher/mirrored-coredns-coredns:1.15.0\"",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:41Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "Pulled",
+  "objet": "Pod/coredns-5cb5d68b4b-hzbhf",
+  "message": "Successfully pulled image \"rancher/mirrored-coredns-coredns:1.15.0\" in 2.193s (2.193s including waiting). Image size: 24863824 bytes.",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:41Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "Created",
+  "objet": "Pod/coredns-5cb5d68b4b-hzbhf",
+  "message": "Container created",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:41Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "Started",
+  "objet": "Pod/coredns-5cb5d68b4b-hzbhf",
+  "message": "Container started",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:20:56Z",
+  "ns": "kube-system",
+  "type": "Warning",
+  "reason": "NodeNotReady",
+  "objet": "Pod/coredns-5cb5d68b4b-hzbhf",
+  "message": "Node is not ready",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:25:56Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "TaintManagerEviction",
+  "objet": "Pod/coredns-5cb5d68b4b-hzbhf",
+  "message": "Marking for deletion Pod kube-system/coredns-5cb5d68b4b-hzbhf",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:35:16Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "Killing",
+  "objet": "Pod/coredns-5cb5d68b4b-hzbhf",
+  "message": "Stopping container coredns",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:25:56.928158Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "Scheduled",
+  "objet": "Pod/coredns-5cb5d68b4b-pzfp9",
+  "message": "Successfully assigned kube-system/coredns-5cb5d68b4b-pzfp9 to k3d-banc-server-0",
+  "count": null
+ },
+ {
+  "ts": "2026-12-17T06:25:57Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "Pulling",
+  "objet": "Pod/coredns-5cb5d68b4b-pzfp9",
+  "message": "Pulling image \"rancher/mirrored-coredns-coredns:1.15.0\"",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:25:59Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "Pulled",
+  "objet": "Pod/coredns-5cb5d68b4b-pzfp9",
+  "message": "Successfully pulled image \"rancher/mirrored-coredns-coredns:1.15.0\" in 1.822s (1.822s including waiting). Image size: 24863824 bytes.",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:25:59Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "Created",
+  "objet": "Pod/coredns-5cb5d68b4b-pzfp9",
+  "message": "Container created",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:25:59Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "Started",
+  "objet": "Pod/coredns-5cb5d68b4b-pzfp9",
+  "message": "Container started",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:37Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "SuccessfulCreate",
+  "objet": "ReplicaSet/coredns-5cb5d68b4b",
+  "message": "Created pod: coredns-5cb5d68b4b-hzbhf",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:25:56Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "SuccessfulCreate",
+  "objet": "ReplicaSet/coredns-5cb5d68b4b",
+  "message": "Created pod: coredns-5cb5d68b4b-pzfp9",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:35Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "ApplyingManifest",
+  "objet": "Addon/coredns",
+  "message": "Applying manifest at \"/var/lib/rancher/k3s/server/manifests/coredns.yaml\"",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:36Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "AppliedManifest",
+  "objet": "Addon/coredns",
+  "message": "Applied manifest at \"/var/lib/rancher/k3s/server/manifests/coredns.yaml\"",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:37Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "ScalingReplicaSet",
+  "objet": "Deployment/coredns",
+  "message": "Scaled up replica set coredns-5cb5d68b4b from 0 to 1",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:37.701174Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "Scheduled",
+  "objet": "Pod/helm-install-traefik-crd-fbvdd",
+  "message": "Successfully assigned kube-system/helm-install-traefik-crd-fbvdd to k3d-banc-server-0",
+  "count": null
+ },
+ {
+  "ts": "2026-12-17T06:12:38Z",
+  "ns": "kube-system",
+  "type": "Warning",
+  "reason": "FailedCreatePodSandBox",
+  "objet": "Pod/helm-install-traefik-crd-fbvdd",
+  "message": "Failed to create pod sandbox: rpc error: code = Unknown desc = failed to setup network for sandbox \"32323b41257b4ce8636e18aed5bd25e7933500da8d161a60e4fec280d8440542\": plugin type=\"flannel\" failed (add): failed to load flannel 'subnet.env' file: open /run/flannel/subnet.env: no such file or directory. Check the flannel pod log for this node.",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:53Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "Pulling",
+  "objet": "Pod/helm-install-traefik-crd-fbvdd",
+  "message": "Pulling image \"rancher/klipper-helm:v0.14.0-build20261106\"",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:53Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "Pulled",
+  "objet": "Pod/helm-install-traefik-crd-fbvdd",
+  "message": "Successfully pulled image \"rancher/klipper-helm:v0.14.0-build20261106\" in 314ms (314ms including waiting). Image size: 63855335 bytes.",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:53Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "Created",
+  "objet": "Pod/helm-install-traefik-crd-fbvdd",
+  "message": "Container created",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:53Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "Started",
+  "objet": "Pod/helm-install-traefik-crd-fbvdd",
+  "message": "Container started",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:36Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "Suspended",
+  "objet": "Job/helm-install-traefik-crd",
+  "message": "Job suspended",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:37Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "SuccessfulCreate",
+  "objet": "Job/helm-install-traefik-crd",
+  "message": "Created pod: helm-install-traefik-crd-fbvdd",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:37Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "Resumed",
+  "objet": "Job/helm-install-traefik-crd",
+  "message": "Job resumed",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:58Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "Completed",
+  "objet": "Job/helm-install-traefik-crd",
+  "message": "Job completed",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:37.701296Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "Scheduled",
+  "objet": "Pod/helm-install-traefik-f5zzb",
+  "message": "Successfully assigned kube-system/helm-install-traefik-f5zzb to k3d-banc-server-0",
+  "count": null
+ },
+ {
+  "ts": "2026-12-17T06:12:38Z",
+  "ns": "kube-system",
+  "type": "Warning",
+  "reason": "FailedCreatePodSandBox",
+  "objet": "Pod/helm-install-traefik-f5zzb",
+  "message": "Failed to create pod sandbox: rpc error: code = Unknown desc = failed to setup network for sandbox \"68e86a9b716c61a5c2807a07cc4e7ff26f625896db26855de47d80b2f855c743\": plugin type=\"flannel\" failed (add): failed to load flannel 'subnet.env' file: open /run/flannel/subnet.env: no such file or directory. Check the flannel pod log for this node.",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:51Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "Pulling",
+  "objet": "Pod/helm-install-traefik-f5zzb",
+  "message": "Pulling image \"rancher/klipper-helm:v0.14.0-build20261106\"",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:53Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "Pulled",
+  "objet": "Pod/helm-install-traefik-f5zzb",
+  "message": "Successfully pulled image \"rancher/klipper-helm:v0.14.0-build20261106\" in 2.124s (2.124s including waiting). Image size: 63855335 bytes.",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:13:07Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "Created",
+  "objet": "Pod/helm-install-traefik-f5zzb",
+  "message": "Container created",
+  "count": 3
+ },
+ {
+  "ts": "2026-12-17T06:13:07Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "Started",
+  "objet": "Pod/helm-install-traefik-f5zzb",
+  "message": "Container started",
+  "count": 3
+ },
+ {
+  "ts": "2026-12-17T06:13:07Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "Pulled",
+  "objet": "Pod/helm-install-traefik-f5zzb",
+  "message": "Container image \"rancher/klipper-helm:v0.14.0-build20261106\" already present on machine and can be accessed by the pod",
+  "count": 2
+ },
+ {
+  "ts": "2026-12-17T06:12:56Z",
+  "ns": "kube-system",
+  "type": "Warning",
+  "reason": "BackOff",
+  "objet": "Pod/helm-install-traefik-f5zzb",
+  "message": "Back-off restarting failed container helm in pod helm-install-traefik-f5zzb_kube-system(f87aa7de-7377-416b-b17b-bd280ef1ae93)",
+  "count": 2
+ },
+ {
+  "ts": "2026-12-17T06:12:36Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "Suspended",
+  "objet": "Job/helm-install-traefik",
+  "message": "Job suspended",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:37Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "SuccessfulCreate",
+  "objet": "Job/helm-install-traefik",
+  "message": "Created pod: helm-install-traefik-f5zzb",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:37Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "Resumed",
+  "objet": "Job/helm-install-traefik",
+  "message": "Job resumed",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:13:10Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "Completed",
+  "objet": "Job/helm-install-traefik",
+  "message": "Job completed",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:37.923924Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "Scheduled",
+  "objet": "Pod/local-path-provisioner-68868f474b-xzgxg",
+  "message": "Successfully assigned kube-system/local-path-provisioner-68868f474b-xzgxg to k3d-banc-agent-1",
+  "count": null
+ },
+ {
+  "ts": "2026-12-17T06:12:39Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "Pulling",
+  "objet": "Pod/local-path-provisioner-68868f474b-xzgxg",
+  "message": "Pulling image \"rancher/local-path-provisioner:v0.0.37\"",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:41Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "Pulled",
+  "objet": "Pod/local-path-provisioner-68868f474b-xzgxg",
+  "message": "Successfully pulled image \"rancher/local-path-provisioner:v0.0.37\" in 1.494s (1.494s including waiting). Image size: 15066012 bytes.",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:41Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "Created",
+  "objet": "Pod/local-path-provisioner-68868f474b-xzgxg",
+  "message": "Container created",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:41Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "Started",
+  "objet": "Pod/local-path-provisioner-68868f474b-xzgxg",
+  "message": "Container started",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:20:56Z",
+  "ns": "kube-system",
+  "type": "Warning",
+  "reason": "NodeNotReady",
+  "objet": "Pod/local-path-provisioner-68868f474b-xzgxg",
+  "message": "Node is not ready",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:25:56Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "TaintManagerEviction",
+  "objet": "Pod/local-path-provisioner-68868f474b-xzgxg",
+  "message": "Marking for deletion Pod kube-system/local-path-provisioner-68868f474b-xzgxg",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:35:16Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "Killing",
+  "objet": "Pod/local-path-provisioner-68868f474b-xzgxg",
+  "message": "Stopping container local-path-provisioner",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:25:56.886894Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "Scheduled",
+  "objet": "Pod/local-path-provisioner-68868f474b-zlzrs",
+  "message": "Successfully assigned kube-system/local-path-provisioner-68868f474b-zlzrs to k3d-banc-server-0",
+  "count": null
+ },
+ {
+  "ts": "2026-12-17T06:25:57Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "Pulling",
+  "objet": "Pod/local-path-provisioner-68868f474b-zlzrs",
+  "message": "Pulling image \"rancher/local-path-provisioner:v0.0.37\"",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:25:59Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "Pulled",
+  "objet": "Pod/local-path-provisioner-68868f474b-zlzrs",
+  "message": "Successfully pulled image \"rancher/local-path-provisioner:v0.0.37\" in 1.896s (1.896s including waiting). Image size: 15066012 bytes.",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:25:59Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "Created",
+  "objet": "Pod/local-path-provisioner-68868f474b-zlzrs",
+  "message": "Container created",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:25:59Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "Started",
+  "objet": "Pod/local-path-provisioner-68868f474b-zlzrs",
+  "message": "Container started",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:37Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "SuccessfulCreate",
+  "objet": "ReplicaSet/local-path-provisioner-68868f474b",
+  "message": "Created pod: local-path-provisioner-68868f474b-xzgxg",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:25:56Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "SuccessfulCreate",
+  "objet": "ReplicaSet/local-path-provisioner-68868f474b",
+  "message": "Created pod: local-path-provisioner-68868f474b-zlzrs",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:37Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "ScalingReplicaSet",
+  "objet": "Deployment/local-path-provisioner",
+  "message": "Scaled up replica set local-path-provisioner-68868f474b from 0 to 1",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:36Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "ApplyingManifest",
+  "objet": "Addon/local-storage",
+  "message": "Applying manifest at \"/var/lib/rancher/k3s/server/manifests/local-storage.yaml\"",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:36Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "AppliedManifest",
+  "objet": "Addon/local-storage",
+  "message": "Applied manifest at \"/var/lib/rancher/k3s/server/manifests/local-storage.yaml\"",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:36Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "ApplyingManifest",
+  "objet": "Addon/metrics-apiservice",
+  "message": "Applying manifest at \"/var/lib/rancher/k3s/server/manifests/metrics-server/metrics-apiservice.yaml\"",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:36Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "AppliedManifest",
+  "objet": "Addon/metrics-apiservice",
+  "message": "Applied manifest at \"/var/lib/rancher/k3s/server/manifests/metrics-server/metrics-apiservice.yaml\"",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:37.923694Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "Scheduled",
+  "objet": "Pod/metrics-server-64559d4cb6-qgktx",
+  "message": "Successfully assigned kube-system/metrics-server-64559d4cb6-qgktx to k3d-banc-agent-0",
+  "count": null
+ },
+ {
+  "ts": "2026-12-17T06:12:39Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "Pulling",
+  "objet": "Pod/metrics-server-64559d4cb6-qgktx",
+  "message": "Pulling image \"rancher/mirrored-metrics-server:v0.9.1\"",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:41Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "Pulled",
+  "objet": "Pod/metrics-server-64559d4cb6-qgktx",
+  "message": "Successfully pulled image \"rancher/mirrored-metrics-server:v0.9.1\" in 1.985s (1.985s including waiting). Image size: 23577923 bytes.",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:41Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "Created",
+  "objet": "Pod/metrics-server-64559d4cb6-qgktx",
+  "message": "Container created",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:41Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "Started",
+  "objet": "Pod/metrics-server-64559d4cb6-qgktx",
+  "message": "Container started",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:55Z",
+  "ns": "kube-system",
+  "type": "Warning",
+  "reason": "Unhealthy",
+  "objet": "Pod/metrics-server-64559d4cb6-qgktx",
+  "message": "Readiness probe failed: HTTP probe failed with statuscode: 500",
+  "count": 8
+ },
+ {
+  "ts": "2026-12-17T06:12:37Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "SuccessfulCreate",
+  "objet": "ReplicaSet/metrics-server-64559d4cb6",
+  "message": "Created pod: metrics-server-64559d4cb6-qgktx",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:36Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "ApplyingManifest",
+  "objet": "Addon/metrics-server-deployment",
+  "message": "Applying manifest at \"/var/lib/rancher/k3s/server/manifests/metrics-server/metrics-server-deployment.yaml\"",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:36Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "AppliedManifest",
+  "objet": "Addon/metrics-server-deployment",
+  "message": "Applied manifest at \"/var/lib/rancher/k3s/server/manifests/metrics-server/metrics-server-deployment.yaml\"",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:36Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "ApplyingManifest",
+  "objet": "Addon/metrics-server-service",
+  "message": "Applying manifest at \"/var/lib/rancher/k3s/server/manifests/metrics-server/metrics-server-service.yaml\"",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:36Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "AppliedManifest",
+  "objet": "Addon/metrics-server-service",
+  "message": "Applied manifest at \"/var/lib/rancher/k3s/server/manifests/metrics-server/metrics-server-service.yaml\"",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:37Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "ScalingReplicaSet",
+  "objet": "Deployment/metrics-server",
+  "message": "Scaled up replica set metrics-server-64559d4cb6 from 0 to 1",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:36Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "ApplyingManifest",
+  "objet": "Addon/resource-reader",
+  "message": "Applying manifest at \"/var/lib/rancher/k3s/server/manifests/metrics-server/resource-reader.yaml\"",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:36Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "AppliedManifest",
+  "objet": "Addon/resource-reader",
+  "message": "Applied manifest at \"/var/lib/rancher/k3s/server/manifests/metrics-server/resource-reader.yaml\"",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:36Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "ApplyingManifest",
+  "objet": "Addon/rolebindings",
+  "message": "Applying manifest at \"/var/lib/rancher/k3s/server/manifests/rolebindings.yaml\"",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:36Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "AppliedManifest",
+  "objet": "Addon/rolebindings",
+  "message": "Applied manifest at \"/var/lib/rancher/k3s/server/manifests/rolebindings.yaml\"",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:36Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "ApplyingManifest",
+  "objet": "Addon/runtimes",
+  "message": "Applying manifest at \"/var/lib/rancher/k3s/server/manifests/runtimes.yaml\"",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:36Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "AppliedManifest",
+  "objet": "Addon/runtimes",
+  "message": "Applied manifest at \"/var/lib/rancher/k3s/server/manifests/runtimes.yaml\"",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:13:07.837337Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "Scheduled",
+  "objet": "Pod/svclb-traefik-d51f5348-nrzrm",
+  "message": "Successfully assigned kube-system/svclb-traefik-d51f5348-nrzrm to k3d-banc-agent-1",
+  "count": null
+ },
+ {
+  "ts": "2026-12-17T06:13:08Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "Pulling",
+  "objet": "Pod/svclb-traefik-d51f5348-nrzrm",
+  "message": "Pulling image \"rancher/klipper-lb:v0.4.18\"",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:13:09Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "Pulled",
+  "objet": "Pod/svclb-traefik-d51f5348-nrzrm",
+  "message": "Successfully pulled image \"rancher/klipper-lb:v0.4.18\" in 1.25s (1.251s including waiting). Image size: 8334791 bytes.",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:13:09Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "Created",
+  "objet": "Pod/svclb-traefik-d51f5348-nrzrm",
+  "message": "Container created",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:13:09Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "Started",
+  "objet": "Pod/svclb-traefik-d51f5348-nrzrm",
+  "message": "Container started",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:13:09Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "Pulled",
+  "objet": "Pod/svclb-traefik-d51f5348-nrzrm",
+  "message": "Container image \"rancher/klipper-lb:v0.4.18\" already present on machine and can be accessed by the pod",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:13:09Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "Created",
+  "objet": "Pod/svclb-traefik-d51f5348-nrzrm",
+  "message": "Container created",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:13:09Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "Started",
+  "objet": "Pod/svclb-traefik-d51f5348-nrzrm",
+  "message": "Container started",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:20:56Z",
+  "ns": "kube-system",
+  "type": "Warning",
+  "reason": "NodeNotReady",
+  "objet": "Pod/svclb-traefik-d51f5348-nrzrm",
+  "message": "Node is not ready",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:13:07.890345Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "Scheduled",
+  "objet": "Pod/svclb-traefik-d51f5348-vntb9",
+  "message": "Successfully assigned kube-system/svclb-traefik-d51f5348-vntb9 to k3d-banc-server-0",
+  "count": null
+ },
+ {
+  "ts": "2026-12-17T06:13:08Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "Pulling",
+  "objet": "Pod/svclb-traefik-d51f5348-vntb9",
+  "message": "Pulling image \"rancher/klipper-lb:v0.4.18\"",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:13:09Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "Pulled",
+  "objet": "Pod/svclb-traefik-d51f5348-vntb9",
+  "message": "Successfully pulled image \"rancher/klipper-lb:v0.4.18\" in 1.098s (1.099s including waiting). Image size: 8334791 bytes.",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:13:09Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "Created",
+  "objet": "Pod/svclb-traefik-d51f5348-vntb9",
+  "message": "Container created",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:13:09Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "Started",
+  "objet": "Pod/svclb-traefik-d51f5348-vntb9",
+  "message": "Container started",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:13:09Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "Pulled",
+  "objet": "Pod/svclb-traefik-d51f5348-vntb9",
+  "message": "Container image \"rancher/klipper-lb:v0.4.18\" already present on machine and can be accessed by the pod",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:13:09Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "Created",
+  "objet": "Pod/svclb-traefik-d51f5348-vntb9",
+  "message": "Container created",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:13:09Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "Started",
+  "objet": "Pod/svclb-traefik-d51f5348-vntb9",
+  "message": "Container started",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:13:07.801637Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "Scheduled",
+  "objet": "Pod/svclb-traefik-d51f5348-z6tfv",
+  "message": "Successfully assigned kube-system/svclb-traefik-d51f5348-z6tfv to k3d-banc-agent-0",
+  "count": null
+ },
+ {
+  "ts": "2026-12-17T06:13:08Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "Pulling",
+  "objet": "Pod/svclb-traefik-d51f5348-z6tfv",
+  "message": "Pulling image \"rancher/klipper-lb:v0.4.18\"",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:13:09Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "Pulled",
+  "objet": "Pod/svclb-traefik-d51f5348-z6tfv",
+  "message": "Successfully pulled image \"rancher/klipper-lb:v0.4.18\" in 1.284s (1.284s including waiting). Image size: 8334791 bytes.",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:13:09Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "Created",
+  "objet": "Pod/svclb-traefik-d51f5348-z6tfv",
+  "message": "Container created",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:13:09Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "Started",
+  "objet": "Pod/svclb-traefik-d51f5348-z6tfv",
+  "message": "Container started",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:13:09Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "Pulled",
+  "objet": "Pod/svclb-traefik-d51f5348-z6tfv",
+  "message": "Container image \"rancher/klipper-lb:v0.4.18\" already present on machine and can be accessed by the pod",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:13:09Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "Created",
+  "objet": "Pod/svclb-traefik-d51f5348-z6tfv",
+  "message": "Container created",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:13:09Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "Started",
+  "objet": "Pod/svclb-traefik-d51f5348-z6tfv",
+  "message": "Container started",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:13:07Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "SuccessfulCreate",
+  "objet": "DaemonSet/svclb-traefik-d51f5348",
+  "message": "Created pod: svclb-traefik-d51f5348-z6tfv",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:13:07Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "SuccessfulCreate",
+  "objet": "DaemonSet/svclb-traefik-d51f5348",
+  "message": "Created pod: svclb-traefik-d51f5348-nrzrm",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:13:07Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "SuccessfulCreate",
+  "objet": "DaemonSet/svclb-traefik-d51f5348",
+  "message": "Created pod: svclb-traefik-d51f5348-vntb9",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:13:07.801499Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "Scheduled",
+  "objet": "Pod/traefik-6d644869b7-s6zrs",
+  "message": "Successfully assigned kube-system/traefik-6d644869b7-s6zrs to k3d-banc-server-0",
+  "count": null
+ },
+ {
+  "ts": "2026-12-17T06:13:08Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "Pulling",
+  "objet": "Pod/traefik-6d644869b7-s6zrs",
+  "message": "Pulling image \"rancher/mirrored-library-traefik:3.7.19\"",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:13:10Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "Pulled",
+  "objet": "Pod/traefik-6d644869b7-s6zrs",
+  "message": "Successfully pulled image \"rancher/mirrored-library-traefik:3.7.19\" in 2.158s (2.158s including waiting). Image size: 55296398 bytes.",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:13:10Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "Created",
+  "objet": "Pod/traefik-6d644869b7-s6zrs",
+  "message": "Container created",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:13:10Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "Started",
+  "objet": "Pod/traefik-6d644869b7-s6zrs",
+  "message": "Container started",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:13:07Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "SuccessfulCreate",
+  "objet": "ReplicaSet/traefik-6d644869b7",
+  "message": "Created pod: traefik-6d644869b7-s6zrs",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:36Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "ApplyJob",
+  "objet": "HelmChart/traefik-crd",
+  "message": "Applying HelmChart from https://%{KUBERNETES_API}%/static/charts/traefik-crd-40.1.8+up40.1.0.tgz using Job kube-system/helm-install-traefik-crd ",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:37Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "ResumeJob",
+  "objet": "HelmChart/traefik-crd",
+  "message": "Resumed synced Job kube-system/helm-install-traefik-crd",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:36Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "ApplyingManifest",
+  "objet": "Addon/traefik",
+  "message": "Applying manifest at \"/var/lib/rancher/k3s/server/manifests/traefik.yaml\"",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:36Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "AppliedManifest",
+  "objet": "Addon/traefik",
+  "message": "Applied manifest at \"/var/lib/rancher/k3s/server/manifests/traefik.yaml\"",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:36Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "ApplyJob",
+  "objet": "HelmChart/traefik",
+  "message": "Applying HelmChart from https://%{KUBERNETES_API}%/static/charts/traefik-40.1.8+up40.1.0.tgz using Job kube-system/helm-install-traefik ",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:37Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "ResumeJob",
+  "objet": "HelmChart/traefik",
+  "message": "Resumed synced Job kube-system/helm-install-traefik",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:13:07Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "EnsuringLoadBalancer",
+  "objet": "Service/traefik",
+  "message": "Ensuring load balancer",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:13:07Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "AppliedDaemonSet",
+  "objet": "Service/traefik",
+  "message": "Applied LoadBalancer DaemonSet kube-system/svclb-traefik-d51f5348",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:13:07Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "ScalingReplicaSet",
+  "objet": "Deployment/traefik",
+  "message": "Scaled up replica set traefik-6d644869b7 from 0 to 1",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:13:10Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "UpdatedLoadBalancer",
+  "objet": "Service/traefik",
+  "message": "Updated LoadBalancer with new IPs: [] -> [172.18.0.3]",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:13:10Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "UpdatedLoadBalancer",
+  "objet": "Service/traefik",
+  "message": "Updated LoadBalancer with new IPs: [172.18.0.3] -> [172.18.0.3 172.18.0.4]",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:13:10Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "UpdatedLoadBalancer",
+  "objet": "Service/traefik",
+  "message": "Updated LoadBalancer with new IPs: [172.18.0.3 172.18.0.4] -> [172.18.0.2 172.18.0.3 172.18.0.4]",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:13:12Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "UpdatedLoadBalancer",
+  "objet": "Service/traefik",
+  "message": "Updated LoadBalancer with new IPs: [172.18.0.2 172.18.0.3 172.18.0.4] -> [172.18.0.2 172.18.0.3 172.18.0.4]",
+  "count": 2
+ },
+ {
+  "ts": "2026-12-17T06:20:56Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "UpdatedLoadBalancer",
+  "objet": "Service/traefik",
+  "message": "Updated LoadBalancer with new IPs: [172.18.0.2 172.18.0.3 172.18.0.4] -> [172.18.0.2 172.18.0.4]",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:35:25Z",
+  "ns": "kube-system",
+  "type": "Normal",
+  "reason": "UpdatedLoadBalancer",
+  "objet": "Service/traefik",
+  "message": "Updated LoadBalancer with new IPs: [172.18.0.2 172.18.0.4] -> [172.18.0.2 172.18.0.3 172.18.0.4]",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:37.873366Z",
+  "ns": "vidp-banc",
+  "type": "Normal",
+  "reason": "Scheduled",
+  "objet": "Pod/producteur-g8n4c",
+  "message": "Successfully assigned vidp-banc/producteur-g8n4c to k3d-banc-agent-0",
+  "count": null
+ },
+ {
+  "ts": "2026-12-17T06:12:39Z",
+  "ns": "vidp-banc",
+  "type": "Normal",
+  "reason": "Pulling",
+  "objet": "Pod/producteur-g8n4c",
+  "message": "Pulling image \"python:3.12-alpine@sha256:bc21b0346f531d55bcf3759f1f03df668fa0f0ba6bb1f5fa50f395f9dd680ea7\"",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:41Z",
+  "ns": "vidp-banc",
+  "type": "Normal",
+  "reason": "Pulled",
+  "objet": "Pod/producteur-g8n4c",
+  "message": "Successfully pulled image \"python:3.12-alpine@sha256:bc21b0346f531d55bcf3759f1f03df668fa0f0ba6bb1f5fa50f395f9dd680ea7\" in 2.286s (2.286s including waiting). Image size: 18099405 bytes.",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:41Z",
+  "ns": "vidp-banc",
+  "type": "Normal",
+  "reason": "Created",
+  "objet": "Pod/producteur-g8n4c",
+  "message": "Container created",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:41Z",
+  "ns": "vidp-banc",
+  "type": "Normal",
+  "reason": "Started",
+  "objet": "Pod/producteur-g8n4c",
+  "message": "Container started",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:37.879600Z",
+  "ns": "vidp-banc",
+  "type": "Normal",
+  "reason": "Scheduled",
+  "objet": "Pod/producteur-lb7b4",
+  "message": "Successfully assigned vidp-banc/producteur-lb7b4 to k3d-banc-agent-1",
+  "count": null
+ },
+ {
+  "ts": "2026-12-17T06:12:38Z",
+  "ns": "vidp-banc",
+  "type": "Warning",
+  "reason": "FailedCreatePodSandBox",
+  "objet": "Pod/producteur-lb7b4",
+  "message": "Failed to create pod sandbox: rpc error: code = Unknown desc = failed to setup network for sandbox \"55f722211cb82a3a37dd9020b8ae4e4a6eab815d8b1fc448759d777dac6be310\": plugin type=\"flannel\" failed (add): failed to load flannel 'subnet.env' file: open /run/flannel/subnet.env: no such file or directory. Check the flannel pod log for this node.",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:49Z",
+  "ns": "vidp-banc",
+  "type": "Normal",
+  "reason": "Pulled",
+  "objet": "Pod/producteur-lb7b4",
+  "message": "Container image \"python:3.12-alpine@sha256:bc21b0346f531d55bcf3759f1f03df668fa0f0ba6bb1f5fa50f395f9dd680ea7\" already present on machine and can be accessed by the pod",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:49Z",
+  "ns": "vidp-banc",
+  "type": "Normal",
+  "reason": "Created",
+  "objet": "Pod/producteur-lb7b4",
+  "message": "Container created",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:49Z",
+  "ns": "vidp-banc",
+  "type": "Normal",
+  "reason": "Started",
+  "objet": "Pod/producteur-lb7b4",
+  "message": "Container started",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:20:56Z",
+  "ns": "vidp-banc",
+  "type": "Warning",
+  "reason": "NodeNotReady",
+  "objet": "Pod/producteur-lb7b4",
+  "message": "Node is not ready",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:37Z",
+  "ns": "vidp-banc",
+  "type": "Normal",
+  "reason": "SuccessfulCreate",
+  "objet": "DaemonSet/producteur",
+  "message": "Created pod: producteur-g8n4c",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:37Z",
+  "ns": "vidp-banc",
+  "type": "Normal",
+  "reason": "SuccessfulCreate",
+  "objet": "DaemonSet/producteur",
+  "message": "Created pod: producteur-lb7b4",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:37.995562Z",
+  "ns": "vidp-banc",
+  "type": "Normal",
+  "reason": "Scheduled",
+  "objet": "Pod/temoin-k3d-banc-agent-0-7595b76bb6-6nsjt",
+  "message": "Successfully assigned vidp-banc/temoin-k3d-banc-agent-0-7595b76bb6-6nsjt to k3d-banc-agent-0",
+  "count": null
+ },
+ {
+  "ts": "2026-12-17T06:12:39Z",
+  "ns": "vidp-banc",
+  "type": "Normal",
+  "reason": "Pulling",
+  "objet": "Pod/temoin-k3d-banc-agent-0-7595b76bb6-6nsjt",
+  "message": "Pulling image \"python:3.12-alpine@sha256:bc21b0346f531d55bcf3759f1f03df668fa0f0ba6bb1f5fa50f395f9dd680ea7\"",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:41Z",
+  "ns": "vidp-banc",
+  "type": "Normal",
+  "reason": "Pulled",
+  "objet": "Pod/temoin-k3d-banc-agent-0-7595b76bb6-6nsjt",
+  "message": "Successfully pulled image \"python:3.12-alpine@sha256:bc21b0346f531d55bcf3759f1f03df668fa0f0ba6bb1f5fa50f395f9dd680ea7\" in 2.287s (2.287s including waiting). Image size: 18099405 bytes.",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:41Z",
+  "ns": "vidp-banc",
+  "type": "Normal",
+  "reason": "Created",
+  "objet": "Pod/temoin-k3d-banc-agent-0-7595b76bb6-6nsjt",
+  "message": "Container created",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:41Z",
+  "ns": "vidp-banc",
+  "type": "Normal",
+  "reason": "Started",
+  "objet": "Pod/temoin-k3d-banc-agent-0-7595b76bb6-6nsjt",
+  "message": "Container started",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:37Z",
+  "ns": "vidp-banc",
+  "type": "Normal",
+  "reason": "SuccessfulCreate",
+  "objet": "ReplicaSet/temoin-k3d-banc-agent-0-7595b76bb6",
+  "message": "Created pod: temoin-k3d-banc-agent-0-7595b76bb6-6nsjt",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:37Z",
+  "ns": "vidp-banc",
+  "type": "Normal",
+  "reason": "ScalingReplicaSet",
+  "objet": "Deployment/temoin-k3d-banc-agent-0",
+  "message": "Scaled up replica set temoin-k3d-banc-agent-0-7595b76bb6 from 0 to 1",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:37.925478Z",
+  "ns": "vidp-banc",
+  "type": "Normal",
+  "reason": "Scheduled",
+  "objet": "Pod/temoin-k3d-banc-agent-1-57b9b855c8-bxzc2",
+  "message": "Successfully assigned vidp-banc/temoin-k3d-banc-agent-1-57b9b855c8-bxzc2 to k3d-banc-agent-1",
+  "count": null
+ },
+ {
+  "ts": "2026-12-17T06:12:39Z",
+  "ns": "vidp-banc",
+  "type": "Normal",
+  "reason": "Pulling",
+  "objet": "Pod/temoin-k3d-banc-agent-1-57b9b855c8-bxzc2",
+  "message": "Pulling image \"python:3.12-alpine@sha256:bc21b0346f531d55bcf3759f1f03df668fa0f0ba6bb1f5fa50f395f9dd680ea7\"",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:42Z",
+  "ns": "vidp-banc",
+  "type": "Normal",
+  "reason": "Pulled",
+  "objet": "Pod/temoin-k3d-banc-agent-1-57b9b855c8-bxzc2",
+  "message": "Successfully pulled image \"python:3.12-alpine@sha256:bc21b0346f531d55bcf3759f1f03df668fa0f0ba6bb1f5fa50f395f9dd680ea7\" in 2.352s (2.352s including waiting). Image size: 18099405 bytes.",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:42Z",
+  "ns": "vidp-banc",
+  "type": "Normal",
+  "reason": "Created",
+  "objet": "Pod/temoin-k3d-banc-agent-1-57b9b855c8-bxzc2",
+  "message": "Container created",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:42Z",
+  "ns": "vidp-banc",
+  "type": "Normal",
+  "reason": "Started",
+  "objet": "Pod/temoin-k3d-banc-agent-1-57b9b855c8-bxzc2",
+  "message": "Container started",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:20:56Z",
+  "ns": "vidp-banc",
+  "type": "Warning",
+  "reason": "NodeNotReady",
+  "objet": "Pod/temoin-k3d-banc-agent-1-57b9b855c8-bxzc2",
+  "message": "Node is not ready",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:25:56Z",
+  "ns": "vidp-banc",
+  "type": "Normal",
+  "reason": "TaintManagerEviction",
+  "objet": "Pod/temoin-k3d-banc-agent-1-57b9b855c8-bxzc2",
+  "message": "Marking for deletion Pod vidp-banc/temoin-k3d-banc-agent-1-57b9b855c8-bxzc2",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:35:16Z",
+  "ns": "vidp-banc",
+  "type": "Normal",
+  "reason": "Killing",
+  "objet": "Pod/temoin-k3d-banc-agent-1-57b9b855c8-bxzc2",
+  "message": "Stopping container producteur",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:25:56.978626Z",
+  "ns": "vidp-banc",
+  "type": "Warning",
+  "reason": "FailedScheduling",
+  "objet": "Pod/temoin-k3d-banc-agent-1-57b9b855c8-s4ms2",
+  "message": "0/3 nodes are available: 1 node(s) had untolerated taint(s), 2 node(s) didn't match Pod's node affinity/selector. no new claims to deallocate, preemption: 0/3 nodes are available: 3 Preemption is not helpful for scheduling.",
+  "count": null
+ },
+ {
+  "ts": "2026-12-17T06:31:06.913309Z",
+  "ns": "vidp-banc",
+  "type": "Warning",
+  "reason": "FailedScheduling",
+  "objet": "Pod/temoin-k3d-banc-agent-1-57b9b855c8-s4ms2",
+  "message": "0/3 nodes are available: 1 node(s) had untolerated taint(s), 2 node(s) didn't match Pod's node affinity/selector. no new claims to deallocate, preemption: 0/3 nodes are available: 3 Preemption is not helpful for scheduling.",
+  "count": null
+ },
+ {
+  "ts": "2026-12-17T06:35:16.444066Z",
+  "ns": "vidp-banc",
+  "type": "Normal",
+  "reason": "Scheduled",
+  "objet": "Pod/temoin-k3d-banc-agent-1-57b9b855c8-s4ms2",
+  "message": "Successfully assigned vidp-banc/temoin-k3d-banc-agent-1-57b9b855c8-s4ms2 to k3d-banc-agent-1",
+  "count": null
+ },
+ {
+  "ts": "2026-12-17T06:35:16Z",
+  "ns": "vidp-banc",
+  "type": "Normal",
+  "reason": "Pulled",
+  "objet": "Pod/temoin-k3d-banc-agent-1-57b9b855c8-s4ms2",
+  "message": "Container image \"python:3.12-alpine@sha256:bc21b0346f531d55bcf3759f1f03df668fa0f0ba6bb1f5fa50f395f9dd680ea7\" already present on machine and can be accessed by the pod",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:35:16Z",
+  "ns": "vidp-banc",
+  "type": "Normal",
+  "reason": "Created",
+  "objet": "Pod/temoin-k3d-banc-agent-1-57b9b855c8-s4ms2",
+  "message": "Container created",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:35:16Z",
+  "ns": "vidp-banc",
+  "type": "Normal",
+  "reason": "Started",
+  "objet": "Pod/temoin-k3d-banc-agent-1-57b9b855c8-s4ms2",
+  "message": "Container started",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:35:16Z",
+  "ns": "vidp-banc",
+  "type": "Normal",
+  "reason": "TaintManagerEviction",
+  "objet": "Pod/temoin-k3d-banc-agent-1-57b9b855c8-s4ms2",
+  "message": "Cancelling deletion of Pod vidp-banc/temoin-k3d-banc-agent-1-57b9b855c8-s4ms2",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:37Z",
+  "ns": "vidp-banc",
+  "type": "Normal",
+  "reason": "SuccessfulCreate",
+  "objet": "ReplicaSet/temoin-k3d-banc-agent-1-57b9b855c8",
+  "message": "Created pod: temoin-k3d-banc-agent-1-57b9b855c8-bxzc2",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:25:56Z",
+  "ns": "vidp-banc",
+  "type": "Normal",
+  "reason": "SuccessfulCreate",
+  "objet": "ReplicaSet/temoin-k3d-banc-agent-1-57b9b855c8",
+  "message": "Created pod: temoin-k3d-banc-agent-1-57b9b855c8-s4ms2",
+  "count": 1
+ },
+ {
+  "ts": "2026-12-17T06:12:37Z",
+  "ns": "vidp-banc",
+  "type": "Normal",
+  "reason": "ScalingReplicaSet",
+  "objet": "Deployment/temoin-k3d-banc-agent-1",
+  "message": "Scaled up replica set temoin-k3d-banc-agent-1-57b9b855c8 from 0 to 1",
+  "count": 1
+ }
+]

@@ -1,0 +1,79 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+2026-12-16T22:37:52.297Z cluster prêt (13 pods)
+2026-12-16T22:37:52.429Z chauffe 600 s
+2026-12-16T22:47:52.512Z mesure : coût 1800 s, trafic 3600 s
+2026-12-16T23:47:56.420Z passage terminé, valide = True
+2026-12-16T23:48:44.765Z cluster prêt (13 pods)
+2026-12-16T23:48:44.893Z chauffe 300 s
+2026-12-16T23:53:44.893Z régime nominal 120 s
+2026-12-16T23:55:48.170Z coupure de k3d-banc-agent-0 pendant 120 s (ping : 0/3 reçus)
+2026-12-16T23:57:49.314Z rétablissement (ping : 3/3 reçus) ; observation 600 s
+2026-12-17T00:07:52.600Z passage terminé, valide = True
+2026-12-17T00:08:38.950Z cluster prêt (13 pods)
+2026-12-17T00:08:39.099Z chauffe 300 s
+2026-12-17T00:13:39.100Z régime nominal 120 s
+2026-12-17T00:15:42.250Z coupure de k3d-banc-agent-0 pendant 900 s (ping : 0/3 reçus)
+2026-12-17T00:30:42.657Z rétablissement (ping : 3/3 reçus) ; observation 600 s
+2026-12-17T00:40:45.831Z passage terminé, valide = True
+2026-12-17T00:41:33.454Z cluster prêt (13 pods)
+2026-12-17T00:41:33.585Z chauffe 300 s
+2026-12-17T00:46:33.585Z régime nominal 120 s
+2026-12-17T00:48:36.746Z coupure de k3d-banc-agent-1 pendant 120 s (ping : 0/3 reçus)
+2026-12-17T00:50:37.122Z rétablissement (ping : 3/3 reçus) ; observation 600 s
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+2026-12-17T00:53:56.152Z cluster prêt (13 pods)
+2026-12-17T00:53:56.280Z chauffe 300 s
+2026-12-17T00:58:56.280Z régime nominal 120 s
+2026-12-17T01:00:59.496Z coupure de k3d-banc-agent-1 pendant 120 s (ping : 0/3 reçus)
+2026-12-17T01:03:00.636Z rétablissement (ping : 3/3 reçus) ; observation 600 s
+2026-12-17T01:13:03.341Z passage terminé, valide = True
+2026-12-17T01:13:39.520Z cluster prêt (13 pods)
+2026-12-17T01:13:39.629Z chauffe 300 s
+2026-12-17T01:18:39.629Z régime nominal 120 s
+2026-12-17T01:20:42.788Z coupure de k3d-banc-agent-1 pendant 900 s (ping : 0/3 reçus)
+2026-12-17T01:35:43.964Z rétablissement (ping : 3/3 reçus) ; observation 600 s
+2026-12-17T01:45:46.893Z passage terminé, valide = True
+2026-12-17T01:46:25.288Z cluster prêt (13 pods)
+2026-12-17T01:46:25.441Z chauffe 600 s
+2026-12-17T01:56:25.511Z mesure : coût 1800 s, trafic 3600 s
+2026-12-17T02:56:28.537Z passage terminé, valide = True
+2026-12-17T02:57:12.065Z cluster prêt (13 pods)
+2026-12-17T02:57:12.223Z chauffe 300 s
+2026-12-17T03:02:12.227Z régime nominal 120 s
+2026-12-17T03:04:15.368Z coupure de k3d-banc-agent-0 pendant 120 s (ping : 0/3 reçus)
+2026-12-17T03:06:16.060Z rétablissement (ping : 3/3 reçus) ; observation 600 s
+2026-12-17T03:16:18.542Z passage terminé, valide = True
+2026-12-17T03:16:54.375Z cluster prêt (13 pods)
+2026-12-17T03:16:54.522Z chauffe 300 s
+2026-12-17T03:21:54.523Z régime nominal 120 s
+2026-12-17T03:23:57.668Z coupure de k3d-banc-agent-0 pendant 900 s (ping : 0/3 reçus)
+2026-12-17T03:38:58.844Z rétablissement (ping : 2/3 reçus) ; observation 600 s
+2026-12-17T03:49:01.459Z passage terminé, valide = True
+2026-12-17T03:49:47.224Z cluster prêt (13 pods)
+2026-12-17T03:49:47.331Z chauffe 300 s
+2026-12-17T03:54:47.332Z régime nominal 120 s
+2026-12-17T03:56:50.468Z coupure de k3d-banc-agent-1 pendant 120 s (ping : 0/3 reçus)
+2026-12-17T03:58:51.643Z rétablissement (ping : 3/3 reçus) ; observation 600 s
+2026-12-17T04:08:54.226Z passage terminé, valide = True
+2026-12-17T04:09:44.976Z cluster prêt (13 pods)
+2026-12-17T04:09:45.120Z chauffe 300 s
+2026-12-17T04:14:45.121Z régime nominal 120 s
+2026-12-17T04:16:48.296Z coupure de k3d-banc-agent-1 pendant 900 s (ping : 0/3 reçus)
+2026-12-17T04:31:49.436Z rétablissement (ping : 2/3 reçus) ; observation 600 s
+2026-12-17T04:41:52.158Z passage terminé, valide = True
+2026-12-17T04:42:37.863Z cluster prêt (13 pods)
+2026-12-17T04:42:38.024Z chauffe 600 s
+2026-12-17T04:52:38.094Z mesure : coût 1800 s, trafic 3600 s
+2026-12-17T05:52:41.549Z passage terminé, valide = True
+2026-12-17T05:53:20.169Z cluster prêt (13 pods)
+2026-12-17T05:53:20.299Z chauffe 300 s
+2026-12-17T05:58:20.301Z régime nominal 120 s
+2026-12-17T06:00:23.460Z coupure de k3d-banc-agent-0 pendant 120 s (ping : 0/3 reçus)
+2026-12-17T06:02:24.316Z rétablissement (ping : 3/3 reçus) ; observation 600 s
+2026-12-17T06:12:26.984Z passage terminé, valide = True
+2026-12-17T06:13:13.272Z cluster prêt (13 pods)
+2026-12-17T06:13:13.423Z chauffe 300 s
+2026-12-17T06:18:13.424Z régime nominal 120 s
+2026-12-17T06:20:16.579Z coupure de k3d-banc-agent-1 pendant 900 s (ping : 0/3 reçus)
+2026-12-17T06:35:17.436Z rétablissement (ping : 3/3 reçus) ; observation 600 s
+2026-12-17T06:45:20.329Z passage terminé, valide = True

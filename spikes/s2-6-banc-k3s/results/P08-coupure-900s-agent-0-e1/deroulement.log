@@ -1,0 +1,6 @@
+2026-12-17T03:16:54.375Z cluster prêt (13 pods)
+2026-12-17T03:16:54.522Z chauffe 300 s
+2026-12-17T03:21:54.523Z régime nominal 120 s
+2026-12-17T03:23:57.668Z coupure de k3d-banc-agent-0 pendant 900 s (ping : 0/3 reçus)
+2026-12-17T03:38:58.844Z rétablissement (ping : 2/3 reçus) ; observation 600 s
+2026-12-17T03:49:01.459Z passage terminé, valide = True

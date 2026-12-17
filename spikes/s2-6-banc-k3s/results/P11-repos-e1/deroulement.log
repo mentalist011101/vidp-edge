@@ -1,0 +1,4 @@
+2026-12-17T04:42:37.863Z cluster prêt (13 pods)
+2026-12-17T04:42:38.024Z chauffe 600 s
+2026-12-17T04:52:38.094Z mesure : coût 1800 s, trafic 3600 s
+2026-12-17T05:52:41.549Z passage terminé, valide = True

@@ -1,0 +1,40 @@
+{
+  "type": "repos",
+  "agents": [
+    "k3d-banc-agent-0",
+    "k3d-banc-agent-1"
+  ],
+  "serveur": "k3d-banc-server-0",
+  "durees_s": {
+    "chauffe_coupure": 300,
+    "nominal": 120,
+    "apres": 600,
+    "chauffe_repos": 600,
+    "mesure_trafic": 3600,
+    "mesure_cout": 1800,
+    "releve_pods": 10,
+    "releve_compteurs": 60
+  },
+  "code": {
+    "git": "ee023730a2143907b8602244a323dccd286683b2",
+    "modifie": true
+  },
+  "versions": {
+    "k3s_image": "rancher/k3s:v1.35.11-k3s1",
+    "k3d": "k3d version v5-dev\nk3s version v1.32.5-k3s1 (default)",
+    "k3d_tools": "rancher/k3d-tools:5.3",
+    "kubectl": "Client Version: v1.35.0\nKustomize Version: v5.7.1",
+    "docker": "29.9.3",
+    "noyau": "6.18.44-fc-v2641"
+  },
+  "machine": {
+    "vcpu": 4,
+    "memoire": "16473156 kB",
+    "note": "session cloud de l'agent D (~4 vCPU, 16 Go), pas la VM du pire cas (D12 : 2 vCPU, 4 Go) ; cgroup v1 ; adaptations du README"
+  },
+  "valide": true,
+  "cree": "2026-12-16T22:37:15.705Z",
+  "debut": "2026-12-16T22:47:52.512Z",
+  "fin_repos": "2026-12-16T23:17:52.512Z",
+  "fin": "2026-12-16T23:47:52.569Z"
+}

@@ -114,5 +114,55 @@ Ces deux réglages (2 et 3) s'écartent des « réglages par défaut » de P1 ; 
 - **Pas de `docker exec` dans un nœud pendant une mesure du coût au repos** : il compterait dans le cgroup du nœud. Les fichiers de la charge témoin sont lus à la fin du passage.
 - **Charge témoin** : un petit programme Python (`python:3.12-alpine`) écrit un fichier numéroté de 4 096 octets toutes les 6 s (écriture `.tmp` puis renommage, D4) sur un volume du nœud (`hostPath`), et journalise l'instant (UTC à la milliseconde), le numéro et l'UID de son pod. Il reprend la numérotation au plus grand numéro présent. Le témoin hors décision (déploiement ordinaire sans tolérance, un par Edge) fait tourner le même programme dans un autre dossier.
 
-## Résultat
-_Règle complète et validée le 2026-12-08 ; aucune mesure lancée._
+## Résultat (campagne du 2026-12-16 au 2026-12-17)
+
+**Verdict selon la règle, sans ajustement : k3s est retenu.** Les trois critères tiennent sur tous les passages prévus. KubeEdge n'a donc pas à être mesuré. Cette décision, prise dans k3d (amendement A), reste **à confirmer sur VM**, en vérifiant **d'abord le coût au repos** (cgroup v2, et une mémoire proche du seuil : voir plus bas).
+
+**Lieu de la mesure** : la session cloud de l'agent D, une VM d'environ **4 vCPU et 16 Go**, en cgroup v1. **Ce n'est pas la machine du pire cas** (D12 : 2 vCPU, 4 Go), ni Ubuntu 24.04. Les trois adaptations ci-dessus s'appliquent.
+
+**Déroulé** : 13 passages, du 2026-12-16 à 22:37 UTC au 2026-12-17 à 06:45 UTC, lancés par `lancer-campagne.sh` (plan P01 à P13 de `banc.py`). Tous sont valides : chaque coupure a été vérifiée par `ping` (0 réponse sur 3 pendant la coupure, au moins 2 sur 3 après le rétablissement).
+- **Incident d'outillage (P6)** : la VM de la session a redémarré pendant P04. Le passage a été mis de côté (`P04-…-interrompu-…`, hors analyse) puis refait en entier sur un cluster neuf.
+- **Version du code** : P01 porte le commit `ee02373` avec la mention « modifié ». La différence avec `cadbf2d` (P02 à P13) ne concerne que des fichiers de `results/` (un instantané partiel retiré), pas le code du banc.
+
+Données brutes : [`results/`](results/), un dossier par passage (relevés des pods, des nœuds, des compteurs et des cgroups, journaux de la charge témoin, événements, journaux k3s). Le cahier d'essais est dans `results/cahier.md` et l'analyse complète dans `results/analyse.json` (`uv run python analyse.py results`).
+
+### Critère 1 — Coupures de 2 et 15 min (5 passages de chaque, alternés entre les deux Edge)
+
+| Mesure | 2 min | 15 min | Exigé |
+|---|---|---|---|
+| Redémarrages ou suppressions de pods sur l'Edge | 0 | 0 | 0 |
+| UID du producteur changé | jamais | jamais | jamais |
+| Plus grand écart entre deux segments | 6,02 s | 6,04 s | ≤ 12 s |
+| Numéros manquants, tailles fausses | 0 | 0 | 0 |
+
+Le critère tient à chaque passage et sur les deux Edge, coupé ou non : **tenu**.
+
+### Critère 2 — Trafic de contrôle (3 passages au repos, 60 min chacun)
+
+| Passage | Edge `agent-0` | Edge `agent-1` |
+|---|---|---|
+| P01 | 4,45 kbit/s | 5,39 kbit/s |
+| P06 | 5,31 kbit/s | 4,55 kbit/s |
+| P11 | 4,44 kbit/s | 4,41 kbit/s |
+
+Le maximum des débits moyens est **5,39 kbit/s**, pour un seuil de 23 kbit/s : **tenu**. Le trafic passe surtout par l'API (6443/TCP). À chaque passage, le port 8472/UDP (flannel) n'est actif que sur un des deux Edge et 10250/TCP sur l'autre. Dans P01, l'Edge actif en 8472/UDP est celui où l'ordonnanceur a placé `coredns` et `metrics-server` (réglages par défaut de k3s) ; ce lien n'a pas été vérifié aux autres passages. Aucun octet n'est passé par WireGuard (51820-51821/UDP).
+
+### Critère 3 — Coût au repos de l'agent (3 passages, 30 min chacun)
+
+| Passage | CPU `agent-0` | CPU `agent-1` | Mémoire max `agent-0` | Mémoire max `agent-1` |
+|---|---|---|---|---|
+| P01 | 1,79 % | 2,08 % | 313 Mo | **485 Mo** |
+| P06 | 1,90 % | 1,95 % | 361 Mo | 432 Mo |
+| P11 | 1,82 % | 1,75 % | 354 Mo | 311 Mo |
+
+(Mo = 10^6 octets ; CPU en part d'un vCPU.) Le maximum est **2,1 % d'un vCPU** (seuil 10 %) et **485 Mo** (seuil 500 Mo) : **tenu**. `analyse.py` compare à 500 × 2^20 octets ; avec la lecture la plus stricte (500 × 10^6 octets), le critère tient aussi.
+
+**Marge faible sur la mémoire** : seulement 15 Mo, soit 3 % du seuil. La mesure suit la règle : `memory.usage_in_bytes`, cache de fichiers compris. Elle varie beaucoup d'un passage à l'autre (311 à 485 Mo), alors que la mémoire propre des processus (`total_rss`, hors décision) reste entre 121 et 130 Mo. La différence est donc surtout du cache de fichiers. Or ce cache dépend de la mémoire libre de la machine : il se comporte autrement sur une VM de 4 Go et en cgroup v2. C'est pourquoi la confirmation sur VM doit vérifier ce critère en premier ; il peut y échouer.
+
+### Observé hors décision (P4, P7)
+
+- **Pic de trafic sur une minute au repos** : jusqu'à 28,2 kbit/s (P11, `agent-0`) et 23,8 kbit/s (P06, `agent-0`). Ces pics dépassent ponctuellement 23 kbit/s, mais la règle porte sur le débit moyen. Aux autres passages, le pic reste sous 9 kbit/s.
+- **Resynchronisation après une coupure de 15 min** : sur l'Edge coupé, pendant les 9 min qui suivent le rétablissement, le débit moyen est de 4,0 à 4,1 kbit/s et le pic sur une minute de 7,1 kbit/s au plus. Aucune rafale notable.
+- **Témoin sans tolérance** : il est **évincé à chacune des 5 coupures de 15 min**, entre 350 et 360 s après le début de la coupure, et jamais lors des coupures de 2 min. C'est le risque attendu : les tolérances explicites de P1 sont **indispensables** pour les pods de l'Edge.
+- **Pods du Cloud** : aucun redémarrage pendant les 13 passages.
+- **Pods du système sur les Edge** : avec les réglages par défaut, k3s place `coredns`, `metrics-server` et `local-path-provisioner` sur les agents, donc sur les Edge. Ce point est à régler au déploiement (S5) : épingler ces pods au Cloud éviterait du trafic de contrôle sur le WAN. C'est une hypothèse, non mesurée ici.
