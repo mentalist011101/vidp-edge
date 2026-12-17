@@ -2,7 +2,20 @@
 
 Sprints d'une semaine, à partir du lundi 23 novembre 2026. **Plan décalé d'une semaine le 2026-12-04** : le sprint 0 est prolongé jusqu'au 6 décembre et les sprints 1 à 7 commencent une semaine plus tard. La date limite du projet n'est pas connue : **les dates sont indicatives, l'ordre des sprints fait foi.**
 
-Répartition : **Luciano** ([mentalist011101](https://github.com/mentalist011101)) porte les tâches complexes ; **esmirida** ([esmirida](https://github.com/esmirida)) prend des tâches plus légères. **Luciano approuve et fusionne toutes les PR.** Le binôme est encouragé à lire les PR de Luciano pour comprendre le système et pouvoir le présenter à la démo, sans que ce soit bloquant.
+**Plan resserré le 2026-12-15** (décision de Luciano) : le sprint 1 n'était pas fini au 13 décembre, mais **la fin du projet n'est pas repoussée** (date limite inconnue, logique du pire cas de D12). Avec quatre agents en parallèle : S1 et S2 sont menés ensemble du 15 au 22 décembre ; S3 du 23 au 29 décembre, en commençant par le débat #58 ; S4 et S5 en parallèle du 30 décembre au 10 janvier (`observability/` et `deploy/`, un agent chacun) ; S6 et S7 gardent leurs dates. **Option écartée** : tout décaler d'une semaine (fin au 31 janvier), car la date limite est inconnue et le pire cas est qu'elle tombe sur la date prévue ; mieux vaut garder la marge et paralléliser ce qui touche des dossiers différents.
+
+Répartition jusqu'au 2026-12-14 : **Luciano** ([mentalist011101](https://github.com/mentalist011101)) porte les tâches complexes ; **esmirida** ([esmirida](https://github.com/esmirida)) prend des tâches plus légères. **Luciano approuve et fusionne toutes les PR.** Le binôme est encouragé à lire les PR de Luciano pour comprendre le système et pouvoir le présenter à la démo, sans que ce soit bloquant.
+
+**Répartition du 2026-12-15** : quatre agents de code travaillent en parallèle, chacun dans sa session cloud ; Luciano relit et fusionne toutes les PR.
+
+| Agent | Lot |
+|---|---|
+| A | B3 transcripteur (S1-3), B1 caméra simulée (S1-1), B7 cas de test (S1-7) |
+| B | B4 envoyeur (S1-5), buffer (S2-1) |
+| C | B5 réception Cloud (S1-4) |
+| D | Plateforme, intégration (tests de bout en bout, banc k3s S2-6), documents partagés (journal, plan, contrat d'interfaces) |
+
+Les blocs non commencés de Serena, Douglas et Ida sont repris par les agents ; **Serena et Douglas relisent et présentent leurs blocs** (B1 et B4 pour Serena, B5 pour Douglas) ; **Ida garde le front React** (B6). Détail des blocs : [`INTERFACES.md`](INTERFACES.md), section 2.
 
 Chaque ligne correspond à une issue GitHub, rangée dans le jalon du sprint.
 
@@ -11,11 +24,11 @@ Chaque ligne correspond à une issue GitHub, rangée dans le jalon du sprint.
 | Sprint | Dates | Objectif | Livrable de fin de sprint |
 |---|---|---|---|
 | S0 | 23 nov. – 6 déc. (prolongé d'une semaine) | Fondations et levée des risques | Hypothèses critiques vérifiées ; squelette du dépôt et CI ; premières vidéos de test |
-| S1 | 7 – 13 déc. | Tranche verticale en régime nominal | Une vidéo traverse tout le pipeline (un Edge → Cloud → page web) |
-| S2 | 14 – 20 déc. | Buffer et mode déconnecté | Coupure de 2 min sans perte, prouvée par un test |
-| S3 | 21 – 27 déc. | Politique adaptative et traitement au Cloud | Les 3 modes (Cloud-only, Edge-first, hybride) fonctionnent |
-| S4 | 28 déc. – 3 janv. | Observabilité et énergie | Métriques, journaux, horodatages et énergie visibles dans Grafana |
-| S5 | 4 – 10 janv. | Sécurité et déploiement automatisé | Redéploiement complet depuis une machine vierge, chronométré |
+| S1 | 7 – 22 déc. (prolongé ; avec S2 à partir du 15) | Tranche verticale en régime nominal | Une vidéo traverse tout le pipeline (un Edge → Cloud → page web) |
+| S2 | 15 – 22 déc. (avec S1) | Buffer et mode déconnecté | Coupure de 2 min sans perte, prouvée par un test |
+| S3 | 23 – 29 déc. (débat #58 au début) | Politique adaptative et traitement au Cloud | Les 3 modes (Cloud-only, Edge-first, hybride) fonctionnent |
+| S4 | 30 déc. – 10 janv. (avec S5) | Observabilité et énergie | Métriques, journaux, horodatages et énergie visibles dans Grafana |
+| S5 | 30 déc. – 10 janv. (avec S4) | Sécurité et déploiement automatisé | Redéploiement complet depuis une machine vierge, chronométré |
 | S6 | 11 – 17 janv. | Campagnes de mesure | Données brutes et résultats des scénarios obligatoires |
 | S7 | 18 – 24 janv. | Rapport et démo | Rapport technique, vidéo, démo répétée |
 
@@ -37,13 +50,13 @@ Chaque ligne correspond à une issue GitHub, rangée dans le jalon du sprint.
 
 | ID | Tâche | Responsable | Lien | Critère de fin |
 |---|---|---|---|---|
-| S1-1 | Caméra simulée (MediaMTX + rediffusion en boucle par ffmpeg, RTSP par TCP, dans `docker-compose.dev.yml`) + ingestion des imports (`ffprobe`, normalisation, quarantaine des fichiers illisibles, comptée) | Luciano | D1, D7, S1-a | Flux RTSP lisible ; fichiers acceptés ou mis en quarantaine proprement ; tests automatisés |
+| S1-1 | Caméra simulée (MediaMTX + rediffusion en boucle par ffmpeg, RTSP par TCP, dans `docker-compose.dev.yml`) + ingestion des imports (`ffprobe`, normalisation, quarantaine des fichiers illisibles, comptée) | Agent A (Serena relit et présente) | D1, D7, S1-a | Flux RTSP lisible ; fichiers acceptés ou mis en quarantaine proprement ; tests automatisés |
 | S1-2 | Edge : découpage par un seul ffmpeg à trois sorties (segments HLS 360p et 480p de 6 s, blocs audio 16 kHz mono de 30 s), horodatage UTC du début du flux, numérotation des segments et des blocs, relance automatique | Luciano | D7, S1-a | Segments réguliers ; blocs audio alignés sur la vidéo (écart mesuré) ; reprise après une coupure de la caméra ; tests automatisés |
-| S1-3 | Edge : branche son (16 kHz mono, VAD, faster-whisper, blocs de 30 s, langue, confiance) | Luciano | D1, D7 | Sous-titres horodatés produits ; blocs sans voix sautés |
-| S1-4 | Cloud : API FastAPI + PostgreSQL (schéma, identifiants uniques, réponse « déjà reçu ») + construction des listes HLS | Luciano | D3, D11 | Un envoi rejoué ne crée pas de doublon ; listes HLS valides |
-| S1-5 | Edge : envoi HTTP simple vers le Cloud (sans buffer avancé) pour relier la chaîne de bout en bout | Luciano | D3 | Une vidéo traverse le pipeline et devient lisible |
-| S1-6 | Page web v0 : gabarits HTML avec Tailwind (liste des vidéos, page de lecture avec hls.js et transcription à côté), sur données d'exemple | esmirida | D11 | Pages statiques propres, prêtes à être branchées sur l'API |
-| S1-7 | Fabriquer avec ffmpeg, à partir de C1, C6 et C9, les cas de test manquants (vidéo sans piste son, longs silences insérés, bruit ajouté), par script, avec empreintes SHA-256 | esmirida | D7 | Un script versionné produit les cas de test à partir des vidéos C1, C6, C9 ; empreintes SHA-256 des sources et des fichiers produits listées |
+| S1-3 | Edge : branche son (16 kHz mono, VAD, faster-whisper, blocs de 30 s, langue, confiance) | Agent A | D1, D7 | Sous-titres horodatés produits ; blocs sans voix sautés |
+| S1-4 | Cloud : API FastAPI + PostgreSQL (schéma, identifiants uniques, réponse « déjà reçu ») + construction des listes HLS | Agent C (Douglas relit et présente) | D3, D11 | Un envoi rejoué ne crée pas de doublon ; listes HLS valides |
+| S1-5 | Edge : envoi HTTP simple vers le Cloud (sans buffer avancé) pour relier la chaîne de bout en bout | Agent B (Serena relit et présente) | D3 | Une vidéo traverse le pipeline et devient lisible |
+| S1-6 | Page web v0 : gabarits HTML avec Tailwind (liste des vidéos, page de lecture avec hls.js et transcription à côté), sur données d'exemple. Fait (#68) ; les gabarits servent de maquette au front React (B6, Ida), qui lit l'API JSON (révision de D11 du 2026-12-11) | esmirida | D11 | Pages statiques propres, prêtes à être branchées sur l'API |
+| S1-7 | Fabriquer avec ffmpeg, à partir de C1, C6 et C9, les cas de test manquants (vidéo sans piste son, longs silences insérés, bruit ajouté), par script, avec empreintes SHA-256 | Agent A | D7 | Un script versionné produit les cas de test à partir des vidéos C1, C6, C9 ; empreintes SHA-256 des sources et des fichiers produits listées |
 
 Aucune nouvelle vidéo n'est enregistrée pour l'instant (décision du 2026-12-04) ; si un besoin apparaît, on en discutera.
 
@@ -51,12 +64,12 @@ Aucune nouvelle vidéo n'est enregistrée pour l'instant (décision du 2026-12-0
 
 | ID | Tâche | Responsable | Lien | Critère de fin |
 |---|---|---|---|---|
-| S2-1 | Buffer : fichiers + SQLite, écriture `.tmp` puis renommage, priorités, vérification au redémarrage, métrique de pertes | Luciano | D4 | Redémarrage brutal de l'Edge sans perte ni fichier corrompu |
+| S2-1 | Buffer : fichiers + SQLite, écriture `.tmp` puis renommage, priorités, vérification au redémarrage, métrique de pertes | Agent B | D4 | Redémarrage brutal de l'Edge sans perte ni fichier corrompu |
 | S2-2 | Module d'envoi : confirmations, backoff exponentiel, envois simultanés limités, partage du débit direct / rattrapage | Luciano | D3, D4 | Coupure simulée : reprise automatique, ordre respecté |
 | S2-3 | Paliers de dégradation, rattrapage depuis l'original, conservation des originaux (protection, suppression, refus visible) | Luciano | D4 | Lien plus lent que la production : paliers activés puis rattrapage |
 | S2-4 | Tests de panne : coupure de 2 min, confirmation perdue, coupure pendant une écriture | Luciano | D4, D10 | Tests automatisés verts ; pertes = 0 |
 | S2-5 | Export des sous-titres en SRT et WebVTT (point d'API + bouton sur la page) | esmirida | D11 | Fichiers exportés valides, lus par un lecteur vidéo |
-| S2-6 | Banc d'essai k3s dans k3d avec une charge témoin (D6, règle dans `spikes/s2-6-banc-k3s/`), KubeEdge mesuré en repli si k3s échoue ; confirmation sur VM dès qu'il y en a | Luciano | D6, D10 | Décision tranchée selon la règle écrite à l'avance ; si la confirmation sur VM échoue, D6 rouvert |
+| S2-6 | Banc d'essai k3s dans k3d avec une charge témoin (D6, règle dans `spikes/s2-6-banc-k3s/`), KubeEdge mesuré en repli si k3s échoue ; confirmation sur VM dès qu'il y en a | Agent D | D6, D10 | Décision tranchée selon la règle écrite à l'avance ; si la confirmation sur VM échoue, D6 rouvert |
 
 ### Sprint 3 — Politique adaptative et traitement au Cloud
 

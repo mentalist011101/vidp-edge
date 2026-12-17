@@ -256,3 +256,11 @@ def test_decoupeur_reprend_apres_deux_coupures(
             assert debut - fin < 0.1  # pas de trou entre deux morceaux
         couvert = max(d.debut_s + d.duree_s for d in dans_reprise) - reprise.decalage_s
         assert morceaux[-1][2] >= couvert - 0.1
+    # Descripteurs de l'original (#89) : numéros continus malgré les coupures, un par morceau.
+    originaux = sorted((Descripteur.model_validate_json(p.read_text())
+                        for p in (tmp_path / "originaux").glob("*.json")), key=lambda d: d.numero)
+    assert [d.numero for d in originaux] == list(range(etat.prochain_original))
+    for reprise in etat.reprises:
+        numeros = [d.numero for d in originaux if d.reprise == reprise.reprise]
+        assert numeros == sorted(numeros)
+        assert not numeros or numeros[0] == reprise.premier_original

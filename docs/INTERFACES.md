@@ -21,15 +21,17 @@ Hors tranche (sprints suivants) : buffer SQLite et priorités fines (S2-1), back
 
 | Bloc | Rôle | Entrée | Sortie | Propriétaire | Tâche |
 |---|---|---|---|---|---|
-| B1 Caméra simulée | Rediffuser une vidéo à vitesse réelle comme une caméra IP | Fichier H.264 ≤ 720p | Flux RTSP (F1) | Serena | S1-1 |
+| B1 Caméra simulée | Rediffuser une vidéo à vitesse réelle comme une caméra IP | Fichier H.264 ≤ 720p | Flux RTSP (F1) | Agent A ; Serena relit et présente | S1-1 |
 | B2 Découpeur | Un seul ffmpeg, trois sorties ; numéroter, horodater, relancer | Flux RTSP (F1) | Segments, blocs audio et descripteurs dans le volume de l'Edge (F2) | Luciano | S1-2 |
-| B3 Transcripteur brouillon | Transcrire chaque bloc audio de 30 s | Blocs audio (F2) | Sous-titres JSON (F3) | Luciano | S1-3 |
-| B4 Envoyeur | Envoyer au Cloud tout élément prêt, jusqu'à confirmation | Descripteurs (F2) | Appels HTTP (F4) | Serena | S1-5 |
-| B5 Réception Cloud | Enregistrer sans doublon, stocker, construire les listes HLS, servir l'API de lecture | Appels HTTP (F4) | Base, fichiers, API de lecture (F5), listes HLS (F6) | Douglas | S1-4 |
+| B3 Transcripteur brouillon | Transcrire chaque bloc audio de 30 s | Blocs audio (F2) | Sous-titres JSON (F3) | Agent A | S1-3 |
+| B4 Envoyeur | Envoyer au Cloud tout élément prêt, jusqu'à confirmation | Descripteurs (F2) | Appels HTTP (F4) | Agent B ; Serena relit et présente | S1-5 |
+| B5 Réception Cloud | Enregistrer sans doublon, stocker, construire les listes HLS, servir l'API de lecture | Appels HTTP (F4) | Base, fichiers, API de lecture (F5), listes HLS (F6) | Agent C ; Douglas relit et présente | S1-4 |
 | B6 Front | Liste des vidéos, lecture, transcription (React) | F5 et F6 | Page | Ida | S1-6 suite |
-| B7 Cas de test | Fabriquer les cas limites du son | C1, C6, C9 | Fichiers de test | Ida | S1-7 |
+| B7 Cas de test | Fabriquer les cas limites du son | C1, C6, C9 | Fichiers de test | Agent A | S1-7 |
 
 B7 n'a pas d'interface : il fournit des entrées à B1 et B3.
+
+**Répartition du 2026-12-15** : les blocs non commencés de Serena, Douglas et Ida sont repris par des agents de code (A, B, C), chacun dans sa session ; Serena et Douglas relisent et présentent leurs blocs à la démo ; Ida garde le front React (B6). L'agent D tient la plateforme, l'intégration (tests de bout en bout) et les documents partagés, dont ce contrat. Luciano relit et fusionne toutes les PR.
 
 ```
 B1 caméra ──F1 RTSP──► B2 découpeur ──F2 fichiers──► B3 transcripteur
