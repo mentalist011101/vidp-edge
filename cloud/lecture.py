@@ -162,21 +162,31 @@ def lister(ctx: Contexte) -> list[VideoResume]:
             for lg in lignes]
 
 
-def detailler(ctx: Contexte, node: str, video: str) -> VideoDetail:
-    maintenant = datetime.now(UTC)
-    with exiger_reserve(ctx).connection() as conn:
-        ligne = conn.execute(_VIDEOS, {"node": node, "video": video}).fetchone()
-        if ligne is None:
-            raise ErreurApi(404, "video_inconnue", f"{node}/{video} inconnue")
-        suites = _suites(conn, ligne["id"]).get(ligne["id"], {})
-        langue = _langues(conn, ligne["id"]).get(ligne["id"])
-        blocs = conn.execute(_MEILLEURS_BLOCS, {"video_id": ligne["id"]}).fetchall()
-    transcription = sorted(
+def transcrire(conn: Connection, video_id: int) -> list[Replique]:
+    """Répliques de la vidéo dans l'ordre du temps, une version par bloc (finale d'abord)."""
+    blocs = conn.execute(_MEILLEURS_BLOCS, {"video_id": video_id}).fetchall()
+    return sorted(
         (Replique(t=s["debut_s"], fin=s["fin_s"], texte=s["texte"], langue=b["langue"],
                   version=b["version"])
          for b in blocs for s in b["repliques"]),
         key=lambda r: (r.t, r.fin),
     )
+
+
+def trouver_video(conn: Connection, node: str, video: str) -> dict[str, Any]:
+    ligne = conn.execute(_VIDEOS, {"node": node, "video": video}).fetchone()
+    if ligne is None:
+        raise ErreurApi(404, "video_inconnue", f"{node}/{video} inconnue")
+    return ligne
+
+
+def detailler(ctx: Contexte, node: str, video: str) -> VideoDetail:
+    maintenant = datetime.now(UTC)
+    with exiger_reserve(ctx).connection() as conn:
+        ligne = trouver_video(conn, node, video)
+        suites = _suites(conn, ligne["id"]).get(ligne["id"], {})
+        langue = _langues(conn, ligne["id"]).get(ligne["id"])
+        transcription = transcrire(conn, ligne["id"])
     resume = resumer(ligne, suites, langue, maintenant)
     return VideoDetail(**resume.model_dump(), hls=Stockage.url_maitresse(node, video),
                        transcription=transcription)
