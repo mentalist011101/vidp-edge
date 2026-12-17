@@ -15,6 +15,7 @@ class EdgeSettings(BaseSettings):
     cloud_url: str = "http://cloud:8000"  # EDGE_CLOUD_URL : adresse du Cloud pour l'envoyeur
     envoyeur: bool = True  # EDGE_ENVOYEUR=false : envoyeur non démarré (S1-5)
     envois_simultanes: int = 2  # EDGE_ENVOIS_SIMULTANES : D4, « 2 ou 3, à mesurer » (S2-2)
+    part_rattrapage: float = 0.3  # EDGE_PART_RATTRAPAGE : part des octets au rattrapage (S2-2)
     # EDGE_SOURCE_URL : flux de la caméra (rtsp://camera:8554/cam1), un fichier vidéo, ou
     # « mire » (image et son de test générés par ffmpeg). Vide : le découpeur ne démarre pas.
     source_url: str | None = None

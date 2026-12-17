@@ -30,6 +30,10 @@ Décisions : D1, D3, D4, D5, D7 (voir `docs/JOURNAL.md`). Contrat entre les bloc
 
 Un seul ffmpeg par flux : segments HLS de 6 s en 360p et 480p (image clé toutes les 2 s, débit plafonné), blocs audio WAV 16 kHz mono de 30 s, et un descripteur JSON par élément terminé dans `a-envoyer/` ou `a-transcrire/`. Si ffmpeg s'arrête (coupure de la caméra, plantage), il est relancé avec une attente croissante ; la vidéo reste la même et la numérotation continue (nouvelle « reprise »). Après un redémarrage du conteneur, le découpeur reprend la vidéo en cours grâce à `flux/<flux>.json` et `etat.json`.
 
+**Original** (D1, D4 ; décision du 2026-12-16) : le même ffmpeg recopie aussi la source sans la réencoder (`-c copy`), en morceaux d'environ 6 s coupés sur ses images clés : `videos/<video>/original/orig_rN_NNNNNN.ts`, avec leurs bornes dans `original/morceaux-rN.csv` (secondes depuis le début de la reprise N, même horloge que les segments). Les bornes des morceaux suivent les images clés de la caméra, pas celles des segments (en direct, décalage constaté d'environ 1 s, selon le moment où l'Edge se branche) : pour rattraper un segment, on prend les morceaux qui couvrent son intervalle. Une recopie ne décode rien, donc ne coûte presque pas de CPU ; le disque suit le débit de la caméra. Pas d'original pour la mire. Ces fichiers n'ont pas encore de descripteur (contrat à compléter) ; leur protection et leur suppression relèvent du buffer (S2-3).
+
+Si la sortie de l'original tombe en panne (disque plein, dossier disparu), le comportement dépend de la version de ffmpeg : la 6.1 continue le 360p, le 480p et l'audio et ne signale l'erreur qu'à son arrêt (l'original manque jusqu'à la reprise suivante) ; le découpeur le repère et journalise « original en retard ou en panne » quand le 480p a 3 segments d'avance (`RETARD_ORIGINAL_MAX`), une fois par reprise ; la 8.x s'arrête entièrement, et le découpeur la relance (nouvelle reprise, dossier `original/` recréé). Version de l'image (Debian bookworm, 5.1) non vérifiée. Risque : avec un disque d'originaux plein, une version qui s'arrête relancerait ffmpeg en boucle et le direct serait perdu ; la parade relève du buffer (S2-3).
+
 Essai rapide hors conteneur (ffmpeg installé) :
 
 ```
@@ -63,7 +67,22 @@ Module d'envoi (S2-2) :
 | Backoff de l'élément : réponse non confirmée (5xx, 404…) → nouvel essai après 1 s, 2 s, 4 s… plafonné à 60 s | 1 s → 60 s |
 | Aléa de ±20 % sur chaque délai (deux Edge ne réessaient pas en même temps) | 20 % |
 
-Partage du débit direct / rattrapage : pas encore fait (en attente de décision).
+### Partage du débit direct / rattrapage (D4)
+
+Après une coupure, l'Edge a du retard à rattraper alors que de nouveaux segments continuent
+d'arriver. Sans règle, le retard passerait d'abord et le direct prendrait de plus en plus de
+retard ; à l'inverse, le retard ne se viderait jamais tant que le lien reste juste.
+
+| Règle | Réglage (défaut) |
+|---|---|
+| Un segment produit il y a plus de 12 s (deux segments) est du rattrapage, sinon du direct | 12 s |
+| Le rattrapage reçoit 30 % des octets envoyés sur une fenêtre glissante de 30 s, le direct le reste | `EDGE_PART_RATTRAPAGE` (0,3), 30 s |
+| Une file vide laisse tout le débit à l'autre : rien n'attend pour rien | — |
+| Vidéo et sous-titres passent avant, hors partage ; dans chaque file, 360p avant 480p, puis le plus ancien d'abord | — |
+
+Le partage décide de l'ordre de départ des envois ; il ne bride pas le débit lui-même. Avec
+plusieurs envois simultanés, la part de 30 % est donc approchée. Les valeurs sont des points de
+départ, à mesurer (S6). La colonne `flux` de la base note le flux de chaque élément envoyé.
 
 ## Buffer (S2-1)
 

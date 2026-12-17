@@ -206,19 +206,29 @@ class Buffer:
     # File d'envoi
 
     def prochains(self, limite: int | None = None) -> list[str]:
-        """Noms des descripteurs à envoyer maintenant, dans l'ordre d'envoi.
+        """Noms des descripteurs à envoyer maintenant, dans l'ordre d'envoi."""
+        return [r["descripteur"] for r in self.candidats(limite)]
+
+    def candidats(self, limite: int | None = None) -> list[sqlite3.Row]:
+        """Éléments à envoyer maintenant, dans l'ordre d'envoi (descripteur, type, variante,
+        octets, produit), pour le partage direct / rattrapage de l'envoyeur.
 
         Les éléments d'une vidéo pas encore confirmée attendent : le Cloud répondrait 404.
         """
-        lignes = self._db.execute(
-            "SELECT descripteur FROM elements"
+        return self._db.execute(
+            "SELECT descripteur, type, variante, octets, produit FROM elements"
             " WHERE etat = 'en_attente' AND prochain_essai <= ?"
             " AND (type = 'video' OR video NOT IN"
             "      (SELECT video FROM elements WHERE type = 'video' AND etat = 'en_attente'))"
             " ORDER BY priorite, video, ordre LIMIT ?",
             (time.time(), -1 if limite is None else limite),  # LIMIT -1 : sans limite
-        )
-        return [r[0] for r in lignes]
+        ).fetchall()
+
+    def marquer_flux(self, nom: str, flux: str) -> None:
+        """Flux (direct ou rattrapage) dans lequel l'élément est parti la dernière fois."""
+        with self._transaction():
+            self._db.execute("UPDATE elements SET flux = ? WHERE descripteur = ? AND flux <> ?",
+                             (flux, nom, flux))
 
     def confirmer(self, nom: str) -> None:
         """Confirmé par le Cloud : état validé dans la base, PUIS descripteur dans envoye/.

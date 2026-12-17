@@ -7,6 +7,7 @@ import logging
 import uvicorn
 
 from cloud.app import create_app
+from cloud.db import migrer_avec_attente
 from cloud.settings import CloudSettings
 from common.logs import setup_logging
 
@@ -17,6 +18,9 @@ def main() -> None:
     logging.getLogger("cloud").info(
         "démarrage", extra={"database_configured": settings.database_url is not None}
     )
+    if settings.database_url and settings.migrate_on_start:
+        # Échec après le délai : le processus s'arrête et l'orchestrateur le relance.
+        migrer_avec_attente(settings.database_url)
     uvicorn.run(
         create_app(settings), host=settings.http_host, port=settings.http_port, log_config=None
     )
