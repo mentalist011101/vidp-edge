@@ -54,7 +54,23 @@ Parcourt `a-envoyer/` et envoie chaque élément au Cloud par un `PUT` adressé 
 | 409, 422 | erreur journalisée, pas de nouvel essai ; le descripteur reste dans `a-envoyer/` (rien n'est jeté) |
 | autre code, délai dépassé, Cloud injoignable | nouvel essai après 2 s |
 
-Le `PUT` est idempotent : si la confirmation se perd, le rejeu reçoit 200 « déjà reçu ». Tranche minimale : un envoi à la fois, délai fixe ; backoff exponentiel et envois simultanés en S2-2, état des éléments refusés en SQLite en S2-1 (aujourd'hui en mémoire : un redémarrage les retente une fois).
+Le `PUT` est idempotent : si la confirmation se perd, le rejeu reçoit 200 « déjà reçu ». Encore simple : un envoi à la fois, délai fixe ; backoff exponentiel et envois simultanés en S2-2.
+
+## Buffer (S2-1)
+
+`buffer.py` : les fichiers font foi pour le contenu (descripteurs et données, écrits par les producteurs en `.tmp` puis renommés), la base `buffer.sqlite3` (à la racine du volume) pour l'état. L'envoyeur est le seul à écrire dans la base : il y inscrit chaque nouveau descripteur, puis suit l'élément (`en_attente`, `confirme`, `refuse`, `perdu`, essais, prochain essai). Journal WAL et `synchronous=FULL`.
+
+Au démarrage, avant les autres blocs, la vérification remet fichiers et base en accord : descripteur `.tmp` complet publié (incomplet : compté perdu), élément confirmé encore dans `a-envoyer/` déplacé sans nouvel envoi, fichier absent ou empreinte fausse comptés perdus, descripteurs non inscrits inscrits.
+
+Pertes (produits − reçus une seule fois), par raison, dans la table `compteurs` : `fichier_absent`, `empreinte`, `refuse` (409, 422), `descripteur_absent`, `descripteur_illisible`, `descripteur_incomplet`. Rien n'est jeté : le descripteur d'un élément perdu reste dans `a-envoyer/`.
+
+Lire l'état d'un Edge :
+
+```
+sqlite3 /data/buffer/buffer.sqlite3 "SELECT etat, count(*), sum(octets) FROM elements GROUP BY etat; SELECT * FROM compteurs"
+```
+
+Tests : `pytest tests/test_buffer.py` (dont arrêts brutaux par `kill -9` à chaque étape).
 
 Tests : `pytest tests/test_envoyeur.py` (faux Cloud : 201, 200 au rejeu, 503 une fois sur trois).
 
