@@ -43,3 +43,23 @@ jobs:
         env:
           CLOUD_TEST_DATABASE_URL: postgresql://vidp@localhost:5432/vidp
         run: uv run pytest -q
+
+  e2e:
+    name: Bout en bout (Compose, un puis deux Edge)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Installer ffmpeg (vidéo de test, ffprobe) et espeak-ng (voix de test)
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg espeak-ng
+      - name: Installer uv (version épinglée)
+        run: pip install "uv==0.13.9"
+      - name: Installer les dépendances verrouillées
+        run: uv sync --locked --all-extras
+      - name: Test de bout en bout (construit les images du Compose de dev)
+        env:
+          VIDP_E2E: "1"
+        run: uv run pytest tests/e2e -v
