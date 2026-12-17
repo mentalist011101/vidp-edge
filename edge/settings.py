@@ -21,6 +21,12 @@ class EdgeSettings(BaseSettings):
     source_url: str | None = None
     flux: str = "cam1"  # EDGE_FLUX : nom du flux, début de l'identifiant des vidéos
     titre: str = "Caméra 1"  # EDGE_TITRE : titre affiché des vidéos du flux
+    # Transcripteur (S1-3). EDGE_TRANSCRIPTEUR=false le désactive (Edge sans Whisper).
+    transcripteur: bool = True
+    whisper_modele: str = "small"  # EDGE_WHISPER_MODELE : modèle faster-whisper (D7)
+    # EDGE_WHISPER_DOSSIER : où le modèle est téléchargé puis gardé (volume, pas le buffer).
+    whisper_dossier: Path | None = None
+    whisper_threads: int = 0  # EDGE_WHISPER_THREADS : fils de calcul, 0 = choix de CTranslate2
     http_host: str = "0.0.0.0"  # noqa: S104  (écoute dans le conteneur)
     http_port: int = 8000
     log_level: str = "INFO"

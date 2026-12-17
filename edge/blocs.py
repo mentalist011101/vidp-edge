@@ -13,6 +13,7 @@ import threading
 from edge.decoupeur import ConfigDecoupeur, Decoupeur
 from edge.envoyeur import ConfigEnvoyeur, Envoyeur
 from edge.settings import EdgeSettings
+from edge.transcripteur import ConfigTranscripteur, MoteurWhisper, Transcripteur
 
 log = logging.getLogger("edge.blocs")
 
@@ -38,6 +39,13 @@ def demarrer(settings: EdgeSettings, arret: threading.Event) -> list[threading.T
         blocs["decoupeur"] = decoupeur.executer
     else:
         log.info("EDGE_SOURCE_URL absent : découpeur non démarré")
+    if settings.transcripteur:
+        moteur = MoteurWhisper(settings.whisper_modele, settings.whisper_dossier,
+                               settings.whisper_threads)
+        transcripteur = Transcripteur(ConfigTranscripteur(racine=settings.buffer_dir), moteur)
+        blocs["transcripteur"] = transcripteur.executer
+    else:
+        log.info("EDGE_TRANSCRIPTEUR=false : transcripteur non démarré")
     if settings.envoyeur:
         # La construction vérifie le buffer (S2-1) : elle doit finir avant le démarrage des
         # fils, pour qu'aucun producteur n'écrive pendant la vérification.

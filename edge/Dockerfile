@@ -30,7 +30,12 @@ COPY edge ./edge
 RUN python -m compileall -q common edge
 
 # Dossier du buffer : monté comme volume dédié (D4), seul endroit où le service écrit.
-RUN mkdir -p /data/buffer && chown 10001:10001 /data/buffer
+# /modeles : modèle faster-whisper, téléchargé au premier bloc avec de la voix puis gardé
+# dans son propre volume (hors du buffer). HF_HOME y met aussi le cache de Hugging Face,
+# le système de fichiers de l'image étant en lecture seule.
+RUN mkdir -p /data/buffer /modeles && chown 10001:10001 /data/buffer /modeles
+ENV EDGE_WHISPER_DOSSIER=/modeles \
+    HF_HOME=/modeles/hf
 
 # Utilisateur non-root (D9) ; le système de fichiers peut être monté en lecture seule.
 RUN useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin app
