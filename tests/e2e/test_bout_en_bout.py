@@ -211,6 +211,15 @@ class Tranche:
         lignes = self.sql(f"SELECT count(*) FROM {jointure} WHERE v.node = '{n}'")  # noqa: S608
         return int(lignes[0][0])
 
+    def repliques(self, node: str) -> int:
+        """Répliques stockées pour l'Edge, une version par bloc (finale d'abord, comme F5)."""
+        n = noeud(node)
+        par_bloc = (
+            "SELECT DISTINCT ON (t.video_id, t.bloc) jsonb_array_length(t.repliques) AS n "  # noqa: S608
+            f"FROM sous_titres t JOIN videos v ON v.id = t.video_id WHERE v.node = '{n}' "
+            "ORDER BY t.video_id, t.bloc, (t.version = 'finale') DESC")
+        return int(self.sql(f"SELECT coalesce(sum(n), 0) FROM ({par_bloc}) b")[0][0])  # noqa: S608
+
     def recus(self, node: str) -> dict[str, dict[str, list[int]]]:
         """Ce que le Cloud a reçu de l'Edge : numéros par vidéo et par variante (st compris)."""
         n = noeud(node)
@@ -260,8 +269,10 @@ def demarrer(edges: tuple[str, ...], videos: Path,
         lancer(["docker", "exec", t.conteneur("camera"), "test", "-r", "/videos/cam1.mp4"])
         yield t
     finally:
-        journaux = t.compose("logs", "--no-color", "--tail", "80", verifier=False)
-        print(journaux.stdout[-30000:])  # affiché par pytest si un test de l'essai échoue
+        journaux = t.compose("logs", "--no-color", verifier=False).stdout.splitlines()
+        transcripteur = [ligne for ligne in journaux if "edge.transcripteur" in ligne]
+        # Affiché par pytest si un test de l'essai échoue.
+        print("\n".join(transcripteur[-200:]), "\n".join(journaux[-80:]), sep="\n")
         t.compose("down", "-v", "--remove-orphans")
 
 
@@ -321,10 +332,18 @@ def test_api_de_lecture(tranche: Tranche) -> None:
         with urllib.request.urlopen(CLOUD + detail["hls"], timeout=10) as reponse:  # noqa: S310
             assert reponse.read().startswith(b"#EXTM3U")
 
-        if SOUS_TITRES and VOIX:  # voix synthétique : du texte doit apparaître
-            attendre(lambda ident=ident: any(
-                r["texte"].strip() for r in lire_json(f"/api/v1/videos/{ident}")["transcription"]),
-                f"transcription de {ident} dans GET /api/v1/videos/{ident}")
+        if SOUS_TITRES:  # la transcription rend toutes les répliques reçues, ni plus ni moins
+            attendre(lambda node=node: tranche.sous_titres(node) >= 1,
+                     f"au moins un sous-titre de {node} au Cloud")
+
+            def transcription(ident: str = ident) -> list[dict]:
+                return lire_json(f"/api/v1/videos/{ident}")["transcription"]
+
+            attendre(lambda node=node: len(transcription()) == tranche.repliques(node),
+                     f"transcription de {ident} : {len(transcription())} répliques dans F5, "
+                     f"{tranche.repliques(node)} dans la base")
+            for replique in transcription():
+                assert {"t", "fin", "texte", "langue", "version"} <= set(replique), replique
 
 
 # --- Scénario de coupure (#99, livrable du sprint 2) --------------------------------------
@@ -344,7 +363,11 @@ def produits_totaux(produits: dict, variante: str) -> int:
 
 
 def ecarts(t: Tranche, node: str) -> list[str]:
-    """Différences entre ce que l'Edge a produit et ce que le Cloud a reçu (vide = rien perdu)."""
+    """Différences entre ce que l'Edge a publié et ce que le Cloud a reçu (vide = rien perdu).
+
+    Un bloc audio pas encore transcrit n'est pas un sous-titre produit : la transcription peut
+    prendre du retard (D7, file d'attente) sans que ce soit une perte du lien.
+    """
     produits, recus = t.produits(node), t.recus(node)
     variantes = ("360p", "480p", "st") if SOUS_TITRES else ("360p", "480p")
     differences = []
@@ -353,9 +376,6 @@ def ecarts(t: Tranche, node: str) -> list[str]:
             manquants = sorted(set(faits[variante]) - set(recus.get(video, {}).get(variante, [])))
             if manquants:
                 differences.append(f"{node}/{video}/{variante} : {manquants} pas au Cloud")
-        if SOUS_TITRES and len(faits["st"]) != len(faits["audio"]):
-            differences.append(f"{node}/{video} : {len(faits['audio'])} blocs audio, "
-                               f"{len(faits['st'])} transcrits")
     return differences
 
 
