@@ -86,6 +86,7 @@ uv run ruff check .   # style
 uv run pytest         # tests
 uv lock               # après un changement de dépendances
 docker compose -f docker-compose.dev.yml up --build   # edge + cloud + PostgreSQL (dev seulement)
+VIDP_E2E=1 uv run pytest tests/e2e -v   # test de bout en bout (Docker requis)
 ```
 
 Les commandes de déploiement et d'expérience seront ajoutées ici au fil des sprints.
