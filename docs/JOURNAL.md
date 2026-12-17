@@ -321,6 +321,7 @@ Ordres de grandeur (hypothèses : 360p ≈ 0,8 Mbit/s, 480p ≈ 1,5 Mbit/s) : co
 | Protection | Protégé tant que toutes ses versions ne sont pas confirmées par le Cloud | Nécessaire au rattrapage |
 | Suppression | Ensuite supprimable, les plus anciens d'abord quand l'espace atteint son plafond | Espace disque |
 | Cas limite | Espace des originaux protégés plein : refuser les nouvelles vidéos et l'afficher | Perte visible plutôt que silencieuse. Risque résiduel |
+| Descripteur (2026-12-16) | Décision de Luciano (option 1 de l'agent A, #87) : un descripteur par morceau d'original (`type` = `original`), déposé dans la file `originaux/`, **jamais envoyé** (comme l'audio) ; morceaux numérotés sans retour en arrière par le compteur `prochain_original` de `etat.json`. Détail : [INTERFACES.md](INTERFACES.md), section 5 | Le buffer (S2-3) sait quels morceaux protéger, puis supprimer, sans relire les listes de ffmpeg |
 
 ### D5 — Politique hybride adaptative (2026-11-18)
 
