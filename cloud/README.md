@@ -8,6 +8,7 @@ Décisions : D3, D5, D9, D11 ; contrat : [`docs/INTERFACES.md`](../docs/INTERFAC
 |---|---|
 | `settings.py` | Configuration par variables d'environnement `CLOUD_*` |
 | `app.py` | Application : `/healthz`, `/readyz`, réception, fichiers sous `/media`, documentation `/docs` |
+| `lecture.py` | F5 : `GET /api/v1/videos` et `GET /api/v1/videos/{node}/{video}` (JSON pour le front React) |
 | `reception.py` | F4 : `PUT` idempotents (vidéo, segments, sous-titres, fin), codes du contrat |
 | `hls.py` | F6 : listes par variante (EVENT, suite continue, discontinuités, fin) et liste maîtresse |
 | `stockage.py` | Couche d'accès aux fichiers (`<media>/<node>/<video>/…`), écritures atomiques |
@@ -22,6 +23,7 @@ Décisions : D3, D5, D9, D11 ; contrat : [`docs/INTERFACES.md`](../docs/INTERFAC
 | `CLOUD_MIGRATE_ON_START` | `true` | Applique les migrations manquantes au démarrage |
 | `CLOUD_MEDIA_DIR` | `/data/media` | Volume des segments et des listes HLS |
 | `CLOUD_MAX_SEGMENT_OCTETS` | `20000000` | Taille maximale d'un segment reçu (422 `trop_gros` au-delà) |
+| `CLOUD_CORS_ORIGINS` | vide | Origines autorisées depuis un navigateur, séparées par des virgules (dev : `http://localhost:5173`) |
 | `CLOUD_DB_POOL_MAX` | `8` | Connexions PostgreSQL ouvertes au plus |
 
 ## Base de données
