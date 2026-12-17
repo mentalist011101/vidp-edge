@@ -1,0 +1,14 @@
+- 2026-12-16T23:47:56.420Z P01-repos-e1 : valide = True 
+- 2026-12-17T00:07:52.600Z P02-coupure-120s-agent-0-e1 : valide = True 
+- 2026-12-17T00:40:45.831Z P03-coupure-900s-agent-0-e1 : valide = True 
+- 2026-12-17T00:53:16.312Z P04-coupure-120s-agent-1-e1 : interrompu (machine redémarrée ?), refait
+- 2026-12-17T01:13:03.341Z P04-coupure-120s-agent-1-e1 : valide = True 
+- 2026-12-17T01:45:46.893Z P05-coupure-900s-agent-1-e1 : valide = True 
+- 2026-12-17T02:56:28.537Z P06-repos-e1 : valide = True 
+- 2026-12-17T03:16:18.542Z P07-coupure-120s-agent-0-e1 : valide = True 
+- 2026-12-17T03:49:01.459Z P08-coupure-900s-agent-0-e1 : valide = True 
+- 2026-12-17T04:08:54.226Z P09-coupure-120s-agent-1-e1 : valide = True 
+- 2026-12-17T04:41:52.158Z P10-coupure-900s-agent-1-e1 : valide = True 
+- 2026-12-17T05:52:41.549Z P11-repos-e1 : valide = True 
+- 2026-12-17T06:12:26.984Z P12-coupure-120s-agent-0-e1 : valide = True 
+- 2026-12-17T06:45:20.329Z P13-coupure-900s-agent-1-e1 : valide = True 

@@ -1,0 +1,439 @@
+time="2026-12-17T00:53:07.508912040Z" level=info msg="Starting up"
+time="2026-12-17T00:53:07.629518746Z" level=info msg="containerd not running, starting managed containerd"
+time="2026-12-17T00:53:07.632358982Z" level=info msg="started new containerd process" address=/var/run/docker/containerd/containerd.sock binary=/usr/bin/containerd module=supervisor pid=500
+time="2026-12-17T00:53:07Z" level=warning msg="Configuration migrated from version 2, use `containerd config migrate` to avoid migration" t="11.98µs"
+time="2026-12-17T00:53:07.693399521Z" level=info msg="starting containerd" revision=b7a25261e029d68978bbf290df0a62fc819b3c51 version=v2.4.2
+time="2026-12-17T00:53:07.693515622Z" level=info msg="loading plugin" id=io.containerd.content.v1.content type=io.containerd.content.v1
+time="2026-12-17T00:53:07.693746307Z" level=warning msg="failed check for fsverity support" error="enable fsverity failed: operation not supported" path=/var/lib/docker/containerd/daemon/io.containerd.content.v1.content
+time="2026-12-17T00:53:07.693759564Z" level=info msg="loading plugin" id=io.containerd.image-verifier.v1.bindir type=io.containerd.image-verifier.v1
+time="2026-12-17T00:53:07.693765943Z" level=info msg="loading plugin" id=io.containerd.internal.v1.opt type=io.containerd.internal.v1
+time="2026-12-17T00:53:07.693854115Z" level=info msg="loading plugin" id=io.containerd.warning.v1.deprecations type=io.containerd.warning.v1
+time="2026-12-17T00:53:07.693860576Z" level=info msg="loading plugin" id=io.containerd.event.v1.exchange type=io.containerd.event.v1
+time="2026-12-17T00:53:07.694144895Z" level=info msg="loading plugin" id=io.containerd.mount-handler.v1.erofs type=io.containerd.mount-handler.v1
+time="2026-12-17T00:53:07.694152315Z" level=info msg="loading plugin" id=io.containerd.snapshotter.v1.blockfile type=io.containerd.snapshotter.v1
+time="2026-12-17T00:53:07.694280498Z" level=info msg="skip loading plugin" error="no scratch file generator: skip plugin" id=io.containerd.snapshotter.v1.blockfile type=io.containerd.snapshotter.v1
+time="2026-12-17T00:53:07.694286375Z" level=info msg="loading plugin" id=io.containerd.snapshotter.v1.btrfs type=io.containerd.snapshotter.v1
+time="2026-12-17T00:53:07.694455627Z" level=info msg="skip loading plugin" error="path /var/lib/docker/containerd/daemon/io.containerd.snapshotter.v1.btrfs (ext4) must be a btrfs filesystem to be used with the btrfs snapshotter: skip plugin" id=io.containerd.snapshotter.v1.btrfs type=io.containerd.snapshotter.v1
+time="2026-12-17T00:53:07.694462961Z" level=info msg="loading plugin" id=io.containerd.snapshotter.v1.devmapper type=io.containerd.snapshotter.v1
+time="2026-12-17T00:53:07.694469041Z" level=info msg="skip loading plugin" error="devmapper not configured: skip plugin" id=io.containerd.snapshotter.v1.devmapper type=io.containerd.snapshotter.v1
+time="2026-12-17T00:53:07.694472163Z" level=info msg="loading plugin" id=io.containerd.snapshotter.v1.native type=io.containerd.snapshotter.v1
+time="2026-12-17T00:53:07.694584676Z" level=info msg="loading plugin" id=io.containerd.snapshotter.v1.overlayfs type=io.containerd.snapshotter.v1
+time="2026-12-17T00:53:07.694688373Z" level=info msg="loading plugin" id=io.containerd.snapshotter.v1.zfs type=io.containerd.snapshotter.v1
+time="2026-12-17T00:53:07.694710555Z" level=info msg="skip loading plugin" error="lstat /var/lib/docker/containerd/daemon/io.containerd.snapshotter.v1.zfs: no such file or directory: skip plugin" id=io.containerd.snapshotter.v1.zfs type=io.containerd.snapshotter.v1
+time="2026-12-17T00:53:07.694732803Z" level=info msg="loading plugin" id=io.containerd.monitor.task.v1.cgroups type=io.containerd.monitor.task.v1
+time="2026-12-17T00:53:07.695491503Z" level=info msg="loading plugin" id=io.containerd.snapshotter.v1.erofs type=io.containerd.snapshotter.v1
+time="2026-12-17T00:53:07.695658707Z" level=info msg="loading plugin" id=io.containerd.metadata.v1.bolt type=io.containerd.metadata.v1
+time="2026-12-17T00:53:07.695672630Z" level=info msg="metadata content store policy set" policy=shared
+time="2026-12-17T00:53:07.746501962Z" level=info msg="loading plugin" id=io.containerd.gc.v1.scheduler type=io.containerd.gc.v1
+time="2026-12-17T00:53:07.746584667Z" level=info msg="loading plugin" id=io.containerd.server.v1.metrics type=io.containerd.server.v1
+time="2026-12-17T00:53:07.746594898Z" level=info msg="skip loading plugin" error="skip plugin" id=io.containerd.server.v1.metrics type=io.containerd.server.v1
+time="2026-12-17T00:53:07.746599501Z" level=info msg="loading plugin" id=io.containerd.tracing.processor.v1.otlp type=io.containerd.tracing.processor.v1
+time="2026-12-17T00:53:07.746609590Z" level=info msg="skip loading plugin" error="skip plugin: tracing endpoint not configured" id=io.containerd.tracing.processor.v1.otlp type=io.containerd.tracing.processor.v1
+time="2026-12-17T00:53:07.746613219Z" level=info msg="loading plugin" id=io.containerd.internal.v1.tracing type=io.containerd.internal.v1
+time="2026-12-17T00:53:07.746617356Z" level=info msg="skip loading plugin" error="skip plugin: tracing endpoint not configured" id=io.containerd.internal.v1.tracing type=io.containerd.internal.v1
+time="2026-12-17T00:53:07.746620656Z" level=info msg="loading plugin" id=io.containerd.nri.v1.nri type=io.containerd.nri.v1
+time="2026-12-17T00:53:07.746863052Z" level=info msg="built-in NRI default validator is disabled"
+time="2026-12-17T00:53:07.746868289Z" level=info msg="runtime interface created"
+time="2026-12-17T00:53:07.746870313Z" level=info msg="created NRI interface"
+time="2026-12-17T00:53:07.746873516Z" level=info msg="loading plugin" id=io.containerd.ttrpc.v1.otelttrpc type=io.containerd.ttrpc.v1
+time="2026-12-17T00:53:07.746879393Z" level=info msg="loading plugin" id=io.containerd.service.v1.containers-service type=io.containerd.service.v1
+time="2026-12-17T00:53:07.746886686Z" level=info msg="loading plugin" id=io.containerd.service.v1.content-service type=io.containerd.service.v1
+time="2026-12-17T00:53:07.746891062Z" level=info msg="loading plugin" id=io.containerd.differ.v1.erofs type=io.containerd.differ.v1
+time="2026-12-17T00:53:07.747195514Z" level=info msg="skip loading plugin" error="failed to check mkfs.erofs availability: failed to run mkfs.erofs --help: exec: \"mkfs.erofs\": executable file not found in $PATH: skip plugin" id=io.containerd.differ.v1.erofs type=io.containerd.differ.v1
+time="2026-12-17T00:53:07.747203869Z" level=info msg="loading plugin" id=io.containerd.mount-manager.v1.bolt type=io.containerd.mount-manager.v1
+time="2026-12-17T00:53:07.747494534Z" level=info msg="loading plugin" id=io.containerd.differ.v1.walking type=io.containerd.differ.v1
+time="2026-12-17T00:53:07.747506842Z" level=info msg="loading plugin" id=io.containerd.service.v1.diff-service type=io.containerd.service.v1
+time="2026-12-17T00:53:07.747512894Z" level=info msg="loading plugin" id=io.containerd.service.v1.images-service type=io.containerd.service.v1
+time="2026-12-17T00:53:07.747519603Z" level=info msg="loading plugin" id=io.containerd.service.v1.introspection-service type=io.containerd.service.v1
+time="2026-12-17T00:53:07.747524300Z" level=info msg="loading plugin" id=io.containerd.service.v1.namespaces-service type=io.containerd.service.v1
+time="2026-12-17T00:53:07.747527752Z" level=info msg="loading plugin" id=io.containerd.service.v1.snapshots-service type=io.containerd.service.v1
+time="2026-12-17T00:53:07.747535197Z" level=info msg="loading plugin" id=io.containerd.shim.v1.manager type=io.containerd.shim.v1
+time="2026-12-17T00:53:07.747541655Z" level=info msg="loading plugin" id=io.containerd.runtime.v2.task type=io.containerd.runtime.v2
+time="2026-12-17T00:53:07.749366289Z" level=info msg="connecting to shim 03b21e3f94d8b2afc3a28e13920e33a60a4ce6ed2c0b211da3c1fedbd78748d5" address="unix:///run/containerd/s/7b8730fd76ca73a6d3931aeaa1117415c3a5cdb6faf39e54ddae9e0092799d0e" namespace=moby protocol=ttrpc version=3
+time="2026-12-17T00:53:07.749376675Z" level=info msg="connecting to shim 1100f626ec74ba652ffcf6426c960f9d4b535c3cb6b73493492e415e68174f16" address="unix:///run/containerd/s/3df62c4c55e677671950c5384efa9a828139921ac3719a575ff1b7e37945af86" namespace=moby protocol=ttrpc version=3
+time="2026-12-17T00:53:07.749441695Z" level=info msg="connecting to shim cc227b40aa5ec5abb4f19ba7843ee564dba0008f2f31bae4cade273efca8ec8c" address="unix:///run/containerd/s/9a3441b015329c00e4e85bb34490f39dacae5cc9305413e01b80c83556546ec4" namespace=moby protocol=ttrpc version=3
+time="2026-12-17T00:53:07.750118351Z" level=error msg="copy shim log after reload" error="read /proc/self/fd/17: file already closed" namespace=moby
+time="2026-12-17T00:53:07.750118596Z" level=error msg="copy shim log after reload" error="read /proc/self/fd/14: file already closed" namespace=moby
+time="2026-12-17T00:53:07.750142381Z" level=info msg="cleaning up after shim disconnected" id=1100f626ec74ba652ffcf6426c960f9d4b535c3cb6b73493492e415e68174f16 namespace=moby
+time="2026-12-17T00:53:07.750153283Z" level=info msg="cleaning up dead shim" id=1100f626ec74ba652ffcf6426c960f9d4b535c3cb6b73493492e415e68174f16 namespace=moby
+time="2026-12-17T00:53:07.750145767Z" level=error msg="copy shim log after reload" error="read /proc/self/fd/13: file already closed" namespace=moby
+time="2026-12-17T00:53:07.750169454Z" level=info msg="cleaning up after shim disconnected" id=03b21e3f94d8b2afc3a28e13920e33a60a4ce6ed2c0b211da3c1fedbd78748d5 namespace=moby
+time="2026-12-17T00:53:07.750174023Z" level=info msg="cleaning up dead shim" id=03b21e3f94d8b2afc3a28e13920e33a60a4ce6ed2c0b211da3c1fedbd78748d5 namespace=moby
+time="2026-12-17T00:53:07.750149606Z" level=info msg="cleaning up after shim disconnected" id=cc227b40aa5ec5abb4f19ba7843ee564dba0008f2f31bae4cade273efca8ec8c namespace=moby
+time="2026-12-17T00:53:07.750245918Z" level=info msg="cleaning up dead shim" id=cc227b40aa5ec5abb4f19ba7843ee564dba0008f2f31bae4cade273efca8ec8c namespace=moby
+time="2026-12-17T00:53:07.892217842Z" level=error msg="failed to load shim /var/run/docker/containerd/daemon/io.containerd.runtime.v2.task/moby/cc227b40aa5ec5abb4f19ba7843ee564dba0008f2f31bae4cade273efca8ec8c" error="unable to load shim \"cc227b40aa5ec5abb4f19ba7843ee564dba0008f2f31bae4cade273efca8ec8c\": unable to make connection: failed to create TTRPC connection: dial unix /run/containerd/s/9a3441b015329c00e4e85bb34490f39dacae5cc9305413e01b80c83556546ec4: connect: connection refused" namespace=moby
+time="2026-12-17T00:53:07.892399030Z" level=error msg="failed to load shim /var/run/docker/containerd/daemon/io.containerd.runtime.v2.task/moby/03b21e3f94d8b2afc3a28e13920e33a60a4ce6ed2c0b211da3c1fedbd78748d5" error="unable to load shim \"03b21e3f94d8b2afc3a28e13920e33a60a4ce6ed2c0b211da3c1fedbd78748d5\": unable to make connection: failed to create TTRPC connection: dial unix /run/containerd/s/7b8730fd76ca73a6d3931aeaa1117415c3a5cdb6faf39e54ddae9e0092799d0e: connect: connection refused" namespace=moby
+time="2026-12-17T00:53:07.892509289Z" level=error msg="failed to load shim /var/run/docker/containerd/daemon/io.containerd.runtime.v2.task/moby/1100f626ec74ba652ffcf6426c960f9d4b535c3cb6b73493492e415e68174f16" error="unable to load shim \"1100f626ec74ba652ffcf6426c960f9d4b535c3cb6b73493492e415e68174f16\": unable to make connection: failed to create TTRPC connection: dial unix /run/containerd/s/3df62c4c55e677671950c5384efa9a828139921ac3719a575ff1b7e37945af86: connect: connection refused" namespace=moby
+time="2026-12-17T00:53:07.892589763Z" level=info msg="loading plugin" id=io.containerd.service.v1.tasks-service type=io.containerd.service.v1
+time="2026-12-17T00:53:07.892612080Z" level=info msg="loading plugin" id=io.containerd.grpc.v1.containers type=io.containerd.grpc.v1
+time="2026-12-17T00:53:07.892620910Z" level=info msg="loading plugin" id=io.containerd.grpc.v1.content type=io.containerd.grpc.v1
+time="2026-12-17T00:53:07.892626527Z" level=info msg="loading plugin" id=io.containerd.grpc.v1.diff type=io.containerd.grpc.v1
+time="2026-12-17T00:53:07.892631843Z" level=info msg="loading plugin" id=io.containerd.grpc.v1.events type=io.containerd.grpc.v1
+time="2026-12-17T00:53:07.892637322Z" level=info msg="loading plugin" id=io.containerd.grpc.v1.images type=io.containerd.grpc.v1
+time="2026-12-17T00:53:07.892649765Z" level=info msg="loading plugin" id=io.containerd.grpc.v1.introspection type=io.containerd.grpc.v1
+time="2026-12-17T00:53:07.892656490Z" level=info msg="loading plugin" id=io.containerd.lease.v1.manager type=io.containerd.lease.v1
+time="2026-12-17T00:53:07.892662913Z" level=info msg="loading plugin" id=io.containerd.grpc.v1.leases type=io.containerd.grpc.v1
+time="2026-12-17T00:53:07.892668363Z" level=info msg="loading plugin" id=io.containerd.grpc.v1.mounts type=io.containerd.grpc.v1
+time="2026-12-17T00:53:07.892673500Z" level=info msg="loading plugin" id=io.containerd.grpc.v1.namespaces type=io.containerd.grpc.v1
+time="2026-12-17T00:53:07.892681565Z" level=info msg="loading plugin" id=io.containerd.sandbox.controller.v1.shim type=io.containerd.sandbox.controller.v1
+time="2026-12-17T00:53:07.892772342Z" level=info msg="loading plugin" id=io.containerd.grpc.v1.sandbox-controllers type=io.containerd.grpc.v1
+time="2026-12-17T00:53:07.892786189Z" level=info msg="loading plugin" id=io.containerd.sandbox.store.v1.local type=io.containerd.sandbox.store.v1
+time="2026-12-17T00:53:07.892794380Z" level=info msg="loading plugin" id=io.containerd.grpc.v1.sandboxes type=io.containerd.grpc.v1
+time="2026-12-17T00:53:07.892799696Z" level=info msg="loading plugin" id=io.containerd.grpc.v1.snapshots type=io.containerd.grpc.v1
+time="2026-12-17T00:53:07.892804276Z" level=info msg="loading plugin" id=io.containerd.streaming.v1.manager type=io.containerd.streaming.v1
+time="2026-12-17T00:53:07.892811666Z" level=info msg="loading plugin" id=io.containerd.grpc.v1.streaming type=io.containerd.grpc.v1
+time="2026-12-17T00:53:07.892819064Z" level=info msg="loading plugin" id=io.containerd.grpc.v1.tasks type=io.containerd.grpc.v1
+time="2026-12-17T00:53:07.892826380Z" level=info msg="loading plugin" id=io.containerd.transfer.v1.local type=io.containerd.transfer.v1
+time="2026-12-17T00:53:07.892944795Z" level=info msg="loading plugin" id=io.containerd.grpc.v1.transfer type=io.containerd.grpc.v1
+time="2026-12-17T00:53:07.892953765Z" level=info msg="loading plugin" id=io.containerd.grpc.v1.version type=io.containerd.grpc.v1
+time="2026-12-17T00:53:07.892958307Z" level=info msg="loading plugin" id=io.containerd.grpc.v1.healthcheck type=io.containerd.grpc.v1
+time="2026-12-17T00:53:07.892963789Z" level=info msg="loading plugin" id=io.containerd.server.v1.ttrpc type=io.containerd.server.v1
+time="2026-12-17T00:53:07.893065011Z" level=info msg="loading plugin" id=io.containerd.monitor.container.v1.restart type=io.containerd.monitor.container.v1
+time="2026-12-17T00:53:07.893850315Z" level=info msg="loading plugin" id=io.containerd.metrics.v1.grpc-prometheus type=io.containerd.metrics.v1
+time="2026-12-17T00:53:07.893892315Z" level=info msg="loading plugin" id=io.containerd.metrics.v1.grpc-otel type=io.containerd.metrics.v1
+time="2026-12-17T00:53:07.893923251Z" level=info msg="loading plugin" id=io.containerd.server.v1.grpc type=io.containerd.server.v1
+time="2026-12-17T00:53:07.896669971Z" level=info msg="loading plugin" id=io.containerd.server.v1.grpc-tcp type=io.containerd.server.v1
+time="2026-12-17T00:53:07.896807425Z" level=info msg="skip loading plugin" error="skip plugin" id=io.containerd.server.v1.grpc-tcp type=io.containerd.server.v1
+time="2026-12-17T00:53:07.896845392Z" level=info msg="loading plugin" id=io.containerd.http.v1.pprof type=io.containerd.http.v1
+time="2026-12-17T00:53:07.897076930Z" level=info msg="loading plugin" id=io.containerd.server.v1.debug type=io.containerd.server.v1
+time="2026-12-17T00:53:07.897380319Z" level=info msg=serving... address=/var/run/docker/containerd/containerd.sock.ttrpc
+time="2026-12-17T00:53:07.897400817Z" level=info msg="starting GRPC server" address=/var/run/docker/containerd/containerd.sock gid=0 uid=0
+time="2026-12-17T00:53:07.897424115Z" level=info msg=serving... address=/var/run/docker/containerd/containerd.sock
+time="2026-12-17T00:53:07.897451163Z" level=info msg=serving... address=/var/run/docker/containerd/containerd-debug.sock
+time="2026-12-17T00:53:07.897652979Z" level=info msg="containerd successfully booted in 0.205661s"
+time="2026-12-17T00:53:07.905144548Z" level=info msg="started managed containerd" binary=/usr/bin/containerd module=supervisor pid=500
+time="2026-12-17T00:53:07.906044664Z" level=info msg="OTEL tracing is not configured, using no-op tracer provider"
+time="2026-12-17T00:53:07.906393158Z" level=info msg="CDI directory does not exist, skipping" dir=/var/run/cdi
+time="2026-12-17T00:53:07.906406367Z" level=info msg="CDI directory does not exist, skipping" dir=/etc/cdi
+time="2026-12-17T00:53:07.916791332Z" level=info msg="loaded extension" extension=org.mobyproject.namesgenerator.legacy.v1 origin=builtin providers="[org.mobyproject.extension.containernamegenerator.v0 org.mobyproject.extension.servicenamegenerator.v0]"
+time="2026-12-17T00:53:07.916822883Z" level=info msg="loaded extension" extension=org.mobyproject.storage.bbolt.v0 origin=builtin providers="[org.mobyproject.extension.storage.kv.v0]"
+time="2026-12-17T00:53:07.916828752Z" level=info msg="loaded extension" extension=org.mobyproject.daemon.config.v0 origin=builtin providers="[org.mobyproject.extension.daemon.config.v0]"
+time="2026-12-17T00:53:07.917990596Z" level=info msg="Creating a containerd client" address=/var/run/docker/containerd/containerd.sock timeout=1m0s
+time="2026-12-17T00:53:07.919296089Z" level=warning msg="failed check for fsverity support" error="enable fsverity failed: operation not supported" path=/var/lib/docker/plugins/storage
+time="2026-12-17T00:53:07.922397294Z" level=info msg="Loading containers: start."
+time="2026-12-17T00:53:07.923747546Z" level=info msg="NRI is disabled"
+time="2026-12-17T00:53:07.923764684Z" level=info msg="Starting daemon with containerd snapshotter integration enabled"
+time="2026-12-17T00:53:07.926117912Z" level=info msg="Restoring containers: start."
+time="2026-12-17T00:53:07.937032818Z" level=error msg="error unmounting container" container=cc227b40aa5ec5abb4f19ba7843ee564dba0008f2f31bae4cade273efca8ec8c error="layer not mounted"
+time="2026-12-17T00:53:07.937046460Z" level=error msg="error unmounting container" container=1100f626ec74ba652ffcf6426c960f9d4b535c3cb6b73493492e415e68174f16 error="layer not mounted"
+time="2026-12-17T00:53:07.937176807Z" level=error msg="error unmounting container" container=03b21e3f94d8b2afc3a28e13920e33a60a4ce6ed2c0b211da3c1fedbd78748d5 error="layer not mounted"
+time="2026-12-17T00:53:08.003542738Z" level=info msg="Deleting nftables IPv4 rules" error="running nft: /dev/stdin:1:17-30: Error: Could not process rule: No such file or directory\ndelete table ip docker-bridges\n                ^^^^^^^^^^^^^^\n exit status 1"
+time="2026-12-17T00:53:08.023599632Z" level=info msg="Deleting nftables IPv6 rules" error="running nft: /dev/stdin:1:18-31: Error: Could not process rule: No such file or directory\ndelete table ip6 docker-bridges\n                 ^^^^^^^^^^^^^^\n exit status 1"
+time="2026-12-17T00:53:08.182098415Z" level=info msg="failed to read ipv6 net.ipv6.conf.<bridge>.accept_ra" bridge=docker0 syspath=/proc/sys/net/ipv6/conf/docker0/accept_ra
+time="2026-12-17T00:53:08.182126196Z" level=info msg="failed to read ipv6 net.ipv6.conf.<bridge>.accept_ra" bridge=docker0 syspath=/proc/sys/net/ipv6/conf/docker0/accept_ra
+time="2026-12-17T00:53:08.218018794Z" level=info msg="failed to read ipv6 net.ipv6.conf.<bridge>.accept_ra" bridge=br-85bf694b233e syspath=/proc/sys/net/ipv6/conf/br-85bf694b233e/accept_ra
+time="2026-12-17T00:53:08.269157277Z" level=info msg="Removing stale sandbox" cid=cc227b40aa5e isRestore=false sid=1b3106be3e38
+time="2026-12-17T00:53:08.304691683Z" level=info msg="Removing stale sandbox" cid=1100f626ec74 isRestore=false sid=1d004a41bd86
+time="2026-12-17T00:53:08.369130251Z" level=info msg="Removing stale sandbox" cid=03b21e3f94d8 isRestore=false sid=53ba768d925a
+time="2026-12-17T00:53:08.505165532Z" level=info msg="failed to read ipv6 net.ipv6.conf.<bridge>.accept_ra" bridge=docker0 syspath=/proc/sys/net/ipv6/conf/docker0/accept_ra
+time="2026-12-17T00:53:08.534285107Z" level=warning msg="error locating sandbox id 1d004a41bd861510962fcf821325b2c64dab35bc08ed9dd0b01192b0ec2a0511: sandbox 1d004a41bd861510962fcf821325b2c64dab35bc08ed9dd0b01192b0ec2a0511 not found"
+time="2026-12-17T00:53:08.534318431Z" level=warning msg="error locating sandbox id 1b3106be3e38379291613ff0756f9f3d7af8370082e76d4cb888c43917f7e9a2: sandbox 1b3106be3e38379291613ff0756f9f3d7af8370082e76d4cb888c43917f7e9a2 not found"
+time="2026-12-17T00:53:08.534325722Z" level=warning msg="error locating sandbox id 53ba768d925a80c0b53bea1267fcba9521ee4d75ee481bba6c808dbf3d74ba9a: sandbox 53ba768d925a80c0b53bea1267fcba9521ee4d75ee481bba6c808dbf3d74ba9a not found"
+time="2026-12-17T00:53:08.774559098Z" level=info msg="connecting to shim 1100f626ec74ba652ffcf6426c960f9d4b535c3cb6b73493492e415e68174f16" address="unix:///run/containerd/s/3df62c4c55e677671950c5384efa9a828139921ac3719a575ff1b7e37945af86" namespace=moby protocol=ttrpc version=3
+time="2026-12-17T00:53:08.776076032Z" level=info msg="connecting to shim cc227b40aa5ec5abb4f19ba7843ee564dba0008f2f31bae4cade273efca8ec8c" address="unix:///run/containerd/s/9a3441b015329c00e4e85bb34490f39dacae5cc9305413e01b80c83556546ec4" namespace=moby protocol=ttrpc version=3
+time="2026-12-17T00:53:08.776097604Z" level=info msg="connecting to shim 03b21e3f94d8b2afc3a28e13920e33a60a4ce6ed2c0b211da3c1fedbd78748d5" address="unix:///run/containerd/s/7b8730fd76ca73a6d3931aeaa1117415c3a5cdb6faf39e54ddae9e0092799d0e" namespace=moby protocol=ttrpc version=3
+time="2026-12-17T00:53:08.852433947Z" level=info msg="sbJoin: gwep4 ''->'cc56ddbc35bb', gwep6 ''->''" eid=cc56ddbc35bb ep=k3d-banc-agent-1 net=k3d-banc nid=85bf694b233e
+time="2026-12-17T00:53:08.858756235Z" level=info msg="sbJoin: gwep4 ''->'682c5d2784cf', gwep6 ''->''" eid=682c5d2784cf ep=k3d-banc-server-0 net=k3d-banc nid=85bf694b233e
+time="2026-12-17T00:53:08.862178028Z" level=info msg="sbJoin: gwep4 ''->'a0342e94da87', gwep6 ''->''" eid=a0342e94da87 ep=k3d-banc-agent-0 net=k3d-banc nid=85bf694b233e
+time="2026-12-17T00:53:09.328871251Z" level=info msg="Loading containers: done."
+time="2026-12-17T00:53:09.337345074Z" level=warning msg="WARNING: Support for cgroup v1 is deprecated and planned to be removed by no later than May 2029 (https://github.com/moby/moby/issues/51111)"
+time="2026-12-17T00:53:09.337380078Z" level=info msg="Docker daemon" commit=70efc0e containerd-snapshotter=true storage-driver=overlayfs version=29.9.3
+time="2026-12-17T00:53:09.338773705Z" level=info msg="Initializing buildkit"
+time="2026-12-17T00:53:09.596918575Z" level=info msg="Completed buildkit initialization"
+time="2026-12-17T00:53:09.603615618Z" level=info msg="Daemon has completed initialization"
+time="2026-12-17T00:53:09.603709982Z" level=info msg="API listen on /var/run/docker.sock"
+time="2026-12-17T00:53:10.796299673Z" level=info msg="stopping restart-manager" container=cc227b40aa5ec5abb4f19ba7843ee564dba0008f2f31bae4cade273efca8ec8c
+time="2026-12-17T00:53:11.077965028Z" level=info msg="shim disconnected" id=cc227b40aa5ec5abb4f19ba7843ee564dba0008f2f31bae4cade273efca8ec8c namespace=moby
+time="2026-12-17T00:53:11.077996250Z" level=info msg="cleaning up after shim disconnected" id=cc227b40aa5ec5abb4f19ba7843ee564dba0008f2f31bae4cade273efca8ec8c namespace=moby
+time="2026-12-17T00:53:11.077976688Z" level=info msg="received task-delete event from containerd" container=cc227b40aa5ec5abb4f19ba7843ee564dba0008f2f31bae4cade273efca8ec8c module=libcontainerd namespace=moby topic=/tasks/delete type="*events.TaskDelete"
+time="2026-12-17T00:53:11.078000404Z" level=info msg="cleaning up dead shim" id=cc227b40aa5ec5abb4f19ba7843ee564dba0008f2f31bae4cade273efca8ec8c namespace=moby
+time="2026-12-17T00:53:15.244399566Z" level=info msg="stopping restart-manager" container=03b21e3f94d8b2afc3a28e13920e33a60a4ce6ed2c0b211da3c1fedbd78748d5
+time="2026-12-17T00:53:15.264837147Z" level=info msg="received task-delete event from containerd" container=03b21e3f94d8b2afc3a28e13920e33a60a4ce6ed2c0b211da3c1fedbd78748d5 module=libcontainerd namespace=moby topic=/tasks/delete type="*events.TaskDelete"
+time="2026-12-17T00:53:15.265372497Z" level=info msg="shim disconnected" id=03b21e3f94d8b2afc3a28e13920e33a60a4ce6ed2c0b211da3c1fedbd78748d5 namespace=moby
+time="2026-12-17T00:53:15.265411690Z" level=info msg="cleaning up after shim disconnected" id=03b21e3f94d8b2afc3a28e13920e33a60a4ce6ed2c0b211da3c1fedbd78748d5 namespace=moby
+time="2026-12-17T00:53:15.265416785Z" level=info msg="cleaning up dead shim" id=03b21e3f94d8b2afc3a28e13920e33a60a4ce6ed2c0b211da3c1fedbd78748d5 namespace=moby
+time="2026-12-17T00:53:15.654189157Z" level=info msg="stopping restart-manager" container=1100f626ec74ba652ffcf6426c960f9d4b535c3cb6b73493492e415e68174f16
+time="2026-12-17T00:53:15.675801883Z" level=info msg="shim disconnected" id=1100f626ec74ba652ffcf6426c960f9d4b535c3cb6b73493492e415e68174f16 namespace=moby
+time="2026-12-17T00:53:15.675827868Z" level=info msg="cleaning up after shim disconnected" id=1100f626ec74ba652ffcf6426c960f9d4b535c3cb6b73493492e415e68174f16 namespace=moby
+time="2026-12-17T00:53:15.675848877Z" level=info msg="cleaning up dead shim" id=1100f626ec74ba652ffcf6426c960f9d4b535c3cb6b73493492e415e68174f16 namespace=moby
+time="2026-12-17T00:53:15.675922582Z" level=info msg="received task-delete event from containerd" container=1100f626ec74ba652ffcf6426c960f9d4b535c3cb6b73493492e415e68174f16 module=libcontainerd namespace=moby topic=/tasks/delete type="*events.TaskDelete"
+time="2026-12-17T00:53:20.528651294Z" level=info msg="failed to read ipv6 net.ipv6.conf.<bridge>.accept_ra" bridge=br-a5496ea773bb syspath=/proc/sys/net/ipv6/conf/br-a5496ea773bb/accept_ra
+time="2026-12-17T00:53:21.044874907Z" level=info msg="connecting to shim 16941cbebd2eca3ee497ed79d2e94e0dd1694e0cebd74cb202fdaea4ec64f128" address="unix:///run/containerd/s/ceca87401bdd751f47c698df2b27bc969bac5e3d4d732778935911a73b8001d4" namespace=moby protocol=ttrpc version=3
+time="2026-12-17T00:53:21.108456817Z" level=info msg="sbJoin: gwep4 ''->'3e1e44113e6c', gwep6 ''->''" eid=3e1e44113e6c ep=k3d-banc-tools net=k3d-banc nid=a5496ea773bb
+time="2026-12-17T00:53:21.660801212Z" level=info msg="received task-delete event from containerd" container=16941cbebd2eca3ee497ed79d2e94e0dd1694e0cebd74cb202fdaea4ec64f128 module=libcontainerd namespace=moby topic=/tasks/delete type="*events.TaskDelete"
+time="2026-12-17T00:53:21.660816156Z" level=info msg="shim disconnected" id=16941cbebd2eca3ee497ed79d2e94e0dd1694e0cebd74cb202fdaea4ec64f128 namespace=moby
+time="2026-12-17T00:53:21.660844109Z" level=info msg="cleaning up after shim disconnected" id=16941cbebd2eca3ee497ed79d2e94e0dd1694e0cebd74cb202fdaea4ec64f128 namespace=moby
+time="2026-12-17T00:53:21.660847887Z" level=info msg="cleaning up dead shim" id=16941cbebd2eca3ee497ed79d2e94e0dd1694e0cebd74cb202fdaea4ec64f128 namespace=moby
+time="2026-12-17T00:53:21.799839455Z" level=info msg="connecting to shim 63e05a9afb8f6202e52a31a170d8eaedeab8be43e5ba19f6d4f8f765acf42878" address="unix:///run/containerd/s/54fa53b9a8ca847301962ed436c9ee431bafb7ad51db8e64f13ecaa85515005d" namespace=moby protocol=ttrpc version=3
+time="2026-12-17T00:53:21.848924575Z" level=info msg="sbJoin: gwep4 ''->'99b77f19c7a4', gwep6 ''->''" eid=99b77f19c7a4 ep=k3d-banc-server-0 net=k3d-banc nid=a5496ea773bb
+time="2026-12-17T00:53:25.390617467Z" level=info msg="connecting to shim f5ef5f3490421b78a5d48d4d20d67d3b1504ee7bd6027e78c1d898ccd83fe037" address="unix:///run/containerd/s/3ae87c9f9293c12d9c0c73121395dd4c798d046d06b84b8a191169f960880e5a" namespace=moby protocol=ttrpc version=3
+time="2026-12-17T00:53:25.403270111Z" level=info msg="connecting to shim 5cbbc0a2d3787f444ba84e19bee0193c5a71aabf070f11fae406c4f9a7543712" address="unix:///run/containerd/s/67a8129afdf95e5ba404590733334d16808a244674d25cd8381af74204232fff" namespace=moby protocol=ttrpc version=3
+time="2026-12-17T00:53:25.463219855Z" level=info msg="sbJoin: gwep4 ''->'9cb6a456d833', gwep6 ''->''" eid=9cb6a456d833 ep=k3d-banc-agent-1 net=k3d-banc nid=a5496ea773bb
+time="2026-12-17T00:53:25.470097651Z" level=info msg="sbJoin: gwep4 ''->'8c30bb527c46', gwep6 ''->''" eid=8c30bb527c46 ep=k3d-banc-agent-0 net=k3d-banc nid=a5496ea773bb
+time="2026-12-17T01:13:01.077771221Z" level=info msg="stopping restart-manager" container=5cbbc0a2d3787f444ba84e19bee0193c5a71aabf070f11fae406c4f9a7543712
+time="2026-12-17T01:13:01.201763530Z" level=info msg="shim disconnected" id=5cbbc0a2d3787f444ba84e19bee0193c5a71aabf070f11fae406c4f9a7543712 namespace=moby
+time="2026-12-17T01:13:01.201826290Z" level=info msg="cleaning up after shim disconnected" id=5cbbc0a2d3787f444ba84e19bee0193c5a71aabf070f11fae406c4f9a7543712 namespace=moby
+time="2026-12-17T01:13:01.201831740Z" level=info msg="cleaning up dead shim" id=5cbbc0a2d3787f444ba84e19bee0193c5a71aabf070f11fae406c4f9a7543712 namespace=moby
+time="2026-12-17T01:13:01.201973191Z" level=info msg="received task-delete event from containerd" container=5cbbc0a2d3787f444ba84e19bee0193c5a71aabf070f11fae406c4f9a7543712 module=libcontainerd namespace=moby topic=/tasks/delete type="*events.TaskDelete"
+time="2026-12-17T01:13:01.700983808Z" level=info msg="stopping restart-manager" container=f5ef5f3490421b78a5d48d4d20d67d3b1504ee7bd6027e78c1d898ccd83fe037
+time="2026-12-17T01:13:01.821332214Z" level=info msg="shim disconnected" id=f5ef5f3490421b78a5d48d4d20d67d3b1504ee7bd6027e78c1d898ccd83fe037 namespace=moby
+time="2026-12-17T01:13:01.821378429Z" level=info msg="cleaning up after shim disconnected" id=f5ef5f3490421b78a5d48d4d20d67d3b1504ee7bd6027e78c1d898ccd83fe037 namespace=moby
+time="2026-12-17T01:13:01.821383090Z" level=info msg="cleaning up dead shim" id=f5ef5f3490421b78a5d48d4d20d67d3b1504ee7bd6027e78c1d898ccd83fe037 namespace=moby
+time="2026-12-17T01:13:01.821683761Z" level=info msg="received task-delete event from containerd" container=f5ef5f3490421b78a5d48d4d20d67d3b1504ee7bd6027e78c1d898ccd83fe037 module=libcontainerd namespace=moby topic=/tasks/delete type="*events.TaskDelete"
+time="2026-12-17T01:13:02.408831469Z" level=info msg="stopping restart-manager" container=63e05a9afb8f6202e52a31a170d8eaedeab8be43e5ba19f6d4f8f765acf42878
+time="2026-12-17T01:13:02.697544630Z" level=info msg="shim disconnected" id=63e05a9afb8f6202e52a31a170d8eaedeab8be43e5ba19f6d4f8f765acf42878 namespace=moby
+time="2026-12-17T01:13:02.697582081Z" level=info msg="cleaning up after shim disconnected" id=63e05a9afb8f6202e52a31a170d8eaedeab8be43e5ba19f6d4f8f765acf42878 namespace=moby
+time="2026-12-17T01:13:02.697586545Z" level=info msg="cleaning up dead shim" id=63e05a9afb8f6202e52a31a170d8eaedeab8be43e5ba19f6d4f8f765acf42878 namespace=moby
+time="2026-12-17T01:13:02.697808989Z" level=info msg="received task-delete event from containerd" container=63e05a9afb8f6202e52a31a170d8eaedeab8be43e5ba19f6d4f8f765acf42878 module=libcontainerd namespace=moby topic=/tasks/delete type="*events.TaskDelete"
+time="2026-12-17T01:13:03.534772506Z" level=info msg="failed to read ipv6 net.ipv6.conf.<bridge>.accept_ra" bridge=br-2a6b922f57d9 syspath=/proc/sys/net/ipv6/conf/br-2a6b922f57d9/accept_ra
+time="2026-12-17T01:13:03.644754375Z" level=info msg="connecting to shim 954f5ad011a15b1c42a887fdca21d980cfdabbcf8ec66629960888445f23d253" address="unix:///run/containerd/s/08681f05d04e17b993a57aa06ff20814cd14499e8cc9ba638a4d537ab71f4a39" namespace=moby protocol=ttrpc version=3
+time="2026-12-17T01:13:03.714389729Z" level=info msg="sbJoin: gwep4 ''->'a4d7e5078ff1', gwep6 ''->''" eid=a4d7e5078ff1 ep=k3d-banc-tools net=k3d-banc nid=2a6b922f57d9
+time="2026-12-17T01:13:04.714373033Z" level=info msg="received task-delete event from containerd" container=954f5ad011a15b1c42a887fdca21d980cfdabbcf8ec66629960888445f23d253 module=libcontainerd namespace=moby topic=/tasks/delete type="*events.TaskDelete"
+time="2026-12-17T01:13:04.715432842Z" level=info msg="shim disconnected" id=954f5ad011a15b1c42a887fdca21d980cfdabbcf8ec66629960888445f23d253 namespace=moby
+time="2026-12-17T01:13:04.715480155Z" level=info msg="cleaning up after shim disconnected" id=954f5ad011a15b1c42a887fdca21d980cfdabbcf8ec66629960888445f23d253 namespace=moby
+time="2026-12-17T01:13:04.715487708Z" level=info msg="cleaning up dead shim" id=954f5ad011a15b1c42a887fdca21d980cfdabbcf8ec66629960888445f23d253 namespace=moby
+time="2026-12-17T01:13:04.908686058Z" level=info msg="connecting to shim b50aed5898427235fb3c34a519060e10b11fec76dd5822d49a5ed314e4844c1c" address="unix:///run/containerd/s/ee421c2f82ff8db0584ff2fc17ae5576e9cc72611a0d714c61b2556b8112fe50" namespace=moby protocol=ttrpc version=3
+time="2026-12-17T01:13:04.983976509Z" level=info msg="sbJoin: gwep4 ''->'befde658cede', gwep6 ''->''" eid=befde658cede ep=k3d-banc-server-0 net=k3d-banc nid=2a6b922f57d9
+time="2026-12-17T01:13:08.520618303Z" level=info msg="connecting to shim 117f1f72b9e12b70409e96a76b53dbadb73f7de638bd6bbef90a1c6e32f9d770" address="unix:///run/containerd/s/6384a85eeecd5ef07b93c0c555e9807c9c355116ce57bab0d107bace484cc79d" namespace=moby protocol=ttrpc version=3
+time="2026-12-17T01:13:08.527008361Z" level=info msg="connecting to shim 23189b4b76b41bc003bc3c5e4a491bd4bf186fd3a3f183b3e3f0848f8e74262b" address="unix:///run/containerd/s/8eae4e2a51da13970cdd899dc03f2b15aeffad014a68ece23ba41d74bb83fb8b" namespace=moby protocol=ttrpc version=3
+time="2026-12-17T01:13:08.591436955Z" level=info msg="sbJoin: gwep4 ''->'7a35d15fa123', gwep6 ''->''" eid=7a35d15fa123 ep=k3d-banc-agent-0 net=k3d-banc nid=2a6b922f57d9
+time="2026-12-17T01:13:08.599961635Z" level=info msg="sbJoin: gwep4 ''->'e4b1ae1039d7', gwep6 ''->''" eid=e4b1ae1039d7 ep=k3d-banc-agent-1 net=k3d-banc nid=2a6b922f57d9
+time="2026-12-17T01:45:44.545611983Z" level=info msg="stopping restart-manager" container=23189b4b76b41bc003bc3c5e4a491bd4bf186fd3a3f183b3e3f0848f8e74262b
+time="2026-12-17T01:45:44.627854068Z" level=info msg="received task-delete event from containerd" container=23189b4b76b41bc003bc3c5e4a491bd4bf186fd3a3f183b3e3f0848f8e74262b module=libcontainerd namespace=moby topic=/tasks/delete type="*events.TaskDelete"
+time="2026-12-17T01:45:44.627953494Z" level=info msg="shim disconnected" id=23189b4b76b41bc003bc3c5e4a491bd4bf186fd3a3f183b3e3f0848f8e74262b namespace=moby
+time="2026-12-17T01:45:44.627996494Z" level=info msg="cleaning up after shim disconnected" id=23189b4b76b41bc003bc3c5e4a491bd4bf186fd3a3f183b3e3f0848f8e74262b namespace=moby
+time="2026-12-17T01:45:44.628001587Z" level=info msg="cleaning up dead shim" id=23189b4b76b41bc003bc3c5e4a491bd4bf186fd3a3f183b3e3f0848f8e74262b namespace=moby
+time="2026-12-17T01:45:45.172026010Z" level=info msg="stopping restart-manager" container=117f1f72b9e12b70409e96a76b53dbadb73f7de638bd6bbef90a1c6e32f9d770
+time="2026-12-17T01:45:45.301382889Z" level=info msg="shim disconnected" id=117f1f72b9e12b70409e96a76b53dbadb73f7de638bd6bbef90a1c6e32f9d770 namespace=moby
+time="2026-12-17T01:45:45.301446617Z" level=info msg="cleaning up after shim disconnected" id=117f1f72b9e12b70409e96a76b53dbadb73f7de638bd6bbef90a1c6e32f9d770 namespace=moby
+time="2026-12-17T01:45:45.301452757Z" level=info msg="cleaning up dead shim" id=117f1f72b9e12b70409e96a76b53dbadb73f7de638bd6bbef90a1c6e32f9d770 namespace=moby
+time="2026-12-17T01:45:45.301830772Z" level=info msg="received task-delete event from containerd" container=117f1f72b9e12b70409e96a76b53dbadb73f7de638bd6bbef90a1c6e32f9d770 module=libcontainerd namespace=moby topic=/tasks/delete type="*events.TaskDelete"
+time="2026-12-17T01:45:45.895667138Z" level=info msg="stopping restart-manager" container=b50aed5898427235fb3c34a519060e10b11fec76dd5822d49a5ed314e4844c1c
+time="2026-12-17T01:45:46.164653028Z" level=info msg="shim disconnected" id=b50aed5898427235fb3c34a519060e10b11fec76dd5822d49a5ed314e4844c1c namespace=moby
+time="2026-12-17T01:45:46.164694898Z" level=info msg="cleaning up after shim disconnected" id=b50aed5898427235fb3c34a519060e10b11fec76dd5822d49a5ed314e4844c1c namespace=moby
+time="2026-12-17T01:45:46.164700521Z" level=info msg="cleaning up dead shim" id=b50aed5898427235fb3c34a519060e10b11fec76dd5822d49a5ed314e4844c1c namespace=moby
+time="2026-12-17T01:45:46.165106848Z" level=info msg="received task-delete event from containerd" container=b50aed5898427235fb3c34a519060e10b11fec76dd5822d49a5ed314e4844c1c module=libcontainerd namespace=moby topic=/tasks/delete type="*events.TaskDelete"
+time="2026-12-17T01:45:47.026956388Z" level=info msg="failed to read ipv6 net.ipv6.conf.<bridge>.accept_ra" bridge=br-96420871c580 syspath=/proc/sys/net/ipv6/conf/br-96420871c580/accept_ra
+time="2026-12-17T01:45:47.128581920Z" level=info msg="connecting to shim b4de2f00711e2cb5079b7fd72d93ee1b313f607d735fe130530080c090ac4853" address="unix:///run/containerd/s/54dda04928820b4ae041d58c89d8b7f5a37a608cb83f7616c14c0ec973cd20de" namespace=moby protocol=ttrpc version=3
+time="2026-12-17T01:45:47.215017623Z" level=info msg="sbJoin: gwep4 ''->'77723093a648', gwep6 ''->''" eid=77723093a648 ep=k3d-banc-tools net=k3d-banc nid=96420871c580
+time="2026-12-17T01:45:48.226412369Z" level=info msg="shim disconnected" id=b4de2f00711e2cb5079b7fd72d93ee1b313f607d735fe130530080c090ac4853 namespace=moby
+time="2026-12-17T01:45:48.226463672Z" level=info msg="cleaning up after shim disconnected" id=b4de2f00711e2cb5079b7fd72d93ee1b313f607d735fe130530080c090ac4853 namespace=moby
+time="2026-12-17T01:45:48.226470514Z" level=info msg="cleaning up dead shim" id=b4de2f00711e2cb5079b7fd72d93ee1b313f607d735fe130530080c090ac4853 namespace=moby
+time="2026-12-17T01:45:48.226987160Z" level=info msg="received task-delete event from containerd" container=b4de2f00711e2cb5079b7fd72d93ee1b313f607d735fe130530080c090ac4853 module=libcontainerd namespace=moby topic=/tasks/delete type="*events.TaskDelete"
+time="2026-12-17T01:45:48.418387413Z" level=info msg="connecting to shim b8c97dba36f08f2100db9b077ba1a6fb1184b32973faeef3b6fddd5c186a5017" address="unix:///run/containerd/s/d665b2d002ad67086dc821b8667828d832e06d1fa12e1c2e8fa205b7ad9df30c" namespace=moby protocol=ttrpc version=3
+time="2026-12-17T01:45:48.480312948Z" level=info msg="sbJoin: gwep4 ''->'ce318b5d324a', gwep6 ''->''" eid=ce318b5d324a ep=k3d-banc-server-0 net=k3d-banc nid=96420871c580
+time="2026-12-17T01:45:53.944111564Z" level=info msg="connecting to shim a7f22ae84b480140cb3f678f9018e45cd9a1ff640dc2092803edfa9c97fd46e1" address="unix:///run/containerd/s/5f8c8b7ce07482cf62a48da7a9a036314a4c3a12a9b04556629da2056dcd937d" namespace=moby protocol=ttrpc version=3
+time="2026-12-17T01:45:53.945299430Z" level=info msg="connecting to shim ff3e8769b96f2c7438cb3b7c21b5f374a00b95d8239a79030185e34d52871f51" address="unix:///run/containerd/s/8557da057a234a85259bd3b183b28563fb73e83c99e505db127342b775d520a8" namespace=moby protocol=ttrpc version=3
+time="2026-12-17T01:45:54.033876368Z" level=info msg="sbJoin: gwep4 ''->'1df421dbe798', gwep6 ''->''" eid=1df421dbe798 ep=k3d-banc-agent-0 net=k3d-banc nid=96420871c580
+time="2026-12-17T01:45:54.039802035Z" level=info msg="sbJoin: gwep4 ''->'c91f80d2700a', gwep6 ''->''" eid=c91f80d2700a ep=k3d-banc-agent-1 net=k3d-banc nid=96420871c580
+time="2026-12-17T02:56:26.400548670Z" level=info msg="stopping restart-manager" container=ff3e8769b96f2c7438cb3b7c21b5f374a00b95d8239a79030185e34d52871f51
+time="2026-12-17T02:56:26.505589289Z" level=info msg="shim disconnected" id=ff3e8769b96f2c7438cb3b7c21b5f374a00b95d8239a79030185e34d52871f51 namespace=moby
+time="2026-12-17T02:56:26.505710151Z" level=info msg="cleaning up after shim disconnected" id=ff3e8769b96f2c7438cb3b7c21b5f374a00b95d8239a79030185e34d52871f51 namespace=moby
+time="2026-12-17T02:56:26.505719146Z" level=info msg="cleaning up dead shim" id=ff3e8769b96f2c7438cb3b7c21b5f374a00b95d8239a79030185e34d52871f51 namespace=moby
+time="2026-12-17T02:56:26.505780942Z" level=info msg="received task-delete event from containerd" container=ff3e8769b96f2c7438cb3b7c21b5f374a00b95d8239a79030185e34d52871f51 module=libcontainerd namespace=moby topic=/tasks/delete type="*events.TaskDelete"
+time="2026-12-17T02:56:27.115986347Z" level=info msg="stopping restart-manager" container=a7f22ae84b480140cb3f678f9018e45cd9a1ff640dc2092803edfa9c97fd46e1
+time="2026-12-17T02:56:27.247776639Z" level=info msg="shim disconnected" id=a7f22ae84b480140cb3f678f9018e45cd9a1ff640dc2092803edfa9c97fd46e1 namespace=moby
+time="2026-12-17T02:56:27.247831361Z" level=info msg="cleaning up after shim disconnected" id=a7f22ae84b480140cb3f678f9018e45cd9a1ff640dc2092803edfa9c97fd46e1 namespace=moby
+time="2026-12-17T02:56:27.247836098Z" level=info msg="cleaning up dead shim" id=a7f22ae84b480140cb3f678f9018e45cd9a1ff640dc2092803edfa9c97fd46e1 namespace=moby
+time="2026-12-17T02:56:27.247814250Z" level=info msg="received task-delete event from containerd" container=a7f22ae84b480140cb3f678f9018e45cd9a1ff640dc2092803edfa9c97fd46e1 module=libcontainerd namespace=moby topic=/tasks/delete type="*events.TaskDelete"
+time="2026-12-17T02:56:27.794504033Z" level=info msg="stopping restart-manager" container=b8c97dba36f08f2100db9b077ba1a6fb1184b32973faeef3b6fddd5c186a5017
+time="2026-12-17T02:56:28.013609725Z" level=info msg="received task-delete event from containerd" container=b8c97dba36f08f2100db9b077ba1a6fb1184b32973faeef3b6fddd5c186a5017 module=libcontainerd namespace=moby topic=/tasks/delete type="*events.TaskDelete"
+time="2026-12-17T02:56:28.013593328Z" level=info msg="shim disconnected" id=b8c97dba36f08f2100db9b077ba1a6fb1184b32973faeef3b6fddd5c186a5017 namespace=moby
+time="2026-12-17T02:56:28.013659103Z" level=info msg="cleaning up after shim disconnected" id=b8c97dba36f08f2100db9b077ba1a6fb1184b32973faeef3b6fddd5c186a5017 namespace=moby
+time="2026-12-17T02:56:28.013665431Z" level=info msg="cleaning up dead shim" id=b8c97dba36f08f2100db9b077ba1a6fb1184b32973faeef3b6fddd5c186a5017 namespace=moby
+time="2026-12-17T02:56:28.680972790Z" level=info msg="failed to read ipv6 net.ipv6.conf.<bridge>.accept_ra" bridge=br-98f3125c81b7 syspath=/proc/sys/net/ipv6/conf/br-98f3125c81b7/accept_ra
+time="2026-12-17T02:56:28.763107080Z" level=info msg="connecting to shim 8fe8380f43e7eb37ffb35a46370935d6188849266faa03223b01cfd930f30095" address="unix:///run/containerd/s/16d7a9185f9fe26fde57301e7f37c4ff8ebf6c789925fc08ac34fa79c170fc8d" namespace=moby protocol=ttrpc version=3
+time="2026-12-17T02:56:28.828549446Z" level=info msg="sbJoin: gwep4 ''->'c612d7a646b8', gwep6 ''->''" eid=c612d7a646b8 ep=k3d-banc-tools net=k3d-banc nid=98f3125c81b7
+time="2026-12-17T02:56:29.839688732Z" level=info msg="shim disconnected" id=8fe8380f43e7eb37ffb35a46370935d6188849266faa03223b01cfd930f30095 namespace=moby
+time="2026-12-17T02:56:29.839719973Z" level=info msg="cleaning up after shim disconnected" id=8fe8380f43e7eb37ffb35a46370935d6188849266faa03223b01cfd930f30095 namespace=moby
+time="2026-12-17T02:56:29.839724672Z" level=info msg="cleaning up dead shim" id=8fe8380f43e7eb37ffb35a46370935d6188849266faa03223b01cfd930f30095 namespace=moby
+time="2026-12-17T02:56:29.839888630Z" level=info msg="received task-delete event from containerd" container=8fe8380f43e7eb37ffb35a46370935d6188849266faa03223b01cfd930f30095 module=libcontainerd namespace=moby topic=/tasks/delete type="*events.TaskDelete"
+time="2026-12-17T02:56:30.014880278Z" level=info msg="connecting to shim 03e507609bb8e5df8398a7a3243586ad71641232be1e270b921134a57519e1a6" address="unix:///run/containerd/s/fbfd09c3684871cddc3ea0d546fafac5f91eabfe30f6283e02de14918882de4c" namespace=moby protocol=ttrpc version=3
+time="2026-12-17T02:56:30.105407433Z" level=info msg="sbJoin: gwep4 ''->'2184210eb14b', gwep6 ''->''" eid=2184210eb14b ep=k3d-banc-server-0 net=k3d-banc nid=98f3125c81b7
+time="2026-12-17T02:56:35.669706883Z" level=info msg="connecting to shim e91f7a5122d7c0809a87624a7948656770a1b50a73b151ce385e7bfc77ccccb4" address="unix:///run/containerd/s/26c15773281d20bc949dec26073ef7475ce98467563fa2b1966b4fcfce0cc7c8" namespace=moby protocol=ttrpc version=3
+time="2026-12-17T02:56:35.672454025Z" level=info msg="connecting to shim ad464b6d27be370f4a9e7ef7a1506043c1d66043ddfbbf1e7ab4e5b637f2a8e0" address="unix:///run/containerd/s/6ce6515b407415c43316f4316c7f1eb8fbe5bb042d39ef5dee50d645fe13f3bf" namespace=moby protocol=ttrpc version=3
+time="2026-12-17T02:56:35.736962694Z" level=info msg="sbJoin: gwep4 ''->'04d9bd679a93', gwep6 ''->''" eid=04d9bd679a93 ep=k3d-banc-agent-0 net=k3d-banc nid=98f3125c81b7
+time="2026-12-17T02:56:35.742352685Z" level=info msg="sbJoin: gwep4 ''->'a361ae08165f', gwep6 ''->''" eid=a361ae08165f ep=k3d-banc-agent-1 net=k3d-banc nid=98f3125c81b7
+time="2026-12-17T03:16:16.501415938Z" level=info msg="stopping restart-manager" container=e91f7a5122d7c0809a87624a7948656770a1b50a73b151ce385e7bfc77ccccb4
+time="2026-12-17T03:16:16.599846886Z" level=info msg="shim disconnected" id=e91f7a5122d7c0809a87624a7948656770a1b50a73b151ce385e7bfc77ccccb4 namespace=moby
+time="2026-12-17T03:16:16.599884279Z" level=info msg="cleaning up after shim disconnected" id=e91f7a5122d7c0809a87624a7948656770a1b50a73b151ce385e7bfc77ccccb4 namespace=moby
+time="2026-12-17T03:16:16.599888432Z" level=info msg="cleaning up dead shim" id=e91f7a5122d7c0809a87624a7948656770a1b50a73b151ce385e7bfc77ccccb4 namespace=moby
+time="2026-12-17T03:16:16.599929432Z" level=info msg="received task-delete event from containerd" container=e91f7a5122d7c0809a87624a7948656770a1b50a73b151ce385e7bfc77ccccb4 module=libcontainerd namespace=moby topic=/tasks/delete type="*events.TaskDelete"
+time="2026-12-17T03:16:17.115606706Z" level=info msg="stopping restart-manager" container=ad464b6d27be370f4a9e7ef7a1506043c1d66043ddfbbf1e7ab4e5b637f2a8e0
+time="2026-12-17T03:16:17.189036576Z" level=info msg="received task-delete event from containerd" container=ad464b6d27be370f4a9e7ef7a1506043c1d66043ddfbbf1e7ab4e5b637f2a8e0 module=libcontainerd namespace=moby topic=/tasks/delete type="*events.TaskDelete"
+time="2026-12-17T03:16:17.188940732Z" level=info msg="shim disconnected" id=ad464b6d27be370f4a9e7ef7a1506043c1d66043ddfbbf1e7ab4e5b637f2a8e0 namespace=moby
+time="2026-12-17T03:16:17.189348663Z" level=info msg="cleaning up after shim disconnected" id=ad464b6d27be370f4a9e7ef7a1506043c1d66043ddfbbf1e7ab4e5b637f2a8e0 namespace=moby
+time="2026-12-17T03:16:17.189355861Z" level=info msg="cleaning up dead shim" id=ad464b6d27be370f4a9e7ef7a1506043c1d66043ddfbbf1e7ab4e5b637f2a8e0 namespace=moby
+time="2026-12-17T03:16:17.660710530Z" level=info msg="stopping restart-manager" container=03e507609bb8e5df8398a7a3243586ad71641232be1e270b921134a57519e1a6
+time="2026-12-17T03:16:17.889131020Z" level=info msg="received task-delete event from containerd" container=03e507609bb8e5df8398a7a3243586ad71641232be1e270b921134a57519e1a6 module=libcontainerd namespace=moby topic=/tasks/delete type="*events.TaskDelete"
+time="2026-12-17T03:16:17.889373811Z" level=info msg="shim disconnected" id=03e507609bb8e5df8398a7a3243586ad71641232be1e270b921134a57519e1a6 namespace=moby
+time="2026-12-17T03:16:17.889421504Z" level=info msg="cleaning up after shim disconnected" id=03e507609bb8e5df8398a7a3243586ad71641232be1e270b921134a57519e1a6 namespace=moby
+time="2026-12-17T03:16:17.889433668Z" level=info msg="cleaning up dead shim" id=03e507609bb8e5df8398a7a3243586ad71641232be1e270b921134a57519e1a6 namespace=moby
+time="2026-12-17T03:16:18.717407671Z" level=info msg="failed to read ipv6 net.ipv6.conf.<bridge>.accept_ra" bridge=br-513b067761b5 syspath=/proc/sys/net/ipv6/conf/br-513b067761b5/accept_ra
+time="2026-12-17T03:16:18.830561953Z" level=info msg="connecting to shim 1cb4c52a3e5eeb73ca51b43d79390b0c2449bd4fe49918e7e6d543a3de9f482e" address="unix:///run/containerd/s/c3033ecc913959c1a54199013905de8f73d6224f4c29b2e1e9a2a645319d7c44" namespace=moby protocol=ttrpc version=3
+time="2026-12-17T03:16:18.921533342Z" level=info msg="sbJoin: gwep4 ''->'4c89f62debc5', gwep6 ''->''" eid=4c89f62debc5 ep=k3d-banc-tools net=k3d-banc nid=513b067761b5
+time="2026-12-17T03:16:19.927340275Z" level=info msg="shim disconnected" id=1cb4c52a3e5eeb73ca51b43d79390b0c2449bd4fe49918e7e6d543a3de9f482e namespace=moby
+time="2026-12-17T03:16:19.927503849Z" level=info msg="cleaning up after shim disconnected" id=1cb4c52a3e5eeb73ca51b43d79390b0c2449bd4fe49918e7e6d543a3de9f482e namespace=moby
+time="2026-12-17T03:16:19.927509598Z" level=info msg="cleaning up dead shim" id=1cb4c52a3e5eeb73ca51b43d79390b0c2449bd4fe49918e7e6d543a3de9f482e namespace=moby
+time="2026-12-17T03:16:19.927504623Z" level=info msg="received task-delete event from containerd" container=1cb4c52a3e5eeb73ca51b43d79390b0c2449bd4fe49918e7e6d543a3de9f482e module=libcontainerd namespace=moby topic=/tasks/delete type="*events.TaskDelete"
+time="2026-12-17T03:16:20.122283300Z" level=info msg="connecting to shim ab91e5e10db2492440e700450a8b7761654d93574b7fe85d992d3e8f008616fa" address="unix:///run/containerd/s/44444af96ff2cc167d807ce63c62f0091cfb37d225d696b4f8b02312ce9dda9d" namespace=moby protocol=ttrpc version=3
+time="2026-12-17T03:16:20.180208838Z" level=info msg="sbJoin: gwep4 ''->'a2206f40317d', gwep6 ''->''" eid=a2206f40317d ep=k3d-banc-server-0 net=k3d-banc nid=513b067761b5
+time="2026-12-17T03:16:23.543479096Z" level=info msg="connecting to shim 85133a2f47811b3527f954416357c6def2459c1542611da5e1922b616e829aaf" address="unix:///run/containerd/s/1f839b8ae9b51d4cf9aea5ac763e8c78d91970b07941a7873a6563ece15dc8d7" namespace=moby protocol=ttrpc version=3
+time="2026-12-17T03:16:23.550908119Z" level=info msg="connecting to shim 1de9ce812c72f1643890a4dcf8db1384c094570714166c1bccc2059d2361d34e" address="unix:///run/containerd/s/c5250bca0553cbc918cc5b1fc9e2ddf81602e18d7cbd8ceedc372a87fc73149a" namespace=moby protocol=ttrpc version=3
+time="2026-12-17T03:16:23.627125238Z" level=info msg="sbJoin: gwep4 ''->'c194501b0cea', gwep6 ''->''" eid=c194501b0cea ep=k3d-banc-agent-1 net=k3d-banc nid=513b067761b5
+time="2026-12-17T03:16:23.636391835Z" level=info msg="sbJoin: gwep4 ''->'501f4cc2712d', gwep6 ''->''" eid=501f4cc2712d ep=k3d-banc-agent-0 net=k3d-banc nid=513b067761b5
+time="2026-12-17T03:48:59.335548463Z" level=info msg="stopping restart-manager" container=1de9ce812c72f1643890a4dcf8db1384c094570714166c1bccc2059d2361d34e
+time="2026-12-17T03:48:59.460022444Z" level=info msg="shim disconnected" id=1de9ce812c72f1643890a4dcf8db1384c094570714166c1bccc2059d2361d34e namespace=moby
+time="2026-12-17T03:48:59.460050756Z" level=info msg="cleaning up after shim disconnected" id=1de9ce812c72f1643890a4dcf8db1384c094570714166c1bccc2059d2361d34e namespace=moby
+time="2026-12-17T03:48:59.460054952Z" level=info msg="cleaning up dead shim" id=1de9ce812c72f1643890a4dcf8db1384c094570714166c1bccc2059d2361d34e namespace=moby
+time="2026-12-17T03:48:59.460169211Z" level=info msg="received task-delete event from containerd" container=1de9ce812c72f1643890a4dcf8db1384c094570714166c1bccc2059d2361d34e module=libcontainerd namespace=moby topic=/tasks/delete type="*events.TaskDelete"
+time="2026-12-17T03:48:59.948924566Z" level=info msg="stopping restart-manager" container=85133a2f47811b3527f954416357c6def2459c1542611da5e1922b616e829aaf
+time="2026-12-17T03:49:00.024700212Z" level=info msg="shim disconnected" id=85133a2f47811b3527f954416357c6def2459c1542611da5e1922b616e829aaf namespace=moby
+time="2026-12-17T03:49:00.024726119Z" level=info msg="cleaning up after shim disconnected" id=85133a2f47811b3527f954416357c6def2459c1542611da5e1922b616e829aaf namespace=moby
+time="2026-12-17T03:49:00.024729665Z" level=info msg="cleaning up dead shim" id=85133a2f47811b3527f954416357c6def2459c1542611da5e1922b616e829aaf namespace=moby
+time="2026-12-17T03:49:00.024904215Z" level=info msg="received task-delete event from containerd" container=85133a2f47811b3527f954416357c6def2459c1542611da5e1922b616e829aaf module=libcontainerd namespace=moby topic=/tasks/delete type="*events.TaskDelete"
+time="2026-12-17T03:49:00.533203029Z" level=info msg="stopping restart-manager" container=ab91e5e10db2492440e700450a8b7761654d93574b7fe85d992d3e8f008616fa
+time="2026-12-17T03:49:00.811997681Z" level=info msg="received task-delete event from containerd" container=ab91e5e10db2492440e700450a8b7761654d93574b7fe85d992d3e8f008616fa module=libcontainerd namespace=moby topic=/tasks/delete type="*events.TaskDelete"
+time="2026-12-17T03:49:00.812125663Z" level=info msg="shim disconnected" id=ab91e5e10db2492440e700450a8b7761654d93574b7fe85d992d3e8f008616fa namespace=moby
+time="2026-12-17T03:49:00.812151278Z" level=info msg="cleaning up after shim disconnected" id=ab91e5e10db2492440e700450a8b7761654d93574b7fe85d992d3e8f008616fa namespace=moby
+time="2026-12-17T03:49:00.812155758Z" level=info msg="cleaning up dead shim" id=ab91e5e10db2492440e700450a8b7761654d93574b7fe85d992d3e8f008616fa namespace=moby
+time="2026-12-17T03:49:01.583543741Z" level=info msg="failed to read ipv6 net.ipv6.conf.<bridge>.accept_ra" bridge=br-0cc3524ab46c syspath=/proc/sys/net/ipv6/conf/br-0cc3524ab46c/accept_ra
+time="2026-12-17T03:49:01.668437384Z" level=info msg="connecting to shim eb6b1fe14fd4e64ddeb2f9520a3e3bec9f998889f74106e178f14f93d10e551c" address="unix:///run/containerd/s/3aa2d3cb159c070c6d78479dfd6a122e1fc533bc724eebc76f48c9858b1386cf" namespace=moby protocol=ttrpc version=3
+time="2026-12-17T03:49:01.711576483Z" level=info msg="sbJoin: gwep4 ''->'5df649634c84', gwep6 ''->''" eid=5df649634c84 ep=k3d-banc-tools net=k3d-banc nid=0cc3524ab46c
+time="2026-12-17T03:49:02.714973685Z" level=info msg="shim disconnected" id=eb6b1fe14fd4e64ddeb2f9520a3e3bec9f998889f74106e178f14f93d10e551c namespace=moby
+time="2026-12-17T03:49:02.714999972Z" level=info msg="cleaning up after shim disconnected" id=eb6b1fe14fd4e64ddeb2f9520a3e3bec9f998889f74106e178f14f93d10e551c namespace=moby
+time="2026-12-17T03:49:02.715004709Z" level=info msg="cleaning up dead shim" id=eb6b1fe14fd4e64ddeb2f9520a3e3bec9f998889f74106e178f14f93d10e551c namespace=moby
+time="2026-12-17T03:49:02.715069576Z" level=info msg="received task-delete event from containerd" container=eb6b1fe14fd4e64ddeb2f9520a3e3bec9f998889f74106e178f14f93d10e551c module=libcontainerd namespace=moby topic=/tasks/delete type="*events.TaskDelete"
+time="2026-12-17T03:49:02.836281299Z" level=info msg="connecting to shim d0c1be1158cf19cbfb5c48b0badb12e9d4f710ac5a4d4d7433618763b6331bbd" address="unix:///run/containerd/s/996eaaa605cd4e3ed4b1be4214442ccca55af23a29e98829d4ab9b279738b0cf" namespace=moby protocol=ttrpc version=3
+time="2026-12-17T03:49:02.894383111Z" level=info msg="sbJoin: gwep4 ''->'cd5101bf8d20', gwep6 ''->''" eid=cd5101bf8d20 ep=k3d-banc-server-0 net=k3d-banc nid=0cc3524ab46c
+time="2026-12-17T03:49:06.260427891Z" level=info msg="connecting to shim f6f107f341087d9ee23dff1c4545a28a58dedfb4095b5868539ef072312a0367" address="unix:///run/containerd/s/6b10cfcb1ad44eca1c0f9231bb856609b0558c2e18c0335fe23497b48fb3d176" namespace=moby protocol=ttrpc version=3
+time="2026-12-17T03:49:06.265792669Z" level=info msg="connecting to shim d28f7a7a4d019748ae3b8d9b8a1fba27a11c0cbd596d61a1adb52ebca0952c57" address="unix:///run/containerd/s/da28e61dc6989fb08e142fa0edec5d5a659b2265ce3076b49a5d1e91cd01fd73" namespace=moby protocol=ttrpc version=3
+time="2026-12-17T03:49:06.332676363Z" level=info msg="sbJoin: gwep4 ''->'52337a4f34ad', gwep6 ''->''" eid=52337a4f34ad ep=k3d-banc-agent-0 net=k3d-banc nid=0cc3524ab46c
+time="2026-12-17T03:49:06.346569469Z" level=info msg="sbJoin: gwep4 ''->'e63514349cb8', gwep6 ''->''" eid=e63514349cb8 ep=k3d-banc-agent-1 net=k3d-banc nid=0cc3524ab46c
+time="2026-12-17T04:08:52.145207550Z" level=info msg="stopping restart-manager" container=d28f7a7a4d019748ae3b8d9b8a1fba27a11c0cbd596d61a1adb52ebca0952c57
+time="2026-12-17T04:08:52.262585605Z" level=info msg="shim disconnected" id=d28f7a7a4d019748ae3b8d9b8a1fba27a11c0cbd596d61a1adb52ebca0952c57 namespace=moby
+time="2026-12-17T04:08:52.262627205Z" level=info msg="cleaning up after shim disconnected" id=d28f7a7a4d019748ae3b8d9b8a1fba27a11c0cbd596d61a1adb52ebca0952c57 namespace=moby
+time="2026-12-17T04:08:52.262633068Z" level=info msg="cleaning up dead shim" id=d28f7a7a4d019748ae3b8d9b8a1fba27a11c0cbd596d61a1adb52ebca0952c57 namespace=moby
+time="2026-12-17T04:08:52.262903990Z" level=info msg="received task-delete event from containerd" container=d28f7a7a4d019748ae3b8d9b8a1fba27a11c0cbd596d61a1adb52ebca0952c57 module=libcontainerd namespace=moby topic=/tasks/delete type="*events.TaskDelete"
+time="2026-12-17T04:08:52.785691146Z" level=info msg="stopping restart-manager" container=f6f107f341087d9ee23dff1c4545a28a58dedfb4095b5868539ef072312a0367
+time="2026-12-17T04:08:52.893835679Z" level=info msg="shim disconnected" id=f6f107f341087d9ee23dff1c4545a28a58dedfb4095b5868539ef072312a0367 namespace=moby
+time="2026-12-17T04:08:52.893864883Z" level=info msg="cleaning up after shim disconnected" id=f6f107f341087d9ee23dff1c4545a28a58dedfb4095b5868539ef072312a0367 namespace=moby
+time="2026-12-17T04:08:52.893869326Z" level=info msg="cleaning up dead shim" id=f6f107f341087d9ee23dff1c4545a28a58dedfb4095b5868539ef072312a0367 namespace=moby
+time="2026-12-17T04:08:52.894138486Z" level=info msg="received task-delete event from containerd" container=f6f107f341087d9ee23dff1c4545a28a58dedfb4095b5868539ef072312a0367 module=libcontainerd namespace=moby topic=/tasks/delete type="*events.TaskDelete"
+time="2026-12-17T04:08:53.372783363Z" level=info msg="stopping restart-manager" container=d0c1be1158cf19cbfb5c48b0badb12e9d4f710ac5a4d4d7433618763b6331bbd
+time="2026-12-17T04:08:53.662043521Z" level=info msg="shim disconnected" id=d0c1be1158cf19cbfb5c48b0badb12e9d4f710ac5a4d4d7433618763b6331bbd namespace=moby
+time="2026-12-17T04:08:53.662177762Z" level=info msg="cleaning up after shim disconnected" id=d0c1be1158cf19cbfb5c48b0badb12e9d4f710ac5a4d4d7433618763b6331bbd namespace=moby
+time="2026-12-17T04:08:53.662182590Z" level=info msg="cleaning up dead shim" id=d0c1be1158cf19cbfb5c48b0badb12e9d4f710ac5a4d4d7433618763b6331bbd namespace=moby
+time="2026-12-17T04:08:53.662236960Z" level=info msg="received task-delete event from containerd" container=d0c1be1158cf19cbfb5c48b0badb12e9d4f710ac5a4d4d7433618763b6331bbd module=libcontainerd namespace=moby topic=/tasks/delete type="*events.TaskDelete"
+time="2026-12-17T04:08:54.392397405Z" level=info msg="failed to read ipv6 net.ipv6.conf.<bridge>.accept_ra" bridge=br-0474825eb487 syspath=/proc/sys/net/ipv6/conf/br-0474825eb487/accept_ra
+time="2026-12-17T04:08:54.482728563Z" level=info msg="connecting to shim 549d0fa5bb2774b174a464bad70b341e655b2ffb1b9808c13e6c88bd80161827" address="unix:///run/containerd/s/57a84a8d738c8bf2fa4fb742bf074ba4c71f100c9c501db074b4f0d93f1b4126" namespace=moby protocol=ttrpc version=3
+time="2026-12-17T04:08:54.546424374Z" level=info msg="sbJoin: gwep4 ''->'add16712e541', gwep6 ''->''" eid=add16712e541 ep=k3d-banc-tools net=k3d-banc nid=0474825eb487
+time="2026-12-17T04:08:55.544223546Z" level=info msg="shim disconnected" id=549d0fa5bb2774b174a464bad70b341e655b2ffb1b9808c13e6c88bd80161827 namespace=moby
+time="2026-12-17T04:08:55.544256266Z" level=info msg="cleaning up after shim disconnected" id=549d0fa5bb2774b174a464bad70b341e655b2ffb1b9808c13e6c88bd80161827 namespace=moby
+time="2026-12-17T04:08:55.544262241Z" level=info msg="cleaning up dead shim" id=549d0fa5bb2774b174a464bad70b341e655b2ffb1b9808c13e6c88bd80161827 namespace=moby
+time="2026-12-17T04:08:55.544314287Z" level=info msg="received task-delete event from containerd" container=549d0fa5bb2774b174a464bad70b341e655b2ffb1b9808c13e6c88bd80161827 module=libcontainerd namespace=moby topic=/tasks/delete type="*events.TaskDelete"
+time="2026-12-17T04:08:55.689118565Z" level=info msg="connecting to shim 7edfe3f411fd991c4668355504bc1606484193a83856f51b9acd2f18900350c5" address="unix:///run/containerd/s/a07b2e8bc74e163592ed68886abf7e20ac7bd9cafab581ffcb3cb01fef76b4d0" namespace=moby protocol=ttrpc version=3
+time="2026-12-17T04:08:55.740904128Z" level=info msg="sbJoin: gwep4 ''->'d39f52dafe4a', gwep6 ''->''" eid=d39f52dafe4a ep=k3d-banc-server-0 net=k3d-banc nid=0474825eb487
+time="2026-12-17T04:09:01.279777045Z" level=info msg="connecting to shim 40cf0e1984c08fb62f4a941e69460bd4f79f243bc6d0d22b07c92f70f37d5533" address="unix:///run/containerd/s/0932d9d0fe36f6d07e5190574d669726fe75266b78d8692d5e9078fc9374e979" namespace=moby protocol=ttrpc version=3
+time="2026-12-17T04:09:01.304175870Z" level=info msg="connecting to shim 0422ef6dd061280ab7ea26cec3a504c07ed220c47181bb261da948dd7ed35435" address="unix:///run/containerd/s/e34b2bca13ac99667fcc125aa65044efdca8745b087d63d5e170bcd4a46a09e7" namespace=moby protocol=ttrpc version=3
+time="2026-12-17T04:09:01.348267938Z" level=info msg="sbJoin: gwep4 ''->'69493e6fa6cb', gwep6 ''->''" eid=69493e6fa6cb ep=k3d-banc-agent-0 net=k3d-banc nid=0474825eb487
+time="2026-12-17T04:09:01.352990022Z" level=info msg="sbJoin: gwep4 ''->'ddc915e88a08', gwep6 ''->''" eid=ddc915e88a08 ep=k3d-banc-agent-1 net=k3d-banc nid=0474825eb487
+time="2026-12-17T04:41:49.948168122Z" level=info msg="stopping restart-manager" container=0422ef6dd061280ab7ea26cec3a504c07ed220c47181bb261da948dd7ed35435
+time="2026-12-17T04:41:50.055528809Z" level=info msg="shim disconnected" id=0422ef6dd061280ab7ea26cec3a504c07ed220c47181bb261da948dd7ed35435 namespace=moby
+time="2026-12-17T04:41:50.055574102Z" level=info msg="cleaning up after shim disconnected" id=0422ef6dd061280ab7ea26cec3a504c07ed220c47181bb261da948dd7ed35435 namespace=moby
+time="2026-12-17T04:41:50.055579225Z" level=info msg="cleaning up dead shim" id=0422ef6dd061280ab7ea26cec3a504c07ed220c47181bb261da948dd7ed35435 namespace=moby
+time="2026-12-17T04:41:50.055654493Z" level=info msg="received task-delete event from containerd" container=0422ef6dd061280ab7ea26cec3a504c07ed220c47181bb261da948dd7ed35435 module=libcontainerd namespace=moby topic=/tasks/delete type="*events.TaskDelete"
+time="2026-12-17T04:41:50.561753880Z" level=info msg="stopping restart-manager" container=40cf0e1984c08fb62f4a941e69460bd4f79f243bc6d0d22b07c92f70f37d5533
+time="2026-12-17T04:41:50.699698322Z" level=info msg="shim disconnected" id=40cf0e1984c08fb62f4a941e69460bd4f79f243bc6d0d22b07c92f70f37d5533 namespace=moby
+time="2026-12-17T04:41:50.699769383Z" level=info msg="cleaning up after shim disconnected" id=40cf0e1984c08fb62f4a941e69460bd4f79f243bc6d0d22b07c92f70f37d5533 namespace=moby
+time="2026-12-17T04:41:50.699775682Z" level=info msg="cleaning up dead shim" id=40cf0e1984c08fb62f4a941e69460bd4f79f243bc6d0d22b07c92f70f37d5533 namespace=moby
+time="2026-12-17T04:41:50.699873101Z" level=info msg="received task-delete event from containerd" container=40cf0e1984c08fb62f4a941e69460bd4f79f243bc6d0d22b07c92f70f37d5533 module=libcontainerd namespace=moby topic=/tasks/delete type="*events.TaskDelete"
+time="2026-12-17T04:41:51.232233403Z" level=info msg="stopping restart-manager" container=7edfe3f411fd991c4668355504bc1606484193a83856f51b9acd2f18900350c5
+time="2026-12-17T04:41:51.497989739Z" level=info msg="shim disconnected" id=7edfe3f411fd991c4668355504bc1606484193a83856f51b9acd2f18900350c5 namespace=moby
+time="2026-12-17T04:41:51.498020481Z" level=info msg="cleaning up after shim disconnected" id=7edfe3f411fd991c4668355504bc1606484193a83856f51b9acd2f18900350c5 namespace=moby
+time="2026-12-17T04:41:51.498025088Z" level=info msg="cleaning up dead shim" id=7edfe3f411fd991c4668355504bc1606484193a83856f51b9acd2f18900350c5 namespace=moby
+time="2026-12-17T04:41:51.498072412Z" level=info msg="received task-delete event from containerd" container=7edfe3f411fd991c4668355504bc1606484193a83856f51b9acd2f18900350c5 module=libcontainerd namespace=moby topic=/tasks/delete type="*events.TaskDelete"
+time="2026-12-17T04:41:52.279138775Z" level=info msg="failed to read ipv6 net.ipv6.conf.<bridge>.accept_ra" bridge=br-ad441f624286 syspath=/proc/sys/net/ipv6/conf/br-ad441f624286/accept_ra
+time="2026-12-17T04:41:52.400669628Z" level=info msg="connecting to shim 2df630f765b309324a2dd3e59ce3600f5e0639ae9d27650a73a43ef1fba5db0b" address="unix:///run/containerd/s/cd3afafeb244e734ed2749fa2ebbfe4fc43af238a1b50ebb5a3b169ebcb8becf" namespace=moby protocol=ttrpc version=3
+time="2026-12-17T04:41:52.455874419Z" level=info msg="sbJoin: gwep4 ''->'f6c64f808c3f', gwep6 ''->''" eid=f6c64f808c3f ep=k3d-banc-tools net=k3d-banc nid=ad441f624286
+time="2026-12-17T04:41:53.431314162Z" level=info msg="shim disconnected" id=2df630f765b309324a2dd3e59ce3600f5e0639ae9d27650a73a43ef1fba5db0b namespace=moby
+time="2026-12-17T04:41:53.431363635Z" level=info msg="cleaning up after shim disconnected" id=2df630f765b309324a2dd3e59ce3600f5e0639ae9d27650a73a43ef1fba5db0b namespace=moby
+time="2026-12-17T04:41:53.431369178Z" level=info msg="cleaning up dead shim" id=2df630f765b309324a2dd3e59ce3600f5e0639ae9d27650a73a43ef1fba5db0b namespace=moby
+time="2026-12-17T04:41:53.431506469Z" level=info msg="received task-delete event from containerd" container=2df630f765b309324a2dd3e59ce3600f5e0639ae9d27650a73a43ef1fba5db0b module=libcontainerd namespace=moby topic=/tasks/delete type="*events.TaskDelete"
+time="2026-12-17T04:41:53.566063622Z" level=info msg="connecting to shim 43ac49875d07c299a2c34bede9aa615e6ffed79d6e816ae3a0a0eb16e7662ceb" address="unix:///run/containerd/s/bf382f492c00ad8a36db8a1bf6c19642413a1c3b84cdf753d2c697ea97d65071" namespace=moby protocol=ttrpc version=3
+time="2026-12-17T04:41:53.623825987Z" level=info msg="sbJoin: gwep4 ''->'f50bdc85c08d', gwep6 ''->''" eid=f50bdc85c08d ep=k3d-banc-server-0 net=k3d-banc nid=ad441f624286
+time="2026-12-17T04:41:56.948193036Z" level=info msg="connecting to shim 26c26958aeb3406b51bf829ed195542a972f7107a022e6242ceeaec012bc2013" address="unix:///run/containerd/s/4eeee695effa9474a03c85da64ecd91ecfa11aa126ad3ddc57f9cc91b300a7aa" namespace=moby protocol=ttrpc version=3
+time="2026-12-17T04:41:56.948422137Z" level=info msg="connecting to shim 56dc930c7bd2cb0ca4d564412b92199919ba0775866b6e5492c1af1873f583c9" address="unix:///run/containerd/s/045727457f8f7010ae7a344b9a86f63715d1f2772f108dd501f6f647f1c6594b" namespace=moby protocol=ttrpc version=3
+time="2026-12-17T04:41:57.014031096Z" level=info msg="sbJoin: gwep4 ''->'25db1ff31761', gwep6 ''->''" eid=25db1ff31761 ep=k3d-banc-agent-0 net=k3d-banc nid=ad441f624286
+time="2026-12-17T04:41:57.023270101Z" level=info msg="sbJoin: gwep4 ''->'9f2b380b6af2', gwep6 ''->''" eid=9f2b380b6af2 ep=k3d-banc-agent-1 net=k3d-banc nid=ad441f624286
+time="2026-12-17T05:52:39.044503869Z" level=info msg="stopping restart-manager" container=26c26958aeb3406b51bf829ed195542a972f7107a022e6242ceeaec012bc2013
+time="2026-12-17T05:52:39.148260219Z" level=info msg="shim disconnected" id=26c26958aeb3406b51bf829ed195542a972f7107a022e6242ceeaec012bc2013 namespace=moby
+time="2026-12-17T05:52:39.148302657Z" level=info msg="cleaning up after shim disconnected" id=26c26958aeb3406b51bf829ed195542a972f7107a022e6242ceeaec012bc2013 namespace=moby
+time="2026-12-17T05:52:39.148307646Z" level=info msg="cleaning up dead shim" id=26c26958aeb3406b51bf829ed195542a972f7107a022e6242ceeaec012bc2013 namespace=moby
+time="2026-12-17T05:52:39.148380555Z" level=info msg="received task-delete event from containerd" container=26c26958aeb3406b51bf829ed195542a972f7107a022e6242ceeaec012bc2013 module=libcontainerd namespace=moby topic=/tasks/delete type="*events.TaskDelete"
+time="2026-12-17T05:52:39.721553022Z" level=info msg="stopping restart-manager" container=56dc930c7bd2cb0ca4d564412b92199919ba0775866b6e5492c1af1873f583c9
+time="2026-12-17T05:52:39.840569484Z" level=info msg="shim disconnected" id=56dc930c7bd2cb0ca4d564412b92199919ba0775866b6e5492c1af1873f583c9 namespace=moby
+time="2026-12-17T05:52:39.840605989Z" level=info msg="cleaning up after shim disconnected" id=56dc930c7bd2cb0ca4d564412b92199919ba0775866b6e5492c1af1873f583c9 namespace=moby
+time="2026-12-17T05:52:39.840610247Z" level=info msg="cleaning up dead shim" id=56dc930c7bd2cb0ca4d564412b92199919ba0775866b6e5492c1af1873f583c9 namespace=moby
+time="2026-12-17T05:52:39.840650698Z" level=info msg="received task-delete event from containerd" container=56dc930c7bd2cb0ca4d564412b92199919ba0775866b6e5492c1af1873f583c9 module=libcontainerd namespace=moby topic=/tasks/delete type="*events.TaskDelete"
+time="2026-12-17T05:52:40.511007229Z" level=info msg="stopping restart-manager" container=43ac49875d07c299a2c34bede9aa615e6ffed79d6e816ae3a0a0eb16e7662ceb
+time="2026-12-17T05:52:40.837648653Z" level=info msg="shim disconnected" id=43ac49875d07c299a2c34bede9aa615e6ffed79d6e816ae3a0a0eb16e7662ceb namespace=moby
+time="2026-12-17T05:52:40.837675139Z" level=info msg="cleaning up after shim disconnected" id=43ac49875d07c299a2c34bede9aa615e6ffed79d6e816ae3a0a0eb16e7662ceb namespace=moby
+time="2026-12-17T05:52:40.837679215Z" level=info msg="cleaning up dead shim" id=43ac49875d07c299a2c34bede9aa615e6ffed79d6e816ae3a0a0eb16e7662ceb namespace=moby
+time="2026-12-17T05:52:40.837694324Z" level=info msg="received task-delete event from containerd" container=43ac49875d07c299a2c34bede9aa615e6ffed79d6e816ae3a0a0eb16e7662ceb module=libcontainerd namespace=moby topic=/tasks/delete type="*events.TaskDelete"
+time="2026-12-17T05:52:41.707529654Z" level=info msg="failed to read ipv6 net.ipv6.conf.<bridge>.accept_ra" bridge=br-1cd989710182 syspath=/proc/sys/net/ipv6/conf/br-1cd989710182/accept_ra
+time="2026-12-17T05:52:41.791029674Z" level=info msg="connecting to shim 25efcf6908efb265a6731bb0181335a62f2684d580a0ba9c5a2b651d2df02c81" address="unix:///run/containerd/s/18854f1c17d46a34036eacac7b2aec3c9143f3a9524229bd355177628d5946ad" namespace=moby protocol=ttrpc version=3
+time="2026-12-17T05:52:41.862077944Z" level=info msg="sbJoin: gwep4 ''->'e8b8b49dcce6', gwep6 ''->''" eid=e8b8b49dcce6 ep=k3d-banc-tools net=k3d-banc nid=1cd989710182
+time="2026-12-17T05:52:42.871334335Z" level=info msg="shim disconnected" id=25efcf6908efb265a6731bb0181335a62f2684d580a0ba9c5a2b651d2df02c81 namespace=moby
+time="2026-12-17T05:52:42.871364192Z" level=info msg="cleaning up after shim disconnected" id=25efcf6908efb265a6731bb0181335a62f2684d580a0ba9c5a2b651d2df02c81 namespace=moby
+time="2026-12-17T05:52:42.871367671Z" level=info msg="cleaning up dead shim" id=25efcf6908efb265a6731bb0181335a62f2684d580a0ba9c5a2b651d2df02c81 namespace=moby
+time="2026-12-17T05:52:42.871368623Z" level=info msg="received task-delete event from containerd" container=25efcf6908efb265a6731bb0181335a62f2684d580a0ba9c5a2b651d2df02c81 module=libcontainerd namespace=moby topic=/tasks/delete type="*events.TaskDelete"
+time="2026-12-17T05:52:43.020967578Z" level=info msg="connecting to shim 6c995e2157b19c48bd4cce52f23d0f91a46f704ead0d432e217ecfc4cbeb4746" address="unix:///run/containerd/s/bfa975f8ba2e8aef3f9b1e04e53281cd0e47ccfa14b8df0cba04f2b48adf3e4f" namespace=moby protocol=ttrpc version=3
+time="2026-12-17T05:52:43.087290217Z" level=info msg="sbJoin: gwep4 ''->'220e028ba4a5', gwep6 ''->''" eid=220e028ba4a5 ep=k3d-banc-server-0 net=k3d-banc nid=1cd989710182
+time="2026-12-17T05:52:48.808575925Z" level=info msg="connecting to shim 858efe9c61be900f4961747c673787c5aa8013665e27a7d37bc1f954d85d7efc" address="unix:///run/containerd/s/2b9af07baa05612bb38be686a48c26073d5c445450c85576d00ace5f60ebec00" namespace=moby protocol=ttrpc version=3
+time="2026-12-17T05:52:48.810230364Z" level=info msg="connecting to shim 71c13787c7f269fef438ec3dcc647644884fe9251eb39ba1653bfb9b1da44a06" address="unix:///run/containerd/s/9462ef124a6f80f53bb8514c88c2db3c5666e1806985dfe0a150cf4d80a6f5c7" namespace=moby protocol=ttrpc version=3
+time="2026-12-17T05:52:48.873329617Z" level=info msg="sbJoin: gwep4 ''->'558993f677f9', gwep6 ''->''" eid=558993f677f9 ep=k3d-banc-agent-1 net=k3d-banc nid=1cd989710182
+time="2026-12-17T05:52:48.878604975Z" level=info msg="sbJoin: gwep4 ''->'edda1bb334d2', gwep6 ''->''" eid=edda1bb334d2 ep=k3d-banc-agent-0 net=k3d-banc nid=1cd989710182
+time="2026-12-17T06:12:24.798081851Z" level=info msg="stopping restart-manager" container=858efe9c61be900f4961747c673787c5aa8013665e27a7d37bc1f954d85d7efc
+time="2026-12-17T06:12:24.902420231Z" level=info msg="received task-delete event from containerd" container=858efe9c61be900f4961747c673787c5aa8013665e27a7d37bc1f954d85d7efc module=libcontainerd namespace=moby topic=/tasks/delete type="*events.TaskDelete"
+time="2026-12-17T06:12:24.902563776Z" level=info msg="shim disconnected" id=858efe9c61be900f4961747c673787c5aa8013665e27a7d37bc1f954d85d7efc namespace=moby
+time="2026-12-17T06:12:24.902592533Z" level=info msg="cleaning up after shim disconnected" id=858efe9c61be900f4961747c673787c5aa8013665e27a7d37bc1f954d85d7efc namespace=moby
+time="2026-12-17T06:12:24.902598224Z" level=info msg="cleaning up dead shim" id=858efe9c61be900f4961747c673787c5aa8013665e27a7d37bc1f954d85d7efc namespace=moby
+time="2026-12-17T06:12:25.448500246Z" level=info msg="stopping restart-manager" container=71c13787c7f269fef438ec3dcc647644884fe9251eb39ba1653bfb9b1da44a06
+time="2026-12-17T06:12:25.596204961Z" level=info msg="received task-delete event from containerd" container=71c13787c7f269fef438ec3dcc647644884fe9251eb39ba1653bfb9b1da44a06 module=libcontainerd namespace=moby topic=/tasks/delete type="*events.TaskDelete"
+time="2026-12-17T06:12:25.596185198Z" level=info msg="shim disconnected" id=71c13787c7f269fef438ec3dcc647644884fe9251eb39ba1653bfb9b1da44a06 namespace=moby
+time="2026-12-17T06:12:25.596376187Z" level=info msg="cleaning up after shim disconnected" id=71c13787c7f269fef438ec3dcc647644884fe9251eb39ba1653bfb9b1da44a06 namespace=moby
+time="2026-12-17T06:12:25.596381318Z" level=info msg="cleaning up dead shim" id=71c13787c7f269fef438ec3dcc647644884fe9251eb39ba1653bfb9b1da44a06 namespace=moby
+time="2026-12-17T06:12:26.127970080Z" level=info msg="stopping restart-manager" container=6c995e2157b19c48bd4cce52f23d0f91a46f704ead0d432e217ecfc4cbeb4746
+time="2026-12-17T06:12:26.406912030Z" level=info msg="received task-delete event from containerd" container=6c995e2157b19c48bd4cce52f23d0f91a46f704ead0d432e217ecfc4cbeb4746 module=libcontainerd namespace=moby topic=/tasks/delete type="*events.TaskDelete"
+time="2026-12-17T06:12:26.408025210Z" level=info msg="shim disconnected" id=6c995e2157b19c48bd4cce52f23d0f91a46f704ead0d432e217ecfc4cbeb4746 namespace=moby
+time="2026-12-17T06:12:26.408082739Z" level=info msg="cleaning up after shim disconnected" id=6c995e2157b19c48bd4cce52f23d0f91a46f704ead0d432e217ecfc4cbeb4746 namespace=moby
+time="2026-12-17T06:12:26.408089009Z" level=info msg="cleaning up dead shim" id=6c995e2157b19c48bd4cce52f23d0f91a46f704ead0d432e217ecfc4cbeb4746 namespace=moby
+time="2026-12-17T06:12:27.154307809Z" level=info msg="failed to read ipv6 net.ipv6.conf.<bridge>.accept_ra" bridge=br-d519567d2d2d syspath=/proc/sys/net/ipv6/conf/br-d519567d2d2d/accept_ra
+time="2026-12-17T06:12:27.249219687Z" level=info msg="connecting to shim 735042f105d3bf947bfe1add7ca804626fe0ac069277f33b270c80391fbf1419" address="unix:///run/containerd/s/d31b2156d31a4967d053f8aadddc867ca922a3d045c2f5e768057b45cb624b25" namespace=moby protocol=ttrpc version=3
+time="2026-12-17T06:12:27.323482941Z" level=info msg="sbJoin: gwep4 ''->'2da9012bce43', gwep6 ''->''" eid=2da9012bce43 ep=k3d-banc-tools net=k3d-banc nid=d519567d2d2d
+time="2026-12-17T06:12:28.312306810Z" level=info msg="received task-delete event from containerd" container=735042f105d3bf947bfe1add7ca804626fe0ac069277f33b270c80391fbf1419 module=libcontainerd namespace=moby topic=/tasks/delete type="*events.TaskDelete"
+time="2026-12-17T06:12:28.312431692Z" level=info msg="shim disconnected" id=735042f105d3bf947bfe1add7ca804626fe0ac069277f33b270c80391fbf1419 namespace=moby
+time="2026-12-17T06:12:28.312461752Z" level=info msg="cleaning up after shim disconnected" id=735042f105d3bf947bfe1add7ca804626fe0ac069277f33b270c80391fbf1419 namespace=moby
+time="2026-12-17T06:12:28.312466561Z" level=info msg="cleaning up dead shim" id=735042f105d3bf947bfe1add7ca804626fe0ac069277f33b270c80391fbf1419 namespace=moby
+time="2026-12-17T06:12:28.468457133Z" level=info msg="connecting to shim 305525d99faec1cd7a24956aa8b5060b576a8931b0f5e9ac888f929a4327ec29" address="unix:///run/containerd/s/da26e325dc31c9e5ca8744c9e2b25407c8f26b8077eff3679f1d5576e2f8dd2d" namespace=moby protocol=ttrpc version=3
+time="2026-12-17T06:12:28.540529177Z" level=info msg="sbJoin: gwep4 ''->'fc632c1029db', gwep6 ''->''" eid=fc632c1029db ep=k3d-banc-server-0 net=k3d-banc nid=d519567d2d2d
+time="2026-12-17T06:12:32.150037928Z" level=info msg="connecting to shim d80db5c7d547e8ea29dd786050e9b524869bb5ff98ba01845d06312a8bdda578" address="unix:///run/containerd/s/31ec43d28bf3e7b5865f7c6f5e6b95a44ac83869b739d631609eec7a2751d4c4" namespace=moby protocol=ttrpc version=3
+time="2026-12-17T06:12:32.156057471Z" level=info msg="connecting to shim 8d67728d2840cd66678fea71ad46cb848017d8e97aaecc8ffe500d4136821376" address="unix:///run/containerd/s/a0ad9ab470793ffa0942a827743351be67b0c4aea65e783cc24e50da22d10f6a" namespace=moby protocol=ttrpc version=3
+time="2026-12-17T06:12:32.219062330Z" level=info msg="sbJoin: gwep4 ''->'7aa679e4d0e5', gwep6 ''->''" eid=7aa679e4d0e5 ep=k3d-banc-agent-1 net=k3d-banc nid=d519567d2d2d
+time="2026-12-17T06:12:32.228035918Z" level=info msg="sbJoin: gwep4 ''->'5ccd211e533e', gwep6 ''->''" eid=5ccd211e533e ep=k3d-banc-agent-0 net=k3d-banc nid=d519567d2d2d
+time="2026-12-17T06:45:18.082175232Z" level=info msg="stopping restart-manager" container=d80db5c7d547e8ea29dd786050e9b524869bb5ff98ba01845d06312a8bdda578
+time="2026-12-17T06:45:18.194000870Z" level=info msg="shim disconnected" id=d80db5c7d547e8ea29dd786050e9b524869bb5ff98ba01845d06312a8bdda578 namespace=moby
+time="2026-12-17T06:45:18.194011445Z" level=info msg="received task-delete event from containerd" container=d80db5c7d547e8ea29dd786050e9b524869bb5ff98ba01845d06312a8bdda578 module=libcontainerd namespace=moby topic=/tasks/delete type="*events.TaskDelete"
+time="2026-12-17T06:45:18.194050313Z" level=info msg="cleaning up after shim disconnected" id=d80db5c7d547e8ea29dd786050e9b524869bb5ff98ba01845d06312a8bdda578 namespace=moby
+time="2026-12-17T06:45:18.194063675Z" level=info msg="cleaning up dead shim" id=d80db5c7d547e8ea29dd786050e9b524869bb5ff98ba01845d06312a8bdda578 namespace=moby
+time="2026-12-17T06:45:18.714427088Z" level=info msg="stopping restart-manager" container=8d67728d2840cd66678fea71ad46cb848017d8e97aaecc8ffe500d4136821376
+time="2026-12-17T06:45:18.816712952Z" level=info msg="shim disconnected" id=8d67728d2840cd66678fea71ad46cb848017d8e97aaecc8ffe500d4136821376 namespace=moby
+time="2026-12-17T06:45:18.816753593Z" level=info msg="cleaning up after shim disconnected" id=8d67728d2840cd66678fea71ad46cb848017d8e97aaecc8ffe500d4136821376 namespace=moby
+time="2026-12-17T06:45:18.816789271Z" level=info msg="cleaning up dead shim" id=8d67728d2840cd66678fea71ad46cb848017d8e97aaecc8ffe500d4136821376 namespace=moby
+time="2026-12-17T06:45:18.816995761Z" level=info msg="received task-delete event from containerd" container=8d67728d2840cd66678fea71ad46cb848017d8e97aaecc8ffe500d4136821376 module=libcontainerd namespace=moby topic=/tasks/delete type="*events.TaskDelete"
+time="2026-12-17T06:45:19.350570482Z" level=info msg="stopping restart-manager" container=305525d99faec1cd7a24956aa8b5060b576a8931b0f5e9ac888f929a4327ec29
+time="2026-12-17T06:45:19.620615158Z" level=info msg="received task-delete event from containerd" container=305525d99faec1cd7a24956aa8b5060b576a8931b0f5e9ac888f929a4327ec29 module=libcontainerd namespace=moby topic=/tasks/delete type="*events.TaskDelete"
+time="2026-12-17T06:45:19.620754663Z" level=info msg="shim disconnected" id=305525d99faec1cd7a24956aa8b5060b576a8931b0f5e9ac888f929a4327ec29 namespace=moby
+time="2026-12-17T06:45:19.620782860Z" level=info msg="cleaning up after shim disconnected" id=305525d99faec1cd7a24956aa8b5060b576a8931b0f5e9ac888f929a4327ec29 namespace=moby
+time="2026-12-17T06:45:19.620787988Z" level=info msg="cleaning up dead shim" id=305525d99faec1cd7a24956aa8b5060b576a8931b0f5e9ac888f929a4327ec29 namespace=moby

@@ -1,0 +1,936 @@
+{
+  "passages": [
+    {
+      "passage": "P01-repos-e1",
+      "type": "repos",
+      "valide": true,
+      "trafic": {
+        "k3d-banc-agent-0": {
+          "kbits": 4.454,
+          "pic_minute_kbits": 6.781,
+          "par_port_octets": {
+            "p6443_in": 1090543,
+            "p6443_out": 562029,
+            "p10250_in": 40454,
+            "p10250_out": 311480,
+            "p8472_in": 0,
+            "p8472_out": 0,
+            "p51820_in": 0,
+            "p51820_out": 0
+          },
+          "tout_eth0_kbits": 4.454,
+          "duree_s": 3600.1
+        },
+        "k3d-banc-agent-1": {
+          "kbits": 5.39,
+          "pic_minute_kbits": 8.678,
+          "par_port_octets": {
+            "p6443_in": 1105866,
+            "p6443_out": 563916,
+            "p10250_in": 0,
+            "p10250_out": 0,
+            "p8472_in": 248800,
+            "p8472_out": 506942,
+            "p51820_in": 0,
+            "p51820_out": 0
+          },
+          "tout_eth0_kbits": 5.39,
+          "duree_s": 3600.1
+        }
+      },
+      "cout": {
+        "k3d-banc-agent-0": {
+          "cpu_vcpu": 0.0179,
+          "memoire_max_octets": 312946688,
+          "rss_max_octets": 122695680,
+          "duree_s": 1799.0
+        },
+        "k3d-banc-agent-1": {
+          "cpu_vcpu": 0.0208,
+          "memoire_max_octets": 485134336,
+          "rss_max_octets": 130404352,
+          "duree_s": 1799.0
+        }
+      },
+      "trafic_ok": true,
+      "cout_ok": true
+    },
+    {
+      "passage": "P02-coupure-120s-agent-0-e1",
+      "type": "coupure",
+      "valide": true,
+      "duree_coupure_s": 120,
+      "noeud_coupe": "k3d-banc-agent-0",
+      "edges": [
+        {
+          "noeud": "k3d-banc-agent-0",
+          "coupe": true,
+          "pods_uid": [
+            "d548ad94-5401-4b45-9110-bd062e1d0679"
+          ],
+          "redemarrages": 0,
+          "pods_supprimes": 0,
+          "ecart_max_s": 6.001,
+          "manquants": [],
+          "tailles_fausses": [],
+          "temoin_evince": false,
+          "temoin_eviction_s": null,
+          "ok": true
+        },
+        {
+          "noeud": "k3d-banc-agent-1",
+          "coupe": false,
+          "pods_uid": [
+            "0507e114-d4bf-4dcf-b831-b866789ea799"
+          ],
+          "redemarrages": 0,
+          "pods_supprimes": 0,
+          "ecart_max_s": 6.002,
+          "manquants": [],
+          "tailles_fausses": [],
+          "temoin_evince": false,
+          "temoin_eviction_s": null,
+          "ok": true
+        }
+      ],
+      "ok": true,
+      "trafic_apres_retablissement": {
+        "k3d-banc-agent-0": {
+          "kbits": 4.055,
+          "pic_minute_kbits": 7.096,
+          "par_port_octets": {
+            "p6443_in": 141300,
+            "p6443_out": 79838,
+            "p10250_in": 5895,
+            "p10250_out": 46696,
+            "p8472_in": 0,
+            "p8472_out": 0,
+            "p51820_in": 0,
+            "p51820_out": 0
+          },
+          "tout_eth0_kbits": 4.055,
+          "duree_s": 540.0
+        },
+        "k3d-banc-agent-1": {
+          "kbits": 5.161,
+          "pic_minute_kbits": 7.638,
+          "par_port_octets": {
+            "p6443_in": 154785,
+            "p6443_out": 82616,
+            "p10250_in": 0,
+            "p10250_out": 0,
+            "p8472_in": 37699,
+            "p8472_out": 73250,
+            "p51820_in": 0,
+            "p51820_out": 0
+          },
+          "tout_eth0_kbits": 5.161,
+          "duree_s": 540.0
+        }
+      },
+      "redemarrages_hors_edge": {}
+    },
+    {
+      "passage": "P03-coupure-900s-agent-0-e1",
+      "type": "coupure",
+      "valide": true,
+      "duree_coupure_s": 900,
+      "noeud_coupe": "k3d-banc-agent-0",
+      "edges": [
+        {
+          "noeud": "k3d-banc-agent-0",
+          "coupe": true,
+          "pods_uid": [
+            "2ac780e1-33f8-4d9b-b6c9-6d02b5c7d06b"
+          ],
+          "redemarrages": 0,
+          "pods_supprimes": 0,
+          "ecart_max_s": 6.001,
+          "manquants": [],
+          "tailles_fausses": [],
+          "temoin_evince": true,
+          "temoin_eviction_s": 349.9,
+          "ok": true
+        },
+        {
+          "noeud": "k3d-banc-agent-1",
+          "coupe": false,
+          "pods_uid": [
+            "e8290f93-d407-4797-9bd4-7d7af269e6ab"
+          ],
+          "redemarrages": 0,
+          "pods_supprimes": 0,
+          "ecart_max_s": 6.001,
+          "manquants": [],
+          "tailles_fausses": [],
+          "temoin_evince": false,
+          "temoin_eviction_s": null,
+          "ok": true
+        }
+      ],
+      "ok": true,
+      "trafic_apres_retablissement": {
+        "k3d-banc-agent-0": {
+          "kbits": 4.096,
+          "pic_minute_kbits": 7.057,
+          "par_port_octets": {
+            "p6443_in": 148080,
+            "p6443_out": 80404,
+            "p10250_in": 5721,
+            "p10250_out": 42296,
+            "p8472_in": 0,
+            "p8472_out": 0,
+            "p51820_in": 0,
+            "p51820_out": 0
+          },
+          "tout_eth0_kbits": 4.096,
+          "duree_s": 540.0
+        },
+        "k3d-banc-agent-1": {
+          "kbits": 4.415,
+          "pic_minute_kbits": 6.951,
+          "par_port_octets": {
+            "p6443_in": 162233,
+            "p6443_out": 83297,
+            "p10250_in": 5895,
+            "p10250_out": 46588,
+            "p8472_in": 0,
+            "p8472_out": 0,
+            "p51820_in": 0,
+            "p51820_out": 0
+          },
+          "tout_eth0_kbits": 4.415,
+          "duree_s": 540.0
+        }
+      },
+      "redemarrages_hors_edge": {}
+    },
+    {
+      "passage": "P04-coupure-120s-agent-1-e1",
+      "type": "coupure",
+      "valide": true,
+      "duree_coupure_s": 120,
+      "noeud_coupe": "k3d-banc-agent-1",
+      "edges": [
+        {
+          "noeud": "k3d-banc-agent-0",
+          "coupe": false,
+          "pods_uid": [
+            "8a37a167-b3cc-43e4-9f62-42f9bd960803"
+          ],
+          "redemarrages": 0,
+          "pods_supprimes": 0,
+          "ecart_max_s": 6.001,
+          "manquants": [],
+          "tailles_fausses": [],
+          "temoin_evince": false,
+          "temoin_eviction_s": null,
+          "ok": true
+        },
+        {
+          "noeud": "k3d-banc-agent-1",
+          "coupe": true,
+          "pods_uid": [
+            "f186b756-440c-4e81-b6c1-c88bc76d35fe"
+          ],
+          "redemarrages": 0,
+          "pods_supprimes": 0,
+          "ecart_max_s": 6.001,
+          "manquants": [],
+          "tailles_fausses": [],
+          "temoin_evince": false,
+          "temoin_eviction_s": null,
+          "ok": true
+        }
+      ],
+      "ok": true,
+      "trafic_apres_retablissement": {
+        "k3d-banc-agent-0": {
+          "kbits": 4.552,
+          "pic_minute_kbits": 7.375,
+          "par_port_octets": {
+            "p6443_in": 168541,
+            "p6443_out": 82398,
+            "p10250_in": 5895,
+            "p10250_out": 50445,
+            "p8472_in": 0,
+            "p8472_out": 0,
+            "p51820_in": 0,
+            "p51820_out": 0
+          },
+          "tout_eth0_kbits": 4.552,
+          "duree_s": 540.0
+        },
+        "k3d-banc-agent-1": {
+          "kbits": 5.374,
+          "pic_minute_kbits": 7.462,
+          "par_port_octets": {
+            "p6443_in": 170020,
+            "p6443_out": 82415,
+            "p10250_in": 0,
+            "p10250_out": 0,
+            "p8472_in": 37082,
+            "p8472_out": 73255,
+            "p51820_in": 0,
+            "p51820_out": 0
+          },
+          "tout_eth0_kbits": 5.374,
+          "duree_s": 540.0
+        }
+      },
+      "redemarrages_hors_edge": {}
+    },
+    {
+      "passage": "P05-coupure-900s-agent-1-e1",
+      "type": "coupure",
+      "valide": true,
+      "duree_coupure_s": 900,
+      "noeud_coupe": "k3d-banc-agent-1",
+      "edges": [
+        {
+          "noeud": "k3d-banc-agent-0",
+          "coupe": false,
+          "pods_uid": [
+            "3b7e965d-012b-454f-8205-38ac61176485"
+          ],
+          "redemarrages": 0,
+          "pods_supprimes": 0,
+          "ecart_max_s": 6.002,
+          "manquants": [],
+          "tailles_fausses": [],
+          "temoin_evince": false,
+          "temoin_eviction_s": null,
+          "ok": true
+        },
+        {
+          "noeud": "k3d-banc-agent-1",
+          "coupe": true,
+          "pods_uid": [
+            "72f6ae6f-1f61-4dd5-85a4-788659c458b2"
+          ],
+          "redemarrages": 0,
+          "pods_supprimes": 0,
+          "ecart_max_s": 6.006,
+          "manquants": [],
+          "tailles_fausses": [],
+          "temoin_evince": true,
+          "temoin_eviction_s": 349.9,
+          "ok": true
+        }
+      ],
+      "ok": true,
+      "trafic_apres_retablissement": {
+        "k3d-banc-agent-0": {
+          "kbits": 4.44,
+          "pic_minute_kbits": 6.05,
+          "par_port_octets": {
+            "p6443_in": 159098,
+            "p6443_out": 83888,
+            "p10250_in": 5895,
+            "p10250_out": 50816,
+            "p8472_in": 0,
+            "p8472_out": 0,
+            "p51820_in": 0,
+            "p51820_out": 0
+          },
+          "tout_eth0_kbits": 4.44,
+          "duree_s": 540.0
+        },
+        "k3d-banc-agent-1": {
+          "kbits": 3.991,
+          "pic_minute_kbits": 6.007,
+          "par_port_octets": {
+            "p6443_in": 141148,
+            "p6443_out": 80282,
+            "p10250_in": 5721,
+            "p10250_out": 42272,
+            "p8472_in": 0,
+            "p8472_out": 0,
+            "p51820_in": 0,
+            "p51820_out": 0
+          },
+          "tout_eth0_kbits": 3.991,
+          "duree_s": 540.0
+        }
+      },
+      "redemarrages_hors_edge": {}
+    },
+    {
+      "passage": "P06-repos-e1",
+      "type": "repos",
+      "valide": true,
+      "trafic": {
+        "k3d-banc-agent-0": {
+          "kbits": 5.314,
+          "pic_minute_kbits": 23.771,
+          "par_port_octets": {
+            "p6443_in": 1076708,
+            "p6443_out": 559509,
+            "p10250_in": 0,
+            "p10250_out": 0,
+            "p8472_in": 250145,
+            "p8472_out": 504813,
+            "p51820_in": 0,
+            "p51820_out": 0
+          },
+          "tout_eth0_kbits": 5.314,
+          "duree_s": 3600.1
+        },
+        "k3d-banc-agent-1": {
+          "kbits": 4.554,
+          "pic_minute_kbits": 7.747,
+          "par_port_octets": {
+            "p6443_in": 1105409,
+            "p6443_out": 566838,
+            "p10250_in": 40302,
+            "p10250_out": 336758,
+            "p8472_in": 0,
+            "p8472_out": 0,
+            "p51820_in": 0,
+            "p51820_out": 0
+          },
+          "tout_eth0_kbits": 4.554,
+          "duree_s": 3600.1
+        }
+      },
+      "cout": {
+        "k3d-banc-agent-0": {
+          "cpu_vcpu": 0.019,
+          "memoire_max_octets": 360968192,
+          "rss_max_octets": 124559360,
+          "duree_s": 1799.0
+        },
+        "k3d-banc-agent-1": {
+          "cpu_vcpu": 0.0195,
+          "memoire_max_octets": 432312320,
+          "rss_max_octets": 128978944,
+          "duree_s": 1799.0
+        }
+      },
+      "trafic_ok": true,
+      "cout_ok": true
+    },
+    {
+      "passage": "P07-coupure-120s-agent-0-e1",
+      "type": "coupure",
+      "valide": true,
+      "duree_coupure_s": 120,
+      "noeud_coupe": "k3d-banc-agent-0",
+      "edges": [
+        {
+          "noeud": "k3d-banc-agent-0",
+          "coupe": true,
+          "pods_uid": [
+            "69ea2f8e-f391-4119-94ec-91110f99544d"
+          ],
+          "redemarrages": 0,
+          "pods_supprimes": 0,
+          "ecart_max_s": 6.022,
+          "manquants": [],
+          "tailles_fausses": [],
+          "temoin_evince": false,
+          "temoin_eviction_s": null,
+          "ok": true
+        },
+        {
+          "noeud": "k3d-banc-agent-1",
+          "coupe": false,
+          "pods_uid": [
+            "c79dcfa5-1926-412e-bdf7-955e90c5d066"
+          ],
+          "redemarrages": 0,
+          "pods_supprimes": 0,
+          "ecart_max_s": 6.002,
+          "manquants": [],
+          "tailles_fausses": [],
+          "temoin_evince": false,
+          "temoin_eviction_s": null,
+          "ok": true
+        }
+      ],
+      "ok": true,
+      "trafic_apres_retablissement": {
+        "k3d-banc-agent-0": {
+          "kbits": 5.169,
+          "pic_minute_kbits": 7.462,
+          "par_port_octets": {
+            "p6443_in": 156126,
+            "p6443_out": 82760,
+            "p10250_in": 0,
+            "p10250_out": 0,
+            "p8472_in": 36826,
+            "p8472_out": 73183,
+            "p51820_in": 0,
+            "p51820_out": 0
+          },
+          "tout_eth0_kbits": 5.169,
+          "duree_s": 540.0
+        },
+        "k3d-banc-agent-1": {
+          "kbits": 4.106,
+          "pic_minute_kbits": 6.569,
+          "par_port_octets": {
+            "p6443_in": 141297,
+            "p6443_out": 79417,
+            "p10250_in": 5895,
+            "p10250_out": 50564,
+            "p8472_in": 0,
+            "p8472_out": 0,
+            "p51820_in": 0,
+            "p51820_out": 0
+          },
+          "tout_eth0_kbits": 4.106,
+          "duree_s": 540.0
+        }
+      },
+      "redemarrages_hors_edge": {}
+    },
+    {
+      "passage": "P08-coupure-900s-agent-0-e1",
+      "type": "coupure",
+      "valide": true,
+      "duree_coupure_s": 900,
+      "noeud_coupe": "k3d-banc-agent-0",
+      "edges": [
+        {
+          "noeud": "k3d-banc-agent-0",
+          "coupe": true,
+          "pods_uid": [
+            "e36328f8-68db-4c0b-8a79-7fcdbdbcd429"
+          ],
+          "redemarrages": 0,
+          "pods_supprimes": 0,
+          "ecart_max_s": 6.003,
+          "manquants": [],
+          "tailles_fausses": [],
+          "temoin_evince": true,
+          "temoin_eviction_s": 349.9,
+          "ok": true
+        },
+        {
+          "noeud": "k3d-banc-agent-1",
+          "coupe": false,
+          "pods_uid": [
+            "d723dd81-55fd-4aeb-8b54-7cfcf2804080"
+          ],
+          "redemarrages": 0,
+          "pods_supprimes": 0,
+          "ecart_max_s": 6.002,
+          "manquants": [],
+          "tailles_fausses": [],
+          "temoin_evince": false,
+          "temoin_eviction_s": null,
+          "ok": true
+        }
+      ],
+      "ok": true,
+      "trafic_apres_retablissement": {
+        "k3d-banc-agent-0": {
+          "kbits": 4.081,
+          "pic_minute_kbits": 6.201,
+          "par_port_octets": {
+            "p6443_in": 147513,
+            "p6443_out": 79961,
+            "p10250_in": 5860,
+            "p10250_out": 42111,
+            "p8472_in": 0,
+            "p8472_out": 0,
+            "p51820_in": 0,
+            "p51820_out": 0
+          },
+          "tout_eth0_kbits": 4.081,
+          "duree_s": 540.0
+        },
+        "k3d-banc-agent-1": {
+          "kbits": 5.443,
+          "pic_minute_kbits": 8.875,
+          "par_port_octets": {
+            "p6443_in": 166195,
+            "p6443_out": 87794,
+            "p10250_in": 0,
+            "p10250_out": 0,
+            "p8472_in": 38428,
+            "p8472_out": 75006,
+            "p51820_in": 0,
+            "p51820_out": 0
+          },
+          "tout_eth0_kbits": 5.443,
+          "duree_s": 540.0
+        }
+      },
+      "redemarrages_hors_edge": {}
+    },
+    {
+      "passage": "P09-coupure-120s-agent-1-e1",
+      "type": "coupure",
+      "valide": true,
+      "duree_coupure_s": 120,
+      "noeud_coupe": "k3d-banc-agent-1",
+      "edges": [
+        {
+          "noeud": "k3d-banc-agent-0",
+          "coupe": false,
+          "pods_uid": [
+            "2a564fed-d250-465a-9d2c-3dc66846d92e"
+          ],
+          "redemarrages": 0,
+          "pods_supprimes": 0,
+          "ecart_max_s": 6.004,
+          "manquants": [],
+          "tailles_fausses": [],
+          "temoin_evince": false,
+          "temoin_eviction_s": null,
+          "ok": true
+        },
+        {
+          "noeud": "k3d-banc-agent-1",
+          "coupe": true,
+          "pods_uid": [
+            "1281d9cb-c5f8-4676-ae99-8431876fe655"
+          ],
+          "redemarrages": 0,
+          "pods_supprimes": 0,
+          "ecart_max_s": 6.016,
+          "manquants": [],
+          "tailles_fausses": [],
+          "temoin_evince": false,
+          "temoin_eviction_s": null,
+          "ok": true
+        }
+      ],
+      "ok": true,
+      "trafic_apres_retablissement": {
+        "k3d-banc-agent-0": {
+          "kbits": 5.314,
+          "pic_minute_kbits": 7.122,
+          "par_port_octets": {
+            "p6443_in": 164584,
+            "p6443_out": 81418,
+            "p10250_in": 0,
+            "p10250_out": 0,
+            "p8472_in": 37266,
+            "p8472_out": 75417,
+            "p51820_in": 0,
+            "p51820_out": 0
+          },
+          "tout_eth0_kbits": 5.314,
+          "duree_s": 540.0
+        },
+        "k3d-banc-agent-1": {
+          "kbits": 4.6,
+          "pic_minute_kbits": 6.787,
+          "par_port_octets": {
+            "p6443_in": 172209,
+            "p6443_out": 82049,
+            "p10250_in": 5895,
+            "p10250_out": 50353,
+            "p8472_in": 0,
+            "p8472_out": 0,
+            "p51820_in": 0,
+            "p51820_out": 0
+          },
+          "tout_eth0_kbits": 4.6,
+          "duree_s": 540.0
+        }
+      },
+      "redemarrages_hors_edge": {}
+    },
+    {
+      "passage": "P10-coupure-900s-agent-1-e1",
+      "type": "coupure",
+      "valide": true,
+      "duree_coupure_s": 900,
+      "noeud_coupe": "k3d-banc-agent-1",
+      "edges": [
+        {
+          "noeud": "k3d-banc-agent-0",
+          "coupe": false,
+          "pods_uid": [
+            "9b021ff0-6f75-47b9-b10b-7232bf446432"
+          ],
+          "redemarrages": 0,
+          "pods_supprimes": 0,
+          "ecart_max_s": 6.001,
+          "manquants": [],
+          "tailles_fausses": [],
+          "temoin_evince": false,
+          "temoin_eviction_s": null,
+          "ok": true
+        },
+        {
+          "noeud": "k3d-banc-agent-1",
+          "coupe": true,
+          "pods_uid": [
+            "5624a7b8-647c-40cd-a1eb-7ecbc52bda64"
+          ],
+          "redemarrages": 0,
+          "pods_supprimes": 0,
+          "ecart_max_s": 6.004,
+          "manquants": [],
+          "tailles_fausses": [],
+          "temoin_evince": true,
+          "temoin_eviction_s": 359.9,
+          "ok": true
+        }
+      ],
+      "ok": true,
+      "trafic_apres_retablissement": {
+        "k3d-banc-agent-0": {
+          "kbits": 4.17,
+          "pic_minute_kbits": 6.288,
+          "par_port_octets": {
+            "p6443_in": 145455,
+            "p6443_out": 83829,
+            "p10250_in": 5895,
+            "p10250_out": 46298,
+            "p8472_in": 0,
+            "p8472_out": 0,
+            "p51820_in": 0,
+            "p51820_out": 0
+          },
+          "tout_eth0_kbits": 4.17,
+          "duree_s": 540.0
+        },
+        "k3d-banc-agent-1": {
+          "kbits": 3.995,
+          "pic_minute_kbits": 6.586,
+          "par_port_octets": {
+            "p6443_in": 141643,
+            "p6443_out": 79977,
+            "p10250_in": 5808,
+            "p10250_out": 42206,
+            "p8472_in": 0,
+            "p8472_out": 0,
+            "p51820_in": 0,
+            "p51820_out": 0
+          },
+          "tout_eth0_kbits": 3.995,
+          "duree_s": 540.0
+        }
+      },
+      "redemarrages_hors_edge": {}
+    },
+    {
+      "passage": "P11-repos-e1",
+      "type": "repos",
+      "valide": true,
+      "trafic": {
+        "k3d-banc-agent-0": {
+          "kbits": 4.441,
+          "pic_minute_kbits": 28.229,
+          "par_port_octets": {
+            "p6443_in": 1087447,
+            "p6443_out": 562026,
+            "p10250_in": 40509,
+            "p10250_out": 308382,
+            "p8472_in": 0,
+            "p8472_out": 0,
+            "p51820_in": 0,
+            "p51820_out": 0
+          },
+          "tout_eth0_kbits": 4.441,
+          "duree_s": 3600.1
+        },
+        "k3d-banc-agent-1": {
+          "kbits": 4.412,
+          "pic_minute_kbits": 7.587,
+          "par_port_octets": {
+            "p6443_in": 1069858,
+            "p6443_out": 563641,
+            "p10250_in": 40405,
+            "p10250_out": 311588,
+            "p8472_in": 0,
+            "p8472_out": 0,
+            "p51820_in": 0,
+            "p51820_out": 0
+          },
+          "tout_eth0_kbits": 4.412,
+          "duree_s": 3600.1
+        }
+      },
+      "cout": {
+        "k3d-banc-agent-0": {
+          "cpu_vcpu": 0.0182,
+          "memoire_max_octets": 353669120,
+          "rss_max_octets": 121376768,
+          "duree_s": 1799.0
+        },
+        "k3d-banc-agent-1": {
+          "cpu_vcpu": 0.0175,
+          "memoire_max_octets": 310644736,
+          "rss_max_octets": 122552320,
+          "duree_s": 1799.0
+        }
+      },
+      "trafic_ok": true,
+      "cout_ok": true
+    },
+    {
+      "passage": "P12-coupure-120s-agent-0-e1",
+      "type": "coupure",
+      "valide": true,
+      "duree_coupure_s": 120,
+      "noeud_coupe": "k3d-banc-agent-0",
+      "edges": [
+        {
+          "noeud": "k3d-banc-agent-0",
+          "coupe": true,
+          "pods_uid": [
+            "32d74b89-c7f9-4e0f-9c61-445423df6d07"
+          ],
+          "redemarrages": 0,
+          "pods_supprimes": 0,
+          "ecart_max_s": 6.001,
+          "manquants": [],
+          "tailles_fausses": [],
+          "temoin_evince": false,
+          "temoin_eviction_s": null,
+          "ok": true
+        },
+        {
+          "noeud": "k3d-banc-agent-1",
+          "coupe": false,
+          "pods_uid": [
+            "34ae746a-b5e1-433e-8fd6-142505dda6fb"
+          ],
+          "redemarrages": 0,
+          "pods_supprimes": 0,
+          "ecart_max_s": 6.003,
+          "manquants": [],
+          "tailles_fausses": [],
+          "temoin_evince": false,
+          "temoin_eviction_s": null,
+          "ok": true
+        }
+      ],
+      "ok": true,
+      "trafic_apres_retablissement": {
+        "k3d-banc-agent-0": {
+          "kbits": 5.017,
+          "pic_minute_kbits": 8.479,
+          "par_port_octets": {
+            "p6443_in": 147512,
+            "p6443_out": 81564,
+            "p10250_in": 0,
+            "p10250_out": 0,
+            "p8472_in": 36844,
+            "p8472_out": 72744,
+            "p51820_in": 0,
+            "p51820_out": 0
+          },
+          "tout_eth0_kbits": 5.017,
+          "duree_s": 540.0
+        },
+        "k3d-banc-agent-1": {
+          "kbits": 4.432,
+          "pic_minute_kbits": 6.761,
+          "par_port_octets": {
+            "p6443_in": 161886,
+            "p6443_out": 81053,
+            "p10250_in": 5895,
+            "p10250_out": 50315,
+            "p8472_in": 0,
+            "p8472_out": 0,
+            "p51820_in": 0,
+            "p51820_out": 0
+          },
+          "tout_eth0_kbits": 4.432,
+          "duree_s": 540.0
+        }
+      },
+      "redemarrages_hors_edge": {}
+    },
+    {
+      "passage": "P13-coupure-900s-agent-1-e1",
+      "type": "coupure",
+      "valide": true,
+      "duree_coupure_s": 900,
+      "noeud_coupe": "k3d-banc-agent-1",
+      "edges": [
+        {
+          "noeud": "k3d-banc-agent-0",
+          "coupe": false,
+          "pods_uid": [
+            "45fb0cb9-d619-45dc-a261-5007f1e70eda"
+          ],
+          "redemarrages": 0,
+          "pods_supprimes": 0,
+          "ecart_max_s": 6.003,
+          "manquants": [],
+          "tailles_fausses": [],
+          "temoin_evince": false,
+          "temoin_eviction_s": null,
+          "ok": true
+        },
+        {
+          "noeud": "k3d-banc-agent-1",
+          "coupe": true,
+          "pods_uid": [
+            "bce918dd-f5a1-4889-8f87-dd8f2ccfa90c"
+          ],
+          "redemarrages": 0,
+          "pods_supprimes": 0,
+          "ecart_max_s": 6.043,
+          "manquants": [],
+          "tailles_fausses": [],
+          "temoin_evince": true,
+          "temoin_eviction_s": 349.9,
+          "ok": true
+        }
+      ],
+      "ok": true,
+      "trafic_apres_retablissement": {
+        "k3d-banc-agent-0": {
+          "kbits": 5.028,
+          "pic_minute_kbits": 7.175,
+          "par_port_octets": {
+            "p6443_in": 143100,
+            "p6443_out": 82813,
+            "p10250_in": 0,
+            "p10250_out": 0,
+            "p8472_in": 36404,
+            "p8472_out": 77051,
+            "p51820_in": 0,
+            "p51820_out": 0
+          },
+          "tout_eth0_kbits": 5.028,
+          "duree_s": 540.0
+        },
+        "k3d-banc-agent-1": {
+          "kbits": 4.007,
+          "pic_minute_kbits": 6.719,
+          "par_port_octets": {
+            "p6443_in": 141687,
+            "p6443_out": 80684,
+            "p10250_in": 5912,
+            "p10250_out": 42212,
+            "p8472_in": 0,
+            "p8472_out": 0,
+            "p51820_in": 0,
+            "p51820_out": 0
+          },
+          "tout_eth0_kbits": 4.007,
+          "duree_s": 540.0
+        }
+      },
+      "redemarrages_hors_edge": {}
+    }
+  ],
+  "verdict": {
+    "passages_valides": {
+      "coupure_2min": 5,
+      "coupure_15min": 5,
+      "repos": 3
+    },
+    "complet": true,
+    "trafic_max_kbits": 5.39,
+    "cpu_max_vcpu": 0.0208,
+    "memoire_max_octets": 485134336,
+    "criteres": {
+      "coupures": true,
+      "trafic": true,
+      "cout": true
+    },
+    "k3s_retenu": true
+  }
+}

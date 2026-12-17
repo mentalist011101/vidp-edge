@@ -1,0 +1,44 @@
+# Charge témoin du banc k3s (P1, amendement B) : configuration mesurée, écrite avant la mesure.
+# Le ConfigMap « producteur » (producteur.py) est créé par banc.py.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: vidp-banc
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: producteur
+  namespace: vidp-banc
+spec:
+  selector:
+    matchLabels: {app: producteur}
+  template:
+    metadata:
+      labels: {app: producteur}
+    spec:
+      # Nœud désigné : seulement les Edge (étiquette posée par banc.py sur les agents).
+      nodeSelector:
+        vidp/role: edge
+      # Tolérances sans délai, écrites explicitement même si le DaemonSet les ajoute d'office (P1).
+      tolerations:
+        - {key: node.kubernetes.io/unreachable, operator: Exists, effect: NoExecute}
+        - {key: node.kubernetes.io/not-ready, operator: Exists, effect: NoExecute}
+      containers:
+        - name: producteur
+          image: python:3.12-alpine@sha256:bc21b0346f531d55bcf3759f1f03df668fa0f0ba6bb1f5fa50f395f9dd680ea7
+          imagePullPolicy: IfNotPresent
+          command: ["python", "-u", "/app/producteur.py"]
+          env:
+            - {name: DOSSIER, value: /data}
+            - {name: ROLE, value: edge}
+            - name: POD_UID
+              valueFrom: {fieldRef: {fieldPath: metadata.uid}}
+          volumeMounts:
+            - {name: app, mountPath: /app}
+            - {name: data, mountPath: /data}
+      volumes:
+        - name: app
+          configMap: {name: producteur}
+        - name: data
+          hostPath: {path: /var/lib/vidp-banc/edge, type: DirectoryOrCreate}
