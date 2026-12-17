@@ -63,7 +63,22 @@ Module d'envoi (S2-2) :
 | Backoff de l'élément : réponse non confirmée (5xx, 404…) → nouvel essai après 1 s, 2 s, 4 s… plafonné à 60 s | 1 s → 60 s |
 | Aléa de ±20 % sur chaque délai (deux Edge ne réessaient pas en même temps) | 20 % |
 
-Partage du débit direct / rattrapage : pas encore fait (en attente de décision).
+### Partage du débit direct / rattrapage (D4)
+
+Après une coupure, l'Edge a du retard à rattraper alors que de nouveaux segments continuent
+d'arriver. Sans règle, le retard passerait d'abord et le direct prendrait de plus en plus de
+retard ; à l'inverse, le retard ne se viderait jamais tant que le lien reste juste.
+
+| Règle | Réglage (défaut) |
+|---|---|
+| Un segment produit il y a plus de 12 s (deux segments) est du rattrapage, sinon du direct | 12 s |
+| Le rattrapage reçoit 30 % des octets envoyés sur une fenêtre glissante de 30 s, le direct le reste | `EDGE_PART_RATTRAPAGE` (0,3), 30 s |
+| Une file vide laisse tout le débit à l'autre : rien n'attend pour rien | — |
+| Vidéo et sous-titres passent avant, hors partage ; dans chaque file, 360p avant 480p, puis le plus ancien d'abord | — |
+
+Le partage décide de l'ordre de départ des envois ; il ne bride pas le débit lui-même. Avec
+plusieurs envois simultanés, la part de 30 % est donc approchée. Les valeurs sont des points de
+départ, à mesurer (S6). La colonne `flux` de la base note le flux de chaque élément envoyé.
 
 ## Buffer (S2-1)
 

@@ -29,7 +29,14 @@ Module d'envoi (S2-2) :
     à la fois jusqu'au premier succès ; l'élément n'est pas pénalisé ;
   * l'ÉLÉMENT : réponse HTTP non confirmée (5xx, 404…) → nouvel essai de cet élément après un délai
     qui double à chaque échec (plafond long : ne pas surcharger un Cloud en difficulté, D3).
-- Partage du débit direct / rattrapage (D4) : en attente de décision (pas encore fait).
+- Partage du débit direct / rattrapage (D4, décision de Luciano du 2026-12-17) : un segment
+  produit il y a plus de `seuil_rattrapage_s` (12 s, deux segments) est du rattrapage, les autres
+  du direct. Le rattrapage reçoit `part_rattrapage` (30 %) des octets envoyés sur une fenêtre
+  glissante de `fenetre_partage_s` (30 s), le direct le reste. La part est un plafond seulement
+  quand les deux files attendent : une file vide laisse tout le débit à l'autre (« work
+  conserving »). Vidéo et sous-titres passent avant, hors partage ; dans chaque file, 360p avant
+  480p, puis le plus ancien d'abord. Le partage choisit l'ordre de départ des envois, il ne
+  limite pas le débit lui-même : avec plusieurs envois simultanés, la part est approchée.
 """
 
 from __future__ import annotations
@@ -41,8 +48,10 @@ import logging
 import random
 import threading
 import time
+from collections import deque
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from pathlib import Path
 from urllib.parse import quote, urlsplit
 
@@ -81,12 +90,18 @@ class ConfigEnvoyeur:
     lien_plafond_s: float = 5.0
     alea: float = 0.2  # ±20 % sur chaque délai ; 0 pour des tests déterministes
     scrutation_s: float = 0.5  # attente quand il n'y a rien à envoyer
+    # Partage direct / rattrapage (D4) ; valeurs de départ, à mesurer (S6).
+    part_rattrapage: float = 0.3  # part des octets donnée au rattrapage quand tout attend
+    fenetre_partage_s: float = 30.0
+    seuil_rattrapage_s: float = 12.0  # âge au-delà duquel un segment est du rattrapage
 
     def __post_init__(self) -> None:
         if urlsplit(self.cloud_url).scheme not in ("http", "https"):
             raise ValueError(f"cloud_url invalide : {self.cloud_url!r}")
         if self.envois_simultanes < 1:
             raise ValueError("envois_simultanes doit valoir au moins 1")
+        if not 0.0 <= self.part_rattrapage <= 1.0:
+            raise ValueError("part_rattrapage doit être entre 0 et 1")
 
 
 def backoff(echecs: int, base_s: float, plafond_s: float, alea: float = 0.0) -> float:
@@ -95,6 +110,60 @@ def backoff(echecs: int, base_s: float, plafond_s: float, alea: float = 0.0) -> 
     if alea:
         delai *= random.uniform(1 - alea, 1 + alea)  # noqa: S311 (pas de la cryptographie)
     return delai
+
+
+HORS_PARTAGE, DIRECT, RATTRAPAGE = "hors_partage", "direct", "rattrapage"
+
+
+def _epoque(horodatage: str | None) -> float | None:
+    """« 2026-12-14T09:01:48.412Z » → secondes depuis 1970 (None si absent ou illisible)."""
+    if not horodatage:
+        return None
+    try:
+        return datetime.strptime(horodatage, "%Y-%m-%dT%H:%M:%S.%fZ").replace(
+            tzinfo=UTC).timestamp()
+    except ValueError:
+        return None
+
+
+@dataclass
+class Partage:
+    """Partage des octets entre direct et rattrapage sur une fenêtre glissante (D4)."""
+
+    part_rattrapage: float = 0.3
+    fenetre_s: float = 30.0
+    seuil_s: float = 12.0
+    _envois: deque[tuple[float, int, str]] = field(default_factory=deque)  # (instant, octets, flux)
+
+    def flux(self, type_: str, produit: str | None, maintenant: float) -> str:
+        """Vidéo et sous-titres : hors partage ; segment : direct ou rattrapage selon son âge."""
+        if type_ != "segment":
+            return HORS_PARTAGE
+        instant = _epoque(produit)
+        if instant is not None and maintenant - instant > self.seuil_s:
+            return RATTRAPAGE
+        return DIRECT
+
+    def octets(self, maintenant: float) -> dict[str, int]:
+        while self._envois and self._envois[0][0] <= maintenant - self.fenetre_s:
+            self._envois.popleft()
+        totaux = {DIRECT: 0, RATTRAPAGE: 0}
+        for _, n, flux in self._envois:
+            totaux[flux] += n
+        return totaux
+
+    def choisir(self, direct: bool, rattrapage: bool, maintenant: float) -> str | None:
+        """File servie au prochain envoi, parmi celles qui attendent (None si aucune)."""
+        if not (direct and rattrapage):
+            return DIRECT if direct else RATTRAPAGE if rattrapage else None
+        totaux = self.octets(maintenant)
+        envoyes = totaux[DIRECT] + totaux[RATTRAPAGE]
+        # Le rattrapage passe tant qu'il est sous sa part ; à égalité (fenêtre vide), le direct.
+        return RATTRAPAGE if totaux[RATTRAPAGE] < self.part_rattrapage * envoyes else DIRECT
+
+    def noter(self, flux: str, octets: int, maintenant: float) -> None:
+        if flux in (DIRECT, RATTRAPAGE):
+            self._envois.append((maintenant, octets, flux))
 
 
 @dataclass(frozen=True)
@@ -216,11 +285,35 @@ class Envoyeur:
         self._echecs_http: dict[str, int] = {}  # échecs consécutifs par élément
         self._echecs_lien = 0  # échecs consécutifs du lien
         self._lien_rouvert = 0.0  # instant (monotonic) où les envois peuvent reprendre
+        self.partage = Partage(cfg.part_rattrapage, cfg.fenetre_partage_s, cfg.seuil_rattrapage_s)
 
     def a_envoyer(self) -> list[str]:
         """Inscrit les nouveaux descripteurs ; renvoie ceux à envoyer maintenant, dans l'ordre."""
         self.buffer.inscrire_nouveaux()
         return self.buffer.prochains()
+
+    def choisir(self, places: int, exclus: set[str] | None = None) -> list[str]:
+        """Jusqu'à `places` éléments à lancer maintenant : vidéo et sous-titres d'abord, puis
+        direct et rattrapage selon le partage. Note les octets de chaque élément choisi."""
+        self.buffer.inscrire_nouveaux()
+        files: dict[str, deque] = {HORS_PARTAGE: deque(), DIRECT: deque(), RATTRAPAGE: deque()}
+        maintenant = time.time()
+        for r in self.buffer.candidats():
+            if not exclus or r["descripteur"] not in exclus:
+                files[self.partage.flux(r["type"], r["produit"], maintenant)].append(r)
+        choisis: list[str] = []
+        while len(choisis) < places:
+            instant = time.monotonic()
+            flux = (HORS_PARTAGE if files[HORS_PARTAGE] else
+                    self.partage.choisir(bool(files[DIRECT]), bool(files[RATTRAPAGE]), instant))
+            if flux is None:
+                break
+            r = files[flux].popleft()
+            self.partage.noter(flux, r["octets"] or 0, instant)
+            if flux != HORS_PARTAGE:
+                self.buffer.marquer_flux(r["descripteur"], flux)
+            choisis.append(r["descripteur"])
+        return choisis
 
     @property
     def lien_coupe(self) -> bool:
@@ -327,14 +420,9 @@ class Envoyeur:
         while True:
             places = self._places(len(en_cours))
             if places:
-                for nom in self.a_envoyer():
-                    if places == 0:
-                        break
-                    if nom in tentes:
-                        continue
+                for nom in self.choisir(places, tentes):
                     tentes.add(nom)
                     en_cours[pool.submit(self.traiter, nom)] = nom
-                    places -= 1
             if not en_cours:
                 return confirmes
             finis, _ = wait(en_cours, return_when=FIRST_COMPLETED)

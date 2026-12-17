@@ -156,7 +156,8 @@ def faux_cloud(etat: FauxCloud | None = None, hote: str = "127.0.0.1",
 
 
 def deposer(racine: Path, type_: str, numero: int | None = None,
-            variante: str | None = None, contenu: bytes | None = None) -> Descripteur:
+            variante: str | None = None, contenu: bytes | None = None,
+            produit: str = "2026-12-14T09:01:48.412Z") -> Descripteur:
     """Écrit un fichier factice et son descripteur dans a-envoyer/, comme B2 ou B3."""
     dossier = Path("videos") / VIDEO
     if type_ == "video":
@@ -180,7 +181,7 @@ def deposer(racine: Path, type_: str, numero: int | None = None,
         reprise=None if type_ == "video" else 0, fichier=fichier.as_posix(),
         octets=len(contenu), sha256=sha256(racine / fichier),
         debut_s=None if type_ == "video" else 6.0 * numero,
-        duree_s=None if type_ == "video" else 6.0, produit="2026-12-14T09:01:48.412Z",
+        duree_s=None if type_ == "video" else 6.0, produit=produit,
     )
     ecrire_json(racine / "a-envoyer" / d.nom_fichier(), d)
     return d

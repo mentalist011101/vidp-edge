@@ -43,7 +43,8 @@ def demarrer(settings: EdgeSettings, arret: threading.Event) -> list[threading.T
         # fils, pour qu'aucun producteur n'écrive pendant la vérification.
         envoyeur = Envoyeur(ConfigEnvoyeur(racine=settings.buffer_dir,
                                            cloud_url=settings.cloud_url,
-                                           envois_simultanes=settings.envois_simultanes))
+                                           envois_simultanes=settings.envois_simultanes,
+                                           part_rattrapage=settings.part_rattrapage))
         blocs["envoyeur"] = envoyeur.executer
     else:
         log.info("EDGE_ENVOYEUR=false : envoyeur non démarré")

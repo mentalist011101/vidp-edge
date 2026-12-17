@@ -8,12 +8,23 @@ dans envoye/ et rien n'est renvoyé après confirmation.
 from __future__ import annotations
 
 import threading
+import time
 from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
 
-from edge.envoyeur import ConfigEnvoyeur, Envoyeur, Reponse, backoff
+from common.timeutil import utc_now
+from edge.envoyeur import (
+    DIRECT,
+    HORS_PARTAGE,
+    RATTRAPAGE,
+    ConfigEnvoyeur,
+    Envoyeur,
+    Partage,
+    Reponse,
+    backoff,
+)
 from tests.outils_envoi import NODE, VIDEO, FauxCloud, chemin, deposer, deposer_tout, faux_cloud
 
 
@@ -329,3 +340,71 @@ def test_backoff_par_element(tmp_path: Path, cloud: tuple[FauxCloud, str]) -> No
     assert delais == [10, 20, 25]
     assert not e.lien_coupe  # une erreur HTTP prouve que le lien marche
 
+
+
+# --- Partage direct / rattrapage (S2-2, D4) -------------------------------------------------
+
+
+def test_partage_classe_par_age() -> None:
+    p = Partage(seuil_s=12.0)
+    maintenant = time.time()
+    recent, ancien = utc_now(), "2026-12-14T09:01:48.412Z"
+    assert p.flux("video", ancien, maintenant) == HORS_PARTAGE
+    assert p.flux("st", ancien, maintenant) == HORS_PARTAGE
+    assert p.flux("segment", recent, maintenant) == DIRECT
+    assert p.flux("segment", ancien, maintenant) == RATTRAPAGE
+    assert p.flux("segment", None, maintenant) == DIRECT  # âge inconnu : traité en direct
+
+
+def test_partage_une_file_vide_laisse_tout_a_l_autre() -> None:
+    p = Partage(part_rattrapage=0.3)
+    for _ in range(5):
+        p.noter(RATTRAPAGE, 1000, 0.0)
+    assert p.choisir(direct=False, rattrapage=True, maintenant=0.0) == RATTRAPAGE
+    assert p.choisir(direct=True, rattrapage=False, maintenant=0.0) == DIRECT
+    assert p.choisir(direct=False, rattrapage=False, maintenant=0.0) is None
+
+
+@pytest.mark.parametrize("taille_rattrapage", [100, 400])
+def test_partage_donne_30_pour_cent_des_octets_au_rattrapage(taille_rattrapage: int) -> None:
+    """Les deux files attendent toujours : 30 % des octets au rattrapage, quelles que soient
+    les tailles des éléments (le partage compte en octets, pas en requêtes)."""
+    p = Partage(part_rattrapage=0.3, fenetre_s=1e9)
+    taille = {DIRECT: 100, RATTRAPAGE: taille_rattrapage}
+    for _ in range(1000):
+        flux = p.choisir(direct=True, rattrapage=True, maintenant=0.0)
+        p.noter(flux, taille[flux], 0.0)
+    octets = p.octets(0.0)
+    assert 0.29 < octets[RATTRAPAGE] / (octets[DIRECT] + octets[RATTRAPAGE]) < 0.31
+
+
+def test_partage_fenetre_glissante() -> None:
+    p = Partage(fenetre_s=30.0)
+    p.noter(RATTRAPAGE, 1000, 0.0)
+    p.noter(DIRECT, 500, 20.0)
+    assert p.octets(29.0) == {DIRECT: 500, RATTRAPAGE: 1000}
+    assert p.octets(31.0) == {DIRECT: 500, RATTRAPAGE: 0}  # le premier envoi est sorti
+
+
+def test_envoi_partage_direct_et_rattrapage(tmp_path: Path) -> None:
+    """Retard accumulé (segments 0 à 4, anciens) et direct (5 à 9, récents) : le direct passe
+    d'abord et prend l'essentiel ; dans chaque file, 360p avant 480p, le plus ancien d'abord."""
+    deposer(tmp_path, "video")
+    for n in range(10):
+        produit = "2026-12-14T09:01:48.412Z" if n < 5 else utc_now()
+        for variante in ("360p", "480p"):
+            deposer(tmp_path, "segment", n, variante, produit=produit)
+    with faux_cloud(FauxCloud(panne_tous_les=0)) as (etat, url):
+        e = envoyeur(tmp_path, url, envois_simultanes=1)
+        vider(e)
+        ordre = [c for c, code in etat.journal if code == 201][1:]  # sans la vidéo
+        marques = sorted(e.buffer.ligne(f.name)["flux"]
+                         for f in (tmp_path / "envoye").glob("*p.json"))  # 360p et 480p
+    assert len(ordre) == 20
+    flux = ["rattrapage" if int(c.rsplit("/", 1)[1]) < 5 else "direct" for c in ordre]
+    assert flux[0] == "direct"
+    assert 2 <= flux[:10].count("rattrapage") <= 4  # environ 30 % tant que les deux attendent
+    for f in ("direct", "rattrapage"):
+        sous_ordre = [c.split("/")[-2:] for c, x in zip(ordre, flux, strict=True) if x == f]
+        assert sous_ordre == sorted(sous_ordre, key=lambda v: (v[0], int(v[1])))
+    assert marques == ["direct"] * 10 + ["rattrapage"] * 10  # flux noté dans la base
