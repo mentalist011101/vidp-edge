@@ -43,6 +43,7 @@ from common.contrat import IDENT, Descripteur, EtatDecoupeur, Reprise, VideoMeta
 from common.fichiers import ecrire_json, sha256
 from common.ids import EventId
 from common.timeutil import format_utc, utc_now
+from edge.buffer import nouvelles_videos_refusees
 
 log = logging.getLogger("edge.decoupeur")
 
@@ -61,6 +62,10 @@ FILES = ("a-envoyer", "a-transcrire", "envoye", "transcrit", "originaux")
 
 _EXTINF = re.compile(r"^#EXTINF:([0-9.]+)")
 _NUMERO = re.compile(r"_(\d+)\.(?:ts|wav)$")
+
+
+class VideoRefusee(Exception):
+    """Nouvelle vidéo refusée : l'espace des originaux est plein de morceaux protégés (D4)."""
 
 
 @dataclass(frozen=True)
@@ -241,6 +246,10 @@ class Decoupeur:
                 self.etat = EtatDecoupeur.model_validate_json((dossier / "etat.json").read_text())
                 log.info("reprise de la vidéo en cours", extra={"video": self.video.video})
                 return
+        if nouvelles_videos_refusees(self.cfg.racine):  # D4, S2-3 : refus visible
+            log.error("nouvelle vidéo refusée : espace des originaux plein de morceaux protégés",
+                      extra={"flux": self.cfg.flux})
+            raise VideoRefusee(self.cfg.flux)
         debut = datetime.now(UTC)
         self.video = VideoMeta(
             node=self.cfg.node, video=f"{self.cfg.flux}-{debut:%Y%m%d-%H%M%S}",
@@ -384,7 +393,10 @@ class Decoupeur:
                                                       "erreur": str(erreur)[:300]})
             return None
         if self.video is None:
-            self.ouvrir_video(audio)
+            try:
+                self.ouvrir_video(audio)
+            except VideoRefusee:
+                return None  # nouvel essai après l'attente croissante de `executer`
         for ancienne in self.etat.reprises:  # éléments terminés juste avant un arrêt brutal
             self.scruter(ancienne)
         reprise = self._nouvelle_reprise()

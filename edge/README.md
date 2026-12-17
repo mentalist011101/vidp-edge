@@ -25,6 +25,10 @@ Décisions : D1, D3, D4, D5, D7 (voir `docs/JOURNAL.md`). Contrat entre les bloc
 | `EDGE_TITRE` | `Caméra 1` | titre des vidéos du flux |
 | `EDGE_CLOUD_URL` | `http://cloud:8000` | adresse du Cloud pour l'envoyeur |
 | `EDGE_ENVOYEUR` | `true` | `false` : envoyeur non démarré |
+| `EDGE_ENVOIS_SIMULTANES` | `2` | envois simultanés vers le Cloud (S2-2) |
+| `EDGE_PART_RATTRAPAGE` | `0.3` | part des octets donnée au rattrapage (S2-2) |
+| `EDGE_PLAFOND_ENVOI_MO` | `256` | jauge des paliers : octets en attente d'envoi (S2-3) |
+| `EDGE_PLAFOND_ORIGINAUX_MO` | `4096` | espace des morceaux de l'original (S2-3) |
 | `EDGE_TRANSCRIPTEUR` | `true` | `false` : transcripteur arrêté |
 | `EDGE_WHISPER_MODELE` | `small` | modèle faster-whisper (D7) |
 | `EDGE_WHISPER_DOSSIER` | `/modeles` dans l'image | où le modèle est téléchargé et gardé (volume `whisper-modeles` en dev) |
@@ -98,11 +102,11 @@ départ, à mesurer (S6). La colonne `flux` de la base note le flux de chaque é
 
 ## Buffer (S2-1)
 
-`buffer.py` : les fichiers font foi pour le contenu (descripteurs et données, écrits par les producteurs en `.tmp` puis renommés), la base `buffer.sqlite3` (à la racine du volume) pour l'état. L'envoyeur est le seul à écrire dans la base : il y inscrit chaque nouveau descripteur, puis suit l'élément (`en_attente`, `confirme`, `refuse`, `perdu`, essais, prochain essai). Journal WAL et `synchronous=FULL`.
+`buffer.py` : les fichiers font foi pour le contenu (descripteurs et données, écrits par les producteurs en `.tmp` puis renommés), la base `buffer.sqlite3` (à la racine du volume) pour l'état. L'envoyeur est le seul à écrire dans la base : il y inscrit chaque nouveau descripteur, puis suit l'élément (`en_attente`, `differe` depuis S2-3, `confirme`, `refuse`, `perdu`, essais, prochain essai). Schéma version 2 depuis S2-3 (une base en version 1 est migrée à l'ouverture). Journal WAL et `synchronous=FULL`.
 
 Au démarrage, avant les autres blocs, la vérification remet fichiers et base en accord : descripteur `.tmp` complet publié (incomplet : compté perdu), élément confirmé encore dans `a-envoyer/` déplacé sans nouvel envoi, fichier absent ou empreinte fausse comptés perdus, descripteurs non inscrits inscrits.
 
-Pertes (produits − reçus une seule fois), par raison, dans la table `compteurs` : `fichier_absent`, `empreinte`, `refuse` (409, 422), `descripteur_absent`, `descripteur_illisible`, `descripteur_incomplet`. Rien n'est jeté : le descripteur d'un élément perdu reste dans `a-envoyer/`.
+Pertes (produits − reçus une seule fois), par raison, dans la table `compteurs` : `fichier_absent`, `empreinte`, `refuse` (409, 422), `descripteur_absent`, `descripteur_illisible`, `descripteur_incomplet`, et depuis S2-3 `original_absent`, `rattrapage_echoue`. Rien n'est jeté : le descripteur d'un élément perdu reste dans `a-envoyer/`.
 
 Lire l'état d'un Edge :
 
@@ -111,6 +115,41 @@ sqlite3 /data/buffer/buffer.sqlite3 "SELECT etat, count(*), sum(octets) FROM ele
 ```
 
 Tests : `pytest tests/test_buffer.py` (dont arrêts brutaux par `kill -9` à chaque étape).
+
+## Paliers de dégradation et originaux (S2-3)
+
+`paliers.py`, appelé par l'envoyeur au plus une fois par seconde. Principe de D4 : « ne pas produire ce qu'on ne pourra pas envoyer », mais rien n'est jeté.
+
+**Jauge** : octets en attente d'envoi, divisés par `EDGE_PLAFOND_ENVOI_MO`.
+
+| Palier | Entrée | Sortie | Ce qui part |
+|---|---|---|---|
+| 0 | — | — | tout |
+| 1 | jauge ≥ 50 % | jauge < 30 % | vidéo, sous-titres, 360p (le 480p est différé) |
+| 2 | jauge ≥ 80 % | jauge < 60 % | vidéo et sous-titres seulement (360p et 480p différés) |
+
+Le palier monte aussitôt. Il ne redescend qu'après au moins 60 s dans le palier, et sous le seuil de sortie (hystérésis : on n'oscille pas autour d'un seuil). Les segments en cours d'envoi ne sont jamais différés.
+
+**Segment différé** : il sort de la file d'envoi. Si des morceaux de l'original le couvrent entièrement, son fichier est supprimé ; sinon (mire, morceau pas encore publié), le fichier est gardé. Son descripteur reste dans `a-envoyer/`, donc le découpeur ne le republie pas.
+
+**Rattrapage, après la crise** : il commence quand le palier est revenu à 0 depuis au moins 60 s et que la jauge est sous 30 %. Les segments différés reviennent dans la file un par un, 360p avant 480p, le plus ancien d'abord :
+- tels quels si leur fichier est là ;
+- sinon réencodés depuis les morceaux de l'original, avec les mêmes réglages que le découpeur (un seul ffmpeg à la fois, dans un fil à part).
+
+Ils partent ensuite comme du rattrapage (partage de S2-2). Le rattrapage se met en pause dès que la jauge repasse 30 %. Un réencodage raté est réessayé 30 s plus tard ; après 5 échecs, le segment est compté perdu (`rattrapage_echoue`). Un segment différé qu'on ne peut plus refaire (ni fichier, ni original) est compté perdu (`original_absent`).
+
+Le plafond doit valoir au moins une dizaine de segments. Sinon, un seul segment remis dans la file ferait remonter le palier.
+
+**Originaux** : chaque morceau (file `originaux/`) est indexé dans la table `originaux`.
+- **Protection** : un morceau est protégé tant qu'un segment 360p ou 480p qui le chevauche n'est pas définitif (confirmé, refusé ou perdu).
+- **Suppression** : au-delà de `EDGE_PLAFOND_ORIGINAUX_MO`, les morceaux non protégés sont supprimés, les plus anciens d'abord, jusqu'à 90 % du plafond. Le descripteur reste.
+- **Refus visible** : s'il ne reste que des morceaux protégés au-dessus du plafond, les nouvelles vidéos sont refusées. Le journal l'indique en erreur, et le découpeur ne commence pas de nouvelle vidéo tant que dure le refus (il réessaie avec son attente croissante).
+
+État lisible à tout moment dans `etat-buffer.json` (racine du volume) : palier, jauge, éléments et octets en attente, segments différés, octets d'originaux, refus des nouvelles vidéos.
+
+Pas encore fait : les fichiers importés devraient ralentir leur lecture au lieu de changer de palier (D4). Il n'y a pas encore d'importation : les paliers s'appliquent aux vidéos en direct. ffmpeg continue de produire le 480p pendant les paliers, puisque changer ses sorties imposerait de le relancer : le palier économise le lien et la place du buffer, pas le CPU.
+
+Tests : `pytest tests/test_paliers.py` (avec ffmpeg : réencodage réel, et critère de fin de S2-3 : découpeur plus rapide que le lien, paliers, puis rattrapage depuis l'original, zéro perte).
 
 Tests : `pytest tests/test_envoyeur.py` (faux Cloud : 201, 200 au rejeu, 503 une fois sur trois).
 
