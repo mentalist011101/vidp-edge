@@ -95,7 +95,11 @@ def serveur_http(etat: FauxCloud, hote: str = "127.0.0.1", port: int = 0) -> Thr
         protocol_version = "HTTP/1.1"  # connexions gardées ouvertes, comme un vrai serveur
 
         def do_PUT(self) -> None:  # noqa: N802 (nom imposé par http.server)
-            corps = self.rfile.read(int(self.headers["Content-Length"]))
+            attendu = int(self.headers["Content-Length"])
+            corps = self.rfile.read(attendu)
+            if len(corps) < attendu:  # connexion perdue en cours d'envoi : rien n'est enregistré
+                self.close_connection = True
+                return
             with etat.verrou:
                 etat.en_cours += 1
                 etat.max_simultanes = max(etat.max_simultanes, etat.en_cours)
@@ -120,7 +124,7 @@ def serveur_http(etat: FauxCloud, hote: str = "127.0.0.1", port: int = 0) -> Thr
                 self._json(404, {"erreur": "inconnu"})
                 return
             with etat.verrou:
-                self._json(200, {"journal": etat.journal,
+                self._json(200, {"journal": etat.journal, "en_cours": etat.en_cours,
                                  "recus": {p: hashlib.sha256(c).hexdigest()
                                            for p, c in etat.recus.items()}})
 
@@ -209,8 +213,10 @@ def main() -> None:
     arguments.add_argument("--hote", default="127.0.0.1")
     arguments.add_argument("--port", type=int, default=8000)
     arguments.add_argument("--panne-tous-les", type=int, default=3)
+    arguments.add_argument("--latence-s", type=float, default=0.0)
     a = arguments.parse_args()
-    serveur_http(FauxCloud(panne_tous_les=a.panne_tous_les), a.hote, a.port).serve_forever()
+    etat = FauxCloud(panne_tous_les=a.panne_tous_les, latence_s=a.latence_s)
+    serveur_http(etat, a.hote, a.port).serve_forever()
 
 
 if __name__ == "__main__":
