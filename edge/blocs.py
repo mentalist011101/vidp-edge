@@ -42,7 +42,9 @@ def demarrer(settings: EdgeSettings, arret: threading.Event) -> list[threading.T
         # La construction vérifie le buffer (S2-1) : elle doit finir avant le démarrage des
         # fils, pour qu'aucun producteur n'écrive pendant la vérification.
         envoyeur = Envoyeur(ConfigEnvoyeur(racine=settings.buffer_dir,
-                                           cloud_url=settings.cloud_url))
+                                           cloud_url=settings.cloud_url,
+                                           envois_simultanes=settings.envois_simultanes,
+                                           part_rattrapage=settings.part_rattrapage))
         blocs["envoyeur"] = envoyeur.executer
     else:
         log.info("EDGE_ENVOYEUR=false : envoyeur non démarré")

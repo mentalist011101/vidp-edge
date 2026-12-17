@@ -1,8 +1,9 @@
-"""Envoyeur de l'Edge (B4, tâche S1-5) : envoyer au Cloud tout élément prêt, jusqu'à confirmation.
+"""Envoyeur de l'Edge (B4, S1-5 ; module d'envoi S2-2) : envoyer au Cloud tout élément prêt,
+jusqu'à confirmation.
 
-Entrée : les descripteurs de a-envoyer/ (docs/INTERFACES.md, section 5), déposés par le
-découpeur (vidéo, segments) et le transcripteur (sous-titres).
-Sortie : des PUT adressés par la clé vers l'API de réception du Cloud (F4, section 7).
+Entrée : le buffer (edge/buffer.py, S2-1), qui indexe les descripteurs de a-envoyer/ déposés par
+le découpeur (vidéo, segments) et le transcripteur (sous-titres).
+Sortie : des PUT adressés par la clé vers l'API de réception du Cloud (F4, docs/INTERFACES.md).
 
 Règles du contrat :
 - ordre d'envoi : vidéo, puis sous-titres (les plus récents d'abord, D4), puis 360p, puis 480p
@@ -12,15 +13,30 @@ Règles du contrat :
 - 409 ou 422 : erreur journalisée, pas de nouvel essai ; comptée comme perte « refuse » ;
 - tout le reste (404, 5xx, délai dépassé, Cloud injoignable) : nouvel essai plus tard.
 
-Le PUT est idempotent : si la confirmation se perd (coupure après la réception), le même PUT
-rejoué reçoit 200 « déjà reçu » et le descripteur part dans envoye/. Rien n'est perdu.
+Le PUT est idempotent : si la confirmation se perd, le même PUT rejoué reçoit 200 « déjà reçu ».
 
-État de chaque élément (en attente, confirmé, refusé, perdu ; essais, prochain essai) : dans le
-buffer SQLite (edge/buffer.py, S2-1), dont l'envoyeur est le seul écrivain. Le descripteur et le
-fichier font foi pour le contenu : ils sont relus et l'empreinte vérifiée avant chaque envoi.
-
-Encore simple : délai fixe entre deux essais, un envoi à la fois, une connexion neuve par
-requête. Backoff exponentiel, envois simultanés et partage du débit viennent en S2-2.
+Module d'envoi (S2-2) :
+- Envois simultanés limités (D4) : `envois_simultanes` fils d'envoi ne font que lire les fichiers
+  et parler HTTP. Le fil de l'envoyeur (coordinateur) choisit les éléments, et il est le SEUL à
+  écrire dans la base SQLite (décision S2-1) : les fils d'envoi lui rendent leurs résultats.
+- Délais courts (S0-2) : délai de connexion court, délai par opération réseau (et non pour toute
+  la requête : un gros segment sur un lien lent progresse, il n'est pas coupé).
+- Nouvelle connexion après une erreur (S0-2 : une connexion TCP qui a traversé une coupure met
+  ~2 s, voire bien plus après 2 min, à reprendre) ; sinon la connexion est réutilisée.
+- Deux backoffs exponentiels plafonnés, avec ±20 % d'aléa (deux Edge ne se synchronisent pas) :
+  * le LIEN : Cloud injoignable → plus aucun nouvel envoi pendant un délai qui double à chaque
+    échec (plafond court, pour reprendre vite au retour du lien), puis une seule requête « sonde »
+    à la fois jusqu'au premier succès ; l'élément n'est pas pénalisé ;
+  * l'ÉLÉMENT : réponse HTTP non confirmée (5xx, 404…) → nouvel essai de cet élément après un délai
+    qui double à chaque échec (plafond long : ne pas surcharger un Cloud en difficulté, D3).
+- Partage du débit direct / rattrapage (D4, décision de Luciano du 2026-12-17) : un segment
+  produit il y a plus de `seuil_rattrapage_s` (12 s, deux segments) est du rattrapage, les autres
+  du direct. Le rattrapage reçoit `part_rattrapage` (30 %) des octets envoyés sur une fenêtre
+  glissante de `fenetre_partage_s` (30 s), le direct le reste. La part est un plafond seulement
+  quand les deux files attendent : une file vide laisse tout le débit à l'autre (« work
+  conserving »). Vidéo et sous-titres passent avant, hors partage ; dans chaque file, 360p avant
+  480p, puis le plus ancien d'abord. Le partage choisit l'ordre de départ des envois, il ne
+  limite pas le débit lui-même : avec plusieurs envois simultanés, la part est approchée.
 """
 
 from __future__ import annotations
@@ -29,9 +45,13 @@ import hashlib
 import http.client
 import json
 import logging
+import random
 import threading
 import time
-from dataclasses import dataclass
+from collections import deque
+from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from pathlib import Path
 from urllib.parse import quote, urlsplit
 
@@ -59,13 +79,91 @@ REFUSE_HTTP = frozenset({409, 422})  # le Cloud ne changera pas d'avis : ne pas 
 class ConfigEnvoyeur:
     racine: Path  # EDGE_BUFFER_DIR
     cloud_url: str  # EDGE_CLOUD_URL, ex. http://cloud:8000
-    delai_requete_s: float = 10.0  # délai d'attente d'une opération réseau
-    delai_nouvel_essai_s: float = 2.0  # attente avant de réessayer un élément non confirmé
+    envois_simultanes: int = 2  # D4 : « 2 ou 3, à mesurer »
+    delai_connexion_s: float = 3.0  # établir la connexion TCP
+    delai_requete_s: float = 10.0  # chaque opération réseau ensuite (envoi d'un bloc, réponse)
+    # Backoff de l'élément (réponse HTTP non confirmée) : base × 2^(échecs − 1), plafonné.
+    essai_base_s: float = 1.0
+    essai_plafond_s: float = 60.0
+    # Backoff du lien (Cloud injoignable) : plafond court pour reprendre vite.
+    lien_base_s: float = 0.5
+    lien_plafond_s: float = 5.0
+    alea: float = 0.2  # ±20 % sur chaque délai ; 0 pour des tests déterministes
     scrutation_s: float = 0.5  # attente quand il n'y a rien à envoyer
+    # Partage direct / rattrapage (D4) ; valeurs de départ, à mesurer (S6).
+    part_rattrapage: float = 0.3  # part des octets donnée au rattrapage quand tout attend
+    fenetre_partage_s: float = 30.0
+    seuil_rattrapage_s: float = 12.0  # âge au-delà duquel un segment est du rattrapage
 
     def __post_init__(self) -> None:
         if urlsplit(self.cloud_url).scheme not in ("http", "https"):
             raise ValueError(f"cloud_url invalide : {self.cloud_url!r}")
+        if self.envois_simultanes < 1:
+            raise ValueError("envois_simultanes doit valoir au moins 1")
+        if not 0.0 <= self.part_rattrapage <= 1.0:
+            raise ValueError("part_rattrapage doit être entre 0 et 1")
+
+
+def backoff(echecs: int, base_s: float, plafond_s: float, alea: float = 0.0) -> float:
+    """Délai avant le prochain essai après `echecs` échecs consécutifs (≥ 1)."""
+    delai = min(plafond_s, base_s * 2 ** max(0, echecs - 1))
+    if alea:
+        delai *= random.uniform(1 - alea, 1 + alea)  # noqa: S311 (pas de la cryptographie)
+    return delai
+
+
+HORS_PARTAGE, DIRECT, RATTRAPAGE = "hors_partage", "direct", "rattrapage"
+
+
+def _epoque(horodatage: str | None) -> float | None:
+    """« 2026-12-14T09:01:48.412Z » → secondes depuis 1970 (None si absent ou illisible)."""
+    if not horodatage:
+        return None
+    try:
+        return datetime.strptime(horodatage, "%Y-%m-%dT%H:%M:%S.%fZ").replace(
+            tzinfo=UTC).timestamp()
+    except ValueError:
+        return None
+
+
+@dataclass
+class Partage:
+    """Partage des octets entre direct et rattrapage sur une fenêtre glissante (D4)."""
+
+    part_rattrapage: float = 0.3
+    fenetre_s: float = 30.0
+    seuil_s: float = 12.0
+    _envois: deque[tuple[float, int, str]] = field(default_factory=deque)  # (instant, octets, flux)
+
+    def flux(self, type_: str, produit: str | None, maintenant: float) -> str:
+        """Vidéo et sous-titres : hors partage ; segment : direct ou rattrapage selon son âge."""
+        if type_ != "segment":
+            return HORS_PARTAGE
+        instant = _epoque(produit)
+        if instant is not None and maintenant - instant > self.seuil_s:
+            return RATTRAPAGE
+        return DIRECT
+
+    def octets(self, maintenant: float) -> dict[str, int]:
+        while self._envois and self._envois[0][0] <= maintenant - self.fenetre_s:
+            self._envois.popleft()
+        totaux = {DIRECT: 0, RATTRAPAGE: 0}
+        for _, n, flux in self._envois:
+            totaux[flux] += n
+        return totaux
+
+    def choisir(self, direct: bool, rattrapage: bool, maintenant: float) -> str | None:
+        """File servie au prochain envoi, parmi celles qui attendent (None si aucune)."""
+        if not (direct and rattrapage):
+            return DIRECT if direct else RATTRAPAGE if rattrapage else None
+        totaux = self.octets(maintenant)
+        envoyes = totaux[DIRECT] + totaux[RATTRAPAGE]
+        # Le rattrapage passe tant qu'il est sous sa part ; à égalité (fenêtre vide), le direct.
+        return RATTRAPAGE if totaux[RATTRAPAGE] < self.part_rattrapage * envoyes else DIRECT
+
+    def noter(self, flux: str, octets: int, maintenant: float) -> None:
+        if flux in (DIRECT, RATTRAPAGE):
+            self._envois.append((maintenant, octets, flux))
 
 
 @dataclass(frozen=True)
@@ -101,6 +199,77 @@ class CloudInjoignable(Exception):
     """Erreur réseau : connexion refusée, délai dépassé, réponse coupée."""
 
 
+# --- Résultats rendus par les fils d'envoi au coordinateur ------------------------------------
+
+
+@dataclass(frozen=True)
+class Perdu:
+    raison: str
+    erreur: str | None = None
+
+
+@dataclass(frozen=True)
+class Reponse:
+    descripteur: Descripteur
+    code: int
+    corps: bytes
+    octets: int
+    duree_ms: float
+
+
+@dataclass(frozen=True)
+class Injoignable:
+    descripteur: Descripteur
+    erreur: str
+
+
+Resultat = Perdu | Reponse | Injoignable
+
+
+class Client:
+    """Connexions HTTP au Cloud : une par fil d'envoi, réutilisée, refaite après une erreur."""
+
+    def __init__(self, cfg: ConfigEnvoyeur) -> None:
+        url = urlsplit(cfg.cloud_url)
+        self.cfg = cfg
+        self._classe = (http.client.HTTPSConnection if url.scheme == "https"
+                        else http.client.HTTPConnection)
+        self._hote = url.hostname or ""
+        self._port = url.port
+        self._prefixe = url.path.rstrip("/")
+        self._local = threading.local()
+        self.connexions_ouvertes = 0  # nombre de connexions établies (pour les tests)
+
+    def _connexion(self) -> http.client.HTTPConnection:
+        connexion = getattr(self._local, "connexion", None)
+        if connexion is None:
+            connexion = self._classe(self._hote, self._port, timeout=self.cfg.delai_connexion_s)
+            connexion.connect()
+            connexion.sock.settimeout(self.cfg.delai_requete_s)  # délai par opération ensuite
+            self._local.connexion = connexion
+            self.connexions_ouvertes += 1
+        return connexion
+
+    def fermer(self) -> None:
+        connexion = getattr(self._local, "connexion", None)
+        if connexion is not None:
+            connexion.close()
+            self._local.connexion = None
+
+    def put(self, r: Requete) -> tuple[int, bytes]:
+        try:
+            connexion = self._connexion()
+            connexion.request("PUT", self._prefixe + r.chemin, body=r.corps, headers=r.entetes)
+            reponse = connexion.getresponse()
+            corps = reponse.read()
+        except (OSError, http.client.HTTPException) as e:  # TimeoutError est un OSError
+            self.fermer()  # nouvelle connexion au prochain essai (S0-2)
+            raise CloudInjoignable(f"{type(e).__name__}: {e}") from e
+        if reponse.will_close:
+            self.fermer()
+        return reponse.status, corps
+
+
 class Envoyeur:
     """Envoie au Cloud les éléments du buffer jusqu'à leur confirmation.
 
@@ -110,118 +279,168 @@ class Envoyeur:
 
     def __init__(self, cfg: ConfigEnvoyeur) -> None:
         self.cfg = cfg
-        url = urlsplit(cfg.cloud_url)
-        self._https = url.scheme == "https"
-        self._hote = url.hostname or ""
-        self._port = url.port
-        self._prefixe = url.path.rstrip("/")
+        self.client = Client(cfg)
         self.buffer = Buffer(cfg.racine)
         self.buffer.verifier()
+        self._echecs_http: dict[str, int] = {}  # échecs consécutifs par élément
+        self._echecs_lien = 0  # échecs consécutifs du lien
+        self._lien_rouvert = 0.0  # instant (monotonic) où les envois peuvent reprendre
+        self.partage = Partage(cfg.part_rattrapage, cfg.fenetre_partage_s, cfg.seuil_rattrapage_s)
 
     def a_envoyer(self) -> list[str]:
         """Inscrit les nouveaux descripteurs ; renvoie ceux à envoyer maintenant, dans l'ordre."""
         self.buffer.inscrire_nouveaux()
         return self.buffer.prochains()
 
-    # Envoi
+    def choisir(self, places: int, exclus: set[str] | None = None) -> list[str]:
+        """Jusqu'à `places` éléments à lancer maintenant : vidéo et sous-titres d'abord, puis
+        direct et rattrapage selon le partage. Note les octets de chaque élément choisi."""
+        self.buffer.inscrire_nouveaux()
+        files: dict[str, deque] = {HORS_PARTAGE: deque(), DIRECT: deque(), RATTRAPAGE: deque()}
+        maintenant = time.time()
+        for r in self.buffer.candidats():
+            if not exclus or r["descripteur"] not in exclus:
+                files[self.partage.flux(r["type"], r["produit"], maintenant)].append(r)
+        choisis: list[str] = []
+        while len(choisis) < places:
+            instant = time.monotonic()
+            flux = (HORS_PARTAGE if files[HORS_PARTAGE] else
+                    self.partage.choisir(bool(files[DIRECT]), bool(files[RATTRAPAGE]), instant))
+            if flux is None:
+                break
+            r = files[flux].popleft()
+            self.partage.noter(flux, r["octets"] or 0, instant)
+            if flux != HORS_PARTAGE:
+                self.buffer.marquer_flux(r["descripteur"], flux)
+            choisis.append(r["descripteur"])
+        return choisis
 
-    def _put(self, r: Requete) -> tuple[int, bytes]:
-        classe = http.client.HTTPSConnection if self._https else http.client.HTTPConnection
-        connexion = classe(self._hote, self._port, timeout=self.cfg.delai_requete_s)
-        try:
-            connexion.request("PUT", self._prefixe + r.chemin, body=r.corps, headers=r.entetes)
-            reponse = connexion.getresponse()
-            return reponse.status, reponse.read()
-        except (OSError, http.client.HTTPException) as e:  # TimeoutError est un OSError
-            raise CloudInjoignable(f"{type(e).__name__}: {e}") from e
-        finally:
-            connexion.close()
+    @property
+    def lien_coupe(self) -> bool:
+        """Vrai depuis un échec réseau jusqu'au premier succès."""
+        return self._echecs_lien > 0
 
-    def _preparer(self, nom: str) -> tuple[Descripteur, Requete] | None:
-        """Relit le descripteur et le fichier (ils font foi) ; None si l'élément est perdu."""
+    def attente_lien_s(self) -> float:
+        return max(0.0, self._lien_rouvert - time.monotonic())
+
+    # Travail d'un fil d'envoi : lecture des fichiers et HTTP, aucune écriture dans la base
+
+    def traiter(self, nom: str) -> Resultat:
         try:
             d = Descripteur.model_validate_json((self.cfg.racine / A_ENVOYER / nom).read_bytes())
         except FileNotFoundError:
-            return self._perdu(nom, DESCRIPTEUR_ABSENT)
+            return Perdu(DESCRIPTEUR_ABSENT)
         except (ValidationError, ValueError) as e:
-            return self._perdu(nom, DESCRIPTEUR_ILLISIBLE, str(e))
+            return Perdu(DESCRIPTEUR_ILLISIBLE, str(e))
         try:
             r = requete(d, self.cfg.racine)
         except FileNotFoundError:
-            return self._perdu(nom, FICHIER_ABSENT)
+            return Perdu(FICHIER_ABSENT)
         except (OSError, ValueError) as e:
-            return self._perdu(nom, FICHIER_ABSENT, str(e))
+            return Perdu(FICHIER_ABSENT, str(e))
         if hashlib.sha256(r.corps).hexdigest() != d.sha256:
-            return self._perdu(nom, EMPREINTE)
-        return d, r
-
-    def _perdu(self, nom: str, raison: str, erreur: str | None = None) -> None:
-        self.buffer.perdre(nom, raison, erreur)
-        log.error("élément perdu", extra={"event": cle_du_nom(nom), "raison": raison,
-                                          "erreur": erreur})
-        return None
-
-    def envoyer(self, nom: str) -> Descripteur | None:
-        """Envoie un élément ; renvoie son descripteur s'il est confirmé (et dans envoye/).
-
-        Lève CloudInjoignable si le Cloud ne répond pas : inutile d'essayer les suivants.
-        """
-        prepare = self._preparer(nom)
-        if prepare is None:
-            return None
-        d, r = prepare
-        champs = d.event_id().log_fields()
+            return Perdu(EMPREINTE)
         debut = time.monotonic()
         try:
-            code, corps = self._put(r)
+            code, corps = self.client.put(r)
         except CloudInjoignable as e:
-            self.buffer.reporter(nom, str(e), self.cfg.delai_nouvel_essai_s)
-            log.warning("cloud injoignable, nouvel essai plus tard",
-                        extra={**champs, "erreur": str(e)})
-            raise
-        duree_ms = round((time.monotonic() - debut) * 1000, 1)
-        details = {**champs, "http": code, "octets": len(r.corps), "duree_ms": duree_ms}
-        texte = corps[:500].decode(errors="replace")
+            return Injoignable(d, str(e))
+        return Reponse(d, code, corps, len(r.corps), round((time.monotonic() - debut) * 1000, 1))
+
+    # Coordinateur : seul écrivain de la base
+
+    def appliquer(self, nom: str, resultat: Resultat) -> Descripteur | None:
+        """Enregistre le résultat d'un envoi ; renvoie le descripteur s'il est confirmé."""
+        if isinstance(resultat, Perdu):
+            self.buffer.perdre(nom, resultat.raison, resultat.erreur)
+            log.error("élément perdu", extra={"event": cle_du_nom(nom),
+                                              "raison": resultat.raison,
+                                              "erreur": resultat.erreur})
+            return None
+        champs = resultat.descripteur.event_id().log_fields()
+        if isinstance(resultat, Injoignable):
+            self._echec_lien()
+            # L'élément n'y est pour rien : il repart dès que le lien rouvre.
+            self.buffer.reporter(nom, resultat.erreur, 0.0)
+            log.warning("cloud injoignable, envois suspendus",
+                        extra={**champs, "erreur": resultat.erreur,
+                               "echecs_lien": self._echecs_lien,
+                               "reprise_dans_s": round(self.attente_lien_s(), 2)})
+            return None
+        if self._echecs_lien:
+            log.info("lien rétabli", extra={"echecs_lien": self._echecs_lien})
+        self._echecs_lien = 0
+        code = resultat.code
+        details = {**champs, "http": code, "octets": resultat.octets,
+                   "duree_ms": resultat.duree_ms}
+        texte = resultat.corps[:500].decode(errors="replace")
         if code in CONFIRME:
             self.buffer.confirmer(nom)
-            log.info("élément confirmé", extra={**details, "statut": _statut(corps)})
-            return d
+            self._echecs_http.pop(nom, None)
+            log.info("élément confirmé", extra={**details, "statut": _statut(resultat.corps)})
+            return resultat.descripteur
         if code in REFUSE_HTTP:
-            # Le Cloud ne changera pas d'avis : perte de raison « refuse », sans nouvel essai.
             self.buffer.perdre(nom, REFUSE, f"HTTP {code} : {texte}")
+            self._echecs_http.pop(nom, None)
             log.error("élément refusé par le cloud, pas de nouvel essai",
                       extra={**details, "reponse": texte})
             return None
-        self.buffer.reporter(nom, f"HTTP {code} : {texte}", self.cfg.delai_nouvel_essai_s)
+        echecs = self._echecs_http.get(nom, 0) + 1
+        self._echecs_http[nom] = echecs
+        delai = backoff(echecs, self.cfg.essai_base_s, self.cfg.essai_plafond_s, self.cfg.alea)
+        self.buffer.reporter(nom, f"HTTP {code} : {texte}", delai)
         log.warning("élément non confirmé, nouvel essai plus tard",
-                    extra={**details, "reponse": texte})
+                    extra={**details, "reponse": texte, "echecs": echecs,
+                           "nouvel_essai_dans_s": round(delai, 2)})
         return None
 
-    def passe(self) -> int:
-        """Un parcours de la file ; renvoie le nombre d'éléments confirmés."""
+    def _echec_lien(self) -> None:
+        self._echecs_lien += 1
+        delai = backoff(self._echecs_lien, self.cfg.lien_base_s, self.cfg.lien_plafond_s,
+                        self.cfg.alea)
+        self._lien_rouvert = max(self._lien_rouvert, time.monotonic() + delai)
+
+    def _places(self, en_cours: int) -> int:
+        """Envois qu'on peut lancer maintenant : aucun si le lien est en attente, une sonde à la
+        fois tant qu'il n'a pas répondu, sinon jusqu'à la limite."""
+        if self.attente_lien_s() > 0:
+            return 0
+        limite = 1 if self.lien_coupe else self.cfg.envois_simultanes
+        return max(0, limite - en_cours)
+
+    def passe(self, pool: ThreadPoolExecutor | None = None) -> int:
+        """Envoie tout ce qui est prêt, chaque élément au plus une fois ; attend la fin des envois
+        lancés. Renvoie le nombre d'éléments confirmés."""
+        if pool is None:
+            with ThreadPoolExecutor(self.cfg.envois_simultanes, "envoi") as p:
+                return self.passe(p)
         confirmes = 0
-        relister = True
-        while relister:
-            relister = False
-            for nom in self.a_envoyer():
-                try:
-                    d = self.envoyer(nom)
-                except CloudInjoignable:
-                    return confirmes
-                if d is not None:
+        tentes: set[str] = set()
+        en_cours: dict[Future[Resultat], str] = {}
+        while True:
+            places = self._places(len(en_cours))
+            if places:
+                for nom in self.choisir(places, tentes):
+                    tentes.add(nom)
+                    en_cours[pool.submit(self.traiter, nom)] = nom
+            if not en_cours:
+                return confirmes
+            finis, _ = wait(en_cours, return_when=FIRST_COMPLETED)
+            for futur in finis:
+                nom = en_cours.pop(futur)
+                if self.appliquer(nom, futur.result()) is not None:
                     confirmes += 1
-                    if d.type == "video":
-                        relister = True  # ses éléments ne sont plus bloqués : les prendre
-                        break
-        return confirmes
 
     def executer(self, arret: threading.Event) -> None:
         """Boucle du fil d'exécution de l'envoyeur, jusqu'à ce que `arret` soit levé."""
-        log.info("envoyeur démarré", extra={"cloud_url": self.cfg.cloud_url})
+        log.info("envoyeur démarré", extra={"cloud_url": self.cfg.cloud_url,
+                                            "envois_simultanes": self.cfg.envois_simultanes})
         try:
-            while not arret.is_set():
-                if self.passe() == 0:
-                    arret.wait(self.cfg.scrutation_s)
+            with ThreadPoolExecutor(self.cfg.envois_simultanes, "envoi") as pool:
+                while not arret.is_set():
+                    if self.passe(pool) == 0:
+                        attente = self.attente_lien_s() or self.cfg.scrutation_s
+                        arret.wait(min(attente, self.cfg.scrutation_s * 4))
         finally:
             self.buffer.fermer()
 
