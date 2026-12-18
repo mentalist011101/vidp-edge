@@ -89,6 +89,10 @@ Tests : `pytest tests/test_ingestion.py`. Les fichiers de test sont fabriqués p
 
 Il lit les descripteurs `audio` de `a-transcrire/`, du plus ancien au plus récent. Pour chaque bloc : détection de voix (VAD Silero de faster-whisper), langue choisie entre `fr` et `en`, transcription faster-whisper `small` en int8 sur CPU (faisceau 1, VAD, `condition_on_previous_text=False`). Il écrit `videos/<video>/st/blk_NNNNNN.json` (schéma S, temps ramenés à la vidéo), dépose le descripteur `st` dans `a-envoyer/`, puis range le descripteur `audio` dans `transcrit/`. Un bloc sans voix est quand même envoyé, avec `voix` = `false` et aucun segment ; le modèle n'est chargé qu'au premier bloc qui contient de la voix.
 
+Le journal « bloc transcrit » dit pourquoi un bloc a, ou n'a pas, de texte (champs hors schéma S) : `parole_s` (parole trouvée par la VAD), `langue_detectee` et `proba_detectee`, `segments_bruts` (segments rendus par Whisper avant le retrait des textes vides), `rejets_compression` et `rejets_logprob` (passes de décodage refusées, chacune relancée à une température plus haute avec 5 hypothèses : le chemin coûteux), `fenetres_ecartees` (fenêtres jetées par le filtre « pas de parole » de faster-whisper : `no_speech_prob` > 0,6 et probabilité moyenne < -1), et, s'il y a des segments, `temperature_max`, `no_speech_max` et `logprob_min`. Ces compteurs viennent des messages de débogage de faster-whisper 1.2, qui ne sortent pas dans les journaux du service.
+
+Pas encore fait : le budget de 15 s par bloc de D7 (abandon du brouillon quand le WAN est disponible, garde-fou de retard cumulé).
+
 Après un arrêt, un bloc dont le descripteur `st` existe déjà (dans `a-envoyer/` ou `envoye/`) n'est pas retranscrit : le Cloud ne reçoit jamais deux versions différentes du même bloc.
 
 Tests : `pytest tests/test_transcripteur.py`. Ils utilisent un faux moteur, sauf pour la détection de voix sur un bloc silencieux ; le modèle `small` n'y est pas téléchargé.

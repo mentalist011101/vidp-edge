@@ -50,6 +50,8 @@ class Resultat:
     langue: str | None = None
     proba_langue: float | None = None
     segments: list[tuple[float, float, str, float]] = field(default_factory=list)
+    # Pour les journaux seulement (hors schéma S) : pourquoi un bloc a, ou n'a pas, de texte.
+    diagnostic: dict[str, object] = field(default_factory=dict, compare=False)
 
 
 class Moteur(Protocol):
@@ -71,6 +73,45 @@ def lire_wav(chemin: Path):
             raise ValueError(f"{chemin.name} : attendu WAV 16 kHz mono 16 bits")
         brut = f.readframes(f.getnframes())
     return np.frombuffer(brut, dtype="<i2").astype(np.float32) / 32768.0
+
+
+class _RelevesWhisper(logging.Handler):
+    """Compte les décisions que faster-whisper ne signale que dans son journal de débogage.
+
+    - rejets_compression / rejets_logprob : une passe de décodage refusée (texte trop répétitif,
+      ou probabilité moyenne sous -1) ; chaque refus relance le décodage à une température plus
+      haute, avec 5 hypothèses par passe (best_of) : c'est le chemin coûteux ;
+    - fenetres_ecartees : fenêtre de 30 s jetée par le filtre « pas de parole »
+      (no_speech_prob > 0,6 et probabilité moyenne < -1) ; son texte n'est jamais rendu.
+    """
+
+    def __init__(self) -> None:
+        super().__init__(logging.DEBUG)
+        self.compte = {"rejets_compression": 0, "rejets_logprob": 0, "fenetres_ecartees": 0}
+
+    def emit(self, record: logging.LogRecord) -> None:
+        modele = str(record.msg)
+        if modele.startswith("Compression ratio threshold is not met"):
+            self.compte["rejets_compression"] += 1
+        elif modele.startswith("Log probability threshold is not met"):
+            self.compte["rejets_logprob"] += 1
+        elif modele.startswith("No speech threshold is met"):
+            self.compte["fenetres_ecartees"] += 1
+
+    def __enter__(self) -> _RelevesWhisper:
+        journal = logging.getLogger("faster_whisper")
+        self._avant = (journal.level, journal.propagate)
+        # Le débogage reste local : rien n'en part vers les journaux du service.
+        journal.setLevel(logging.DEBUG)
+        journal.propagate = False
+        journal.addHandler(self)
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        journal = logging.getLogger("faster_whisper")
+        journal.removeHandler(self)
+        journal.setLevel(self._avant[0])
+        journal.propagate = self._avant[1]
 
 
 class MoteurWhisper:
@@ -101,21 +142,34 @@ class MoteurWhisper:
         from faster_whisper.vad import get_speech_timestamps
 
         audio = lire_wav(wav)
-        if len(audio) == 0 or not get_speech_timestamps(audio):
-            return Resultat(voix=False)
+        parole = get_speech_timestamps(audio) if len(audio) else []
+        parole_s = round(sum(p["end"] - p["start"] for p in parole) / 16000, 1)
+        if not parole:
+            return Resultat(voix=False, diagnostic={"parole_s": parole_s})
         whisper = self._modele()
-        _, _, probas = whisper.detect_language(audio, vad_filter=True)
-        par_langue = dict(probas)
-        langue = max(LANGUES, key=lambda code: par_langue.get(code, 0.0))
-        segments, _ = whisper.transcribe(
-            audio, language=langue, beam_size=1, vad_filter=True,
-            condition_on_previous_text=False,
-        )
-        textes = [(s.start, s.end, s.text.strip(), s.avg_logprob) for s in segments]
+        with _RelevesWhisper() as releves:
+            _, _, probas = whisper.detect_language(audio, vad_filter=True)
+            par_langue = dict(probas)
+            langue = max(LANGUES, key=lambda code: par_langue.get(code, 0.0))
+            segments, _ = whisper.transcribe(
+                audio, language=langue, beam_size=1, vad_filter=True,
+                condition_on_previous_text=False,
+            )
+            bruts = list(segments)  # le décodage a lieu ici (générateur paresseux)
+        textes = [(s.start, s.end, s.text.strip(), s.avg_logprob) for s in bruts]
+        diagnostic: dict[str, object] = {
+            "parole_s": parole_s, "langue_detectee": langue,
+            "proba_detectee": round(par_langue.get(langue, 0.0), 3),
+            "segments_bruts": len(bruts), **releves.compte,
+        }
+        if bruts:
+            diagnostic["temperature_max"] = max(s.temperature or 0.0 for s in bruts)
+            diagnostic["no_speech_max"] = round(max(s.no_speech_prob for s in bruts), 3)
+            diagnostic["logprob_min"] = round(min(s.avg_logprob for s in bruts), 3)
         return Resultat(
             voix=bool(textes), langue=langue,
             proba_langue=round(par_langue.get(langue, 0.0), 3),
-            segments=[t for t in textes if t[2]],
+            segments=[t for t in textes if t[2]], diagnostic=diagnostic,
         )
 
 
@@ -194,7 +248,7 @@ class Transcripteur:
         self._ranger(chemin)
         log.info("bloc transcrit", extra={
             **descripteur.event_id().log_fields(), "voix": st.voix, "langue": st.langue,
-            "segments": len(st.segments), "calcul_s": calcul_s,
+            "segments": len(st.segments), "calcul_s": calcul_s, **resultat.diagnostic,
         })
         return st
 
