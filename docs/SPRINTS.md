@@ -8,12 +8,14 @@ Répartition jusqu'au 2026-12-14 : **Luciano** ([mentalist011101](https://github
 
 **Répartition du 2026-12-15** : quatre agents de code travaillent en parallèle, chacun dans sa session cloud ; Luciano relit et fusionne toutes les PR.
 
+**Décisions du 2026-12-17** : S3-1 et S3-3 passent à l'agent D, et l'agent C reste en pause. **S1 n'est fini qu'avec le front React d'Ida** (B6) : la tranche de bout en bout est prouvée jusqu'à l'API de lecture F5, il manque la page web. Le banc k3s est confirmé sur une VM de 2 vCPU et 4 Go en S5-4.
+
 | Agent | Lot |
 |---|---|
 | A | B3 transcripteur (S1-3), B1 caméra simulée (S1-1), B7 cas de test (S1-7) |
 | B | B4 envoyeur (S1-5), buffer (S2-1) |
 | C | B5 réception Cloud (S1-4) |
-| D | Plateforme, intégration (tests de bout en bout, banc k3s S2-6), documents partagés (journal, plan, contrat d'interfaces) |
+| D | Plateforme, intégration (tests de bout en bout, banc k3s S2-6), documents partagés (journal, plan, contrat d'interfaces) ; **bloc Cloud S3-1 et S3-3** (décision du 2026-12-17, l'agent C restant en pause) |
 
 Les blocs non commencés de Serena, Douglas et Ida sont repris par les agents ; **Serena et Douglas relisent et présentent leurs blocs** (B1 et B4 pour Serena, B5 pour Douglas) ; **Ida garde le front React** (B6). Détail des blocs : [`INTERFACES.md`](INTERFACES.md), section 2.
 
@@ -75,9 +77,9 @@ Aucune nouvelle vidéo n'est enregistrée pour l'instant (décision du 2026-12-0
 
 | ID | Tâche | Responsable | Lien | Critère de fin |
 |---|---|---|---|---|
-| S3-1 | Workers Cloud + file PostgreSQL `SKIP LOCKED` avec durée limite ; mode Cloud-only ; envoi de segments bruts | Luciano | D5, D11 | Mode Cloud-only fonctionnel avec le même modèle que l'Edge |
+| S3-1 | Workers Cloud + file PostgreSQL `SKIP LOCKED` avec durée limite ; mode Cloud-only ; envoi de segments bruts | Agent D (après le débat #58) | D5, D11 | Mode Cloud-only fonctionnel avec le même modèle que l'Edge |
 | S3-2 | Politique adaptative : signaux, règles, hystérésis, déport d'un flux, retranscription des blocs douteux | Luciano | D5 | Décisions visibles et stables sous variation du débit |
-| S3-3 | Lecture pendant le traitement et bascule 360p/480p selon le résultat de S0-3 | Luciano | D1, D11 | Une vidéo en cours se lit depuis le début |
+| S3-3 | Lecture pendant le traitement et bascule 360p/480p selon le résultat de S0-3 | Agent D | D1, D11 | Une vidéo en cours se lit depuis le début |
 | S3-4 | Page web : retard affiché et transcription rafraîchis avec htmx | esmirida | D1, D11 | Le retard évolue en direct pendant une coupure simulée |
 
 ### Sprint 4 — Observabilité et énergie

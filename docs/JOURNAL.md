@@ -5,7 +5,7 @@ Sources : `projet/Projet_Cloud_Edge_dark_v4.pdf`, `projet/Projet Cloud (2).pdf` 
 
 Méthode : chaque choix structurant passe par un débat (options, arguments pour/contre, décision, raison). Rien n'est « décidé » tant que ce n'est pas écrit dans la section 5. Les notions sont expliquées au fil des débats. Exigences de Luciano : ne pas se contenter de la solution que tout le monde fera ; réfléchir aux cas limites ; regarder comment font les solutions existantes ; être robuste à la source des vidéos ; ne refuser une solution moderne éprouvée que si le gain de l'alternative est démontré par la mesure.
 
-Dernière mise à jour : 2026-12-17 (banc k3s S2-6 : k3s retenu selon la règle, confirmation sur VM à faire). Précédente : 2026-12-15 (répartition du travail entre quatre agents ; plan décalé). Séance 3 (2026-11-20) : toutes les décisions d'architecture prises ; D6 et le chiffrement de D9 tranchés par mesure ; D1 corrigé.
+Dernière mise à jour : 2026-12-18 (report des PR fusionnées du 15 au 18 décembre ; décisions de Luciano du 2026-12-17 ; débat #58 préparé). Précédente : 2026-12-17 (banc k3s S2-6 : k3s retenu selon la règle, confirmation sur VM à faire). Avant : 2026-12-15 (répartition du travail entre quatre agents ; plan décalé). Séance 3 (2026-11-20) : toutes les décisions d'architecture prises ; D6 et le chiffrement de D9 tranchés par mesure ; D1 corrigé.
 
 ---
 
@@ -214,6 +214,7 @@ Lecture : la qualité du modèle d'IA n'est notée nulle part. La note porte sur
 | D9 | Sécurité : identité des nœuds, secrets, chiffrement, images vérifiées | **clos** (chiffrement du disque Edge décidé par mesure) |
 | D11 | Pile du Cloud : base de données, stockage des vidéos, serveur web | **clos** |
 | D10 | Protocole expérimental : charge, durée, répétitions, statistiques | **clos** |
+| #58 | Déploiement du Cloud en pire cas : large-v3-turbo tient-il sur une VM de 4 Go ? | **en débat** (options et règle proposée sur l'issue #58 le 2026-12-18 ; décision de Luciano avant S3-1) |
 
 **Toutes les décisions d'architecture sont prises (2026-11-20).** Restent des choix tranchés par mesure : orchestrateur (D6), chiffrement du disque Edge (D9), tailles de modèle et seuils (D5, D7), bascule 360p/480p (D11).
 
@@ -252,6 +253,8 @@ Lecture : la qualité du modèle d'IA n'est notée nulle part. La note porte sur
 
 Limite assumée : changement de langue au milieu d'un bloc → langue dominante retenue.
 
+**Cas de test fabriqués (S1-7, PR #81, 2026-12-17)** : script `donnees/cas-test/fabriquer_cas_test.sh`. Les silences de 60 s sont **insérés** (la référence du WER ne change pas) ; bruit rose 10 dB sous le niveau moyen de la piste ; graine fixe et x264 à 4 fils, pour des empreintes reproductibles.
+
 ### D1 ter — Interface web (2026-11-18)
 
 | Point | Décision | Raison |
@@ -285,6 +288,9 @@ Limite assumée : changement de langue au milieu d'un bloc → langue dominante 
 | Échecs | Délai d'attente, nouvelles tentatives avec backoff exponentiel plafonné | Réessai immédiat | Ne pas surcharger un Cloud en difficulté |
 | Panne du Cloud | Traitée comme une coupure WAN | — | Indiscernables pour l'Edge |
 | Suivi web | Interrogation régulière par le navigateur ; coût à mesurer | Diffusion temps réel | Hors WAN bridé |
+| Envoyeur (S1-5, PR #77, 2026-12-15) | Fil d'exécution dans le conteneur de l'Edge ; client `http.client` de la bibliothèque standard, sans dépendance. Un élément refusé (409, 422) n'est pas retenté. **Pas de dossier `rejete/`** : l'état « refusé » est porté par l'index SQLite depuis S2-1 (PR #80) et le descripteur reste dans `a-envoyer/` | Dossier `rejete/` | Le découpeur republierait un élément sorti de ses files (`FILES` dans `edge/decoupeur.py`) |
+| Valeurs de départ (S2-2, PR #95, 2026-12-17) | 2 envois simultanés ; délais de 3 s (connexion) et de 10 s (par opération) ; backoff du lien de 0,5 à 5 s, backoff de l'élément de 1 à 60 s, aléa de ±20 %. **Valeurs de départ, à mesurer en S6.** Retour du lien détecté au pire en ≈ 8 s (3 s + 5 s) : observation, pas une mesure | — | Points de départ raisonnables avant la mesure (D10) |
+| Arrêt brutal et envois simultanés (PR #95) | Après un `kill -9`, chaque fil d'envoi peut rejouer au plus un élément ; il n'est reçu qu'une fois grâce à l'idempotence (200 « déjà reçu ») | — | Conséquence de D3 (identifiant par envoi) |
 
 ### D4 — Buffer (2026-11-18)
 
@@ -298,6 +304,7 @@ Limite assumée : changement de langue au milieu d'un bloc → langue dominante 
 | Volume | Espace dédié avec plafond | Disque principal | Un buffer plein ne doit pas faire planter la machine |
 | Ordre : sous-titres | Le plus récent d'abord | — | Page vite à jour |
 | Ordre : vidéo | Priorité au direct, part fixe (ex. 30 %) au rattrapage | Récent d'abord pur | Lecture depuis le début ; éviter la famine |
+| Partage direct / rattrapage (2026-12-17, décision de Luciano, PR #95) | Un segment produit il y a **plus de 12 s** est du rattrapage. Le rattrapage reçoit **30 % des octets** sur une fenêtre glissante de **30 s** ; une file vide laisse tout le débit à l'autre. Vidéo (métadonnées) et sous-titres passent hors partage ; dans chaque file, 360p avant 480p, le plus ancien d'abord. **Limite** : le partage choisit l'ordre de départ des envois, il ne bride pas le débit ; avec plusieurs envois simultanés, la part est approchée | Rattrapage défini par l'événement de coupure, ou par la position dans la file ; partage compté en requêtes | Détail des options dans la PR #95 |
 
 Ordres de grandeur (hypothèses : 360p ≈ 0,8 Mbit/s, 480p ≈ 1,5 Mbit/s) : coupure de 2 min ≈ 35 Mo ; rattrapage ≈ 100 s à 5 Mbit/s, ≈ 36 s à 10 Mbit/s ; lien < 2,3 Mbit/s → buffer qui grossit sans fin.
 
@@ -313,6 +320,12 @@ Ordres de grandeur (hypothèses : 360p ≈ 0,8 Mbit/s, 480p ≈ 1,5 Mbit/s) : co
 | Redémarrage | Vérifier existence et empreinte de chaque segment ; pertes comptées dans une métrique | Reprise aveugle | Prouver le zéro perte (leçon NATS) |
 | Déduplication côté Cloud | Identifiants gardés sans limite de temps, contrainte d'unicité | Fenêtre de temps | La fenêtre par défaut de NATS (2 min) égale notre coupure |
 | Envois simultanés | Nombre limité (ex. 2 ou 3, à mesurer) | Sans limite | Sur un lien lent, trop d'envois en parallèle finissent tous en retard |
+| Index (S2-1, 2026-12-15, décision de Luciano, option A, PR #80) | Fichiers + index SQLite **tenu par l'envoyeur seul** : les fichiers sont le contenu, la base est l'état. Contrat (section 5 d'INTERFACES.md) inchangé | Option B : SQLite comme file partagée par tous les blocs | B changeait le contrat et le code des producteurs, et mettait plusieurs écrivains sur la base |
+| Durabilité (PR #80) | `synchronous=FULL` par défaut, journal WAL ; réglage à mesurer dans un spike | — | Point de départ sûr avant la mesure |
+| Pertes (PR #80) | Comptées **par raison** dans la table `compteurs` (`pertes.<raison>`) ; un élément refusé (409, 422) est une perte de raison `refuse`. Métrique Prometheus des pertes reportée à S4-1 | — | Définition du protocole : pertes = produits − reçus (D10) |
+| Risque résiduel (PR #80, #96) | Pas de `fsync` du dossier après un renommage (`common/fichiers.py`) : un arrêt brutal est couvert, une coupure de courant ne l'est pas complètement | — | Déclaré, non traité à ce jour |
+| Risque signalé par #96 (découpeur) | Un segment terminé avant un arrêt brutal, sans descripteur écrit, serait perdu sans être compté. **Vérifié le 2026-12-18** : le découpeur réexamine les listes de ffmpeg de toutes les reprises précédentes avant d'en ouvrir une (`edge/decoupeur.py`, depuis #9). Reste le cas d'un segment fini mais pas encore inscrit dans la liste de ffmpeg : à vérifier par l'agent B | — | Risque plus étroit que signalé |
+| Plafond du buffer | Comportement au plafond **à trancher avec S2-3** | — | — |
 
 **Conservation des originaux**
 
@@ -322,6 +335,8 @@ Ordres de grandeur (hypothèses : 360p ≈ 0,8 Mbit/s, 480p ≈ 1,5 Mbit/s) : co
 | Suppression | Ensuite supprimable, les plus anciens d'abord quand l'espace atteint son plafond | Espace disque |
 | Cas limite | Espace des originaux protégés plein : refuser les nouvelles vidéos et l'afficher | Perte visible plutôt que silencieuse. Risque résiduel |
 | Descripteur (2026-12-16) | Décision de Luciano (option 1 de l'agent A, #87) : un descripteur par morceau d'original (`type` = `original`), déposé dans la file `originaux/`, **jamais envoyé** (comme l'audio) ; morceaux numérotés sans retour en arrière par le compteur `prochain_original` de `etat.json`. Détail : [INTERFACES.md](INTERFACES.md), section 5 | Le buffer (S2-3) sait quels morceaux protéger, puis supprimer, sans relire les listes de ffmpeg |
+| 4e sortie (2026-12-16, décision de Luciano, option A, PR #86) | L'original est la **4e sortie du ffmpeg unique**, recopiée **sans réencodage**, en morceaux d'environ 6 s par reprise, avec une liste CSV de bornes. **Limites** : bornes différentes de celles des segments (même horloge) ; une panne de l'original n'arrête pas le direct (ffmpeg 6.1) mais n'est signalée qu'à la relance ; ffmpeg 5.1 de l'image non vérifié. Option écartée : enregistrement séparé (deuxième connexion à la caméra, alignement par l'horloge de la machine) | Une seule lecture de la caméra, même horloge que le direct |
+| Compteurs (2026-12-16, #89, PR #91) | `prochain_segment`, `prochain_bloc` et `prochain_original` avancent d'après les listes de ffmpeg, même pour un élément déjà publié ; un élément dont le fichier a été supprimé par le buffer n'est jamais republié | Pas de numéro réutilisé après un arrêt brutal |
 
 ### D5 — Politique hybride adaptative (2026-11-18)
 
@@ -352,6 +367,7 @@ Ordres de grandeur (hypothèses : 360p ≈ 0,8 Mbit/s, 480p ≈ 1,5 Mbit/s) : co
 | Transcodage | Une commande ffmpeg, un décodage, deux sorties (360p, 480p). **Complété par S1-a (2026-12-08)** : trois sorties (360p, 480p et audio 16 kHz mono en blocs de 30 s), toujours un seul décodage ; image clé toutes les 2 s (en temps) ; débit plafonné ; préréglage choisi par mesure. **S0-4 (2026-12-01) : `veryfast`**, CRF 23 plafonné à 800 kbit/s (360p) et 1 500 kbit/s (480p) en vidéo, segments MPEG-TS de 6 s. Attention : une source de téléphone HEVC 1080p à 30 i/s ne se transcode pas en temps réel sur 2 cœurs (décodage seul : 61 s de CPU par minute) ; point à débattre pour l'ingestion. **Traité par S1-a** : en direct, la caméra émet du H.264 ≤ 720p (C6 converti une fois, à l'avance) ; un fichier importé n'a pas d'exigence de temps réel | Deux commandes ; qualité constante sans plafond | Éviter le double décodage ; segments réguliers ; débit prévisible |
 | API externes | Pas dans le pipeline ; Groq éventuellement pour produire des références hors ligne | Groq / Azure / Google dans le pipeline | Indisponible pendant la coupure ; énergie non mesurable ; données sensibles ; limites de requêtes ; dépendance en démo |
 | Ingestion | `ffprobe` puis normalisation : résolutions ≤ source ; petit côté à 360/480 ; rotation appliquée ; images/s variables gérées, plafond 30 ; audio 16 kHz mono, piste par défaut ; fichiers illisibles en quarantaine, comptés | Supposer un format de source | Robustesse à la source |
+| Ingestion : mise en œuvre (2026-12-17, #8, PR #100) | Format interne identique à celui de la caméra simulée : H.264 ≤ 720p, ≤ 30 i/s fixes, image clé toutes les 2 s, AAC 48 kHz stéréo, CRF 18. Fichier déposé gardé intact. Quarantaine par raison (`illisible`, `sans-image`, `doublon`, `echec-normalisation`, `delai-depasse`), comptée dans `bilan.json`. Fichier en partie abîmé accepté et marqué incomplet. Volume des imports séparé du buffer | — | Un seul format en aval de l'ingestion ; rien de perdu en silence |
 | Vidéos de test | Enregistrées par nous à partir d'un texte écrit, conditions variées ; plus des vidéos libres de formats variés | Vidéos tierces seules | Référence exacte pour le WER ; matrice de test présentable |
 
 #### D7 — Révision adoptée (2026-12-04)
@@ -423,6 +439,7 @@ Limites, à garder en tête :
 | Services | Écrits **indépendants de l'orchestrateur** : configuration par variables d'environnement, point `/healthz`, journaux sur la sortie standard, état (buffer, originaux) dans des volumes | Code lié à un orchestrateur | Basculer ne coûte que des fichiers de déploiement ; on peut implémenter sans avoir tranché |
 | Images | Construites par GitHub Actions, stockées sur le registre GitHub (GHCR), étiquetées par version de code (jamais `latest`) | Construction sur les machines à la démo | Redéploiement rapide et reproductible |
 | Modèles | Inclus dans les images | Téléchargement au démarrage | Démo indépendante de Hugging Face ; reproductibilité |
+| Modèles : écart corrigé (2026-12-17, décision de Luciano) | Le transcripteur de l'Edge téléchargeait le modèle small depuis Hugging Face au premier bloc avec voix, ce qui contredit la ligne ci-dessus et D12 (pas d'Internet à la démo). **Le modèle est inclus dans l'image de l'Edge dès maintenant**, par l'agent A | Garder le téléchargement au démarrage | Décision déjà prise (D6, D12) ; seule la mise en œuvre s'en écartait |
 | Découpage | Une image par rôle (traitement Edge avec petit modèle, API Cloud, traitement Cloud avec gros modèle, web) | Image unique | L'Edge ne télécharge pas le gros modèle |
 | Plan B | Ansible peut copier les images exportées depuis notre ordinateur | Registre seul | Débit Internet de la démo inconnu ; chronométrer les deux voies |
 
@@ -530,11 +547,14 @@ Actifs : vidéos et transcriptions (« données sensibles ») ; intégrité des 
 | Entrées | Proxy Nginx avec deux entrées séparées : HTTPS public (page, lecture HLS) et mTLS (API de réception des Edge) | Une seule entrée | Séparer le public des Edge (D9) |
 | API | Python, FastAPI | Go | Même langage que le reste du projet ; quelques requêtes par seconde ; documentation automatique |
 | Base de données | **PostgreSQL** : métadonnées, sous-titres, horodatages (D8), identifiants d'envoi avec contrainte d'unicité (D3) | SQLite au Cloud | Validé par Luciano : plusieurs écrivains simultanés (API, workers) ; outil standard adapté |
+| Accès à la base (2026-12-15, décision de Luciano, PR #82) | SQL écrit à la main, psycopg 3, migrations numérotées appliquées au démarrage, **sans ORM** | SQLAlchemy + Alembic ; yoyo-migrations | SQLAlchemy cache le SQL alors que `SKIP LOCKED` et `ON CONFLICT` sont propres à PostgreSQL, et ses dépendances sont lourdes ; yoyo-migrations : dernière version en 2024, pensée pour psycopg2 |
+| Schéma (validé le 2026-12-15, PR #82) | Une contrainte d'unicité par table (clé d'envoi) ; répliques des sous-titres en `jsonb` ; 200 ou 409 selon l'empreinte SHA-256 du JSON canonique ; listes HLS écrites en fichiers à chaque `PUT`. File de travaux `SKIP LOCKED` conçue, créée en S3 (migration 0002) avec la table de l'audio | Une table générique des réceptions | Détail dans la PR #82 |
 | File de travaux | Table PostgreSQL avec `FOR UPDATE SKIP LOCKED` ; durée limite par travail, puis remise en file | Redis, RabbitMQ | Pas de composant de plus ; un worker qui plante laisse sinon un travail « en cours » indéfiniment |
 | Stockage des vidéos | Segments HLS sur un volume de fichiers servi par le proxy, derrière une couche d'accès au stockage dans le code | MinIO / S3 d'emblée | Pas de service de plus ; passage à S3 possible sans réécriture (piste pour Terraform si le prof fournit AWS) |
 | Listes HLS | Construites par le Cloud au fil de l'eau : une par résolution + une liste maîtresse ; seulement la suite continue de segments depuis le début ; ligne de fin à la fin de la vidéo | — | Lecture pendant le traitement (D1) |
 | Bascule 360p/480p | **Correction de D1 validée** : prototyper tôt avec hls.js la substitution du segment 360p dans la liste 480p (marque de discontinuité) ; repli : 480p proposé jusqu'au dernier segment 480p continu. **S0-3 (2026-12-01) : option A retenue** : la liste 480p porte le segment 360p à la place du 480p manquant, encadré de `#EXT-X-DISCONTINUITY` ; segments MPEG-TS ; lecture continue dans Chrome et Firefox (12/12 essais) ; WebKit saute ~0,17 s au retour en 480p ; Safari non testé | Supposer la bascule automatique ; balise GAP | Un lecteur change de qualité selon le débit, pas selon la présence des segments ; prise en charge inégale des discontinuités (bug WebKit sur plusieurs résolutions dans une liste) et de GAP |
 | Export | Sous-titres en SRT et WebVTT générés depuis la base | — | Fonction demandée |
+| Export : mise en œuvre (S2-5, PR #98, 2026-12-17) | SRT et WebVTT reprennent les répliques de la transcription de F5 : version finale d'un bloc si elle existe, sinon le brouillon ; blocs sans voix exclus. SRT servi en `application/x-subrip` (pas de type MIME officiel), WebVTT en `text/vtt`. Le front peut pointer sur ces adresses ; la même adresse `.vtt` peut servir de piste `<track>` | — | Même règle que la page : un seul texte affiché et exporté |
 | HTTPS public | Certificat Let's Encrypt pour adresse IP (160 h, renouvellement automatique) ; à vérifier sur les machines de démo (joignables depuis Internet ?) ; repli : certificat auto-signé | Certificat auto-signé d'emblée | Pas de nom de domaine à la démo ; éviter l'avertissement du navigateur |
 | Workers | Conteneurs séparés de l'API, alimentés par la file PostgreSQL : Cloud-only, flux déportés, retranscription ; nombre et limites CPU par configuration | Traitement dans l'API | Capacité mesurable ; l'API reste réactive |
 | Envoi brut | Pour Cloud-only et déport, l'Edge envoie les segments bruts par la même API, mêmes identifiants et confirmations | Canal séparé | Un seul mécanisme |
@@ -553,6 +573,8 @@ Actifs : vidéos et transcriptions (« données sensibles ») ; intégrité des 
 | Pré-enregistrement | Définitions et règles de décision écrites avant la mesure : pertes = produits − reçus une seule fois (cible 0) ; backlog = taille du buffer dans le temps (octets, éléments) ; temps de reprise = du rétablissement du lien jusqu'à un retard < p95 nominal pendant ≥ 60 s ; volume évité = octets Cloud-only − octets de la configuration, mêmes vidéos | Ne pas ajuster les règles selon les résultats |
 | SLO | Fixés après la mesure du régime nominal (ex. p99 nominal + marge), puis figés ; ex. « 99 % des sous-titres visibles en moins de X s » | Une violation n'existe que par rapport à un objectif ; nécessaire pour la démo |
 | Automatisation | Un script unique par essai : applique `tc`, lance la charge, horodate les phases, exporte les données | Reproductibilité ; essais de nuit |
+| Pannes de test (S2-4, PR #96, 2026-12-17) | Coupure par nftables, débit par `tc tbf`, dans des espaces de noms réseau de test. Le noyau de la VM de développement n'a pas `netem` ; les VM Ubuntu 24.04 l'ont : **`netem` pour les essais mesurés** | Ne pas modifier le réseau de la machine (CLAUDE.md) |
+| Test de bout en bout de la coupure (PR #104, 2026-12-17) | Coupure de 2 min d'un Edge par `docker network disconnect` (sans `tc`), dans le test de bout en bout : prouve le comportement (rien de perdu, numéros sans trou, pertes à 0), **sans rien mesurer**. Les essais mesurés gardent `tc`/`netem` et le protocole ci-dessus | Test fonctionnel du livrable S2, distinct de l'essai mesuré |
 | Données brutes | Un dossier par essai (horodatages par événement, export des métriques, journaux, configuration, version du code et empreintes des images), versionné dans le dépôt | Exigé par l'énoncé |
 | Menaces sur la validité | Listées dans le rapport : variabilité des VM, écart d'horloge, `tc` sur VM ≠ vrai WAN, coût de l'observation (mesuré une fois avec et sans monitoring) | Honnêteté méthodologique |
 | Budget de temps | Inconnu → **« faire avec ce qu'on a »** (choix de Luciano) : commencer à mesurer tôt sur les moyens disponibles (poste, Codespace) pour la mise au point ; mesures finales sur les vraies VM ; exécution par ordre de priorité | Machines et date limite inconnues |
@@ -604,6 +626,8 @@ Décision de Luciano du 2026-12-08, au début du sprint 1. Elle précise D1 (sou
 | Arrêt de ffmpeg | **Relancé automatiquement** s'il s'arrête | — | Une coupure de la caméra ou un plantage ne doit pas arrêter l'Edge |
 | Direct | La caméra simulée émet du **H.264 ≤ 720p**. **Hypothèse déclarée** : les caméras IP se règlent ainsi. La vidéo C6 (téléphone, HEVC 1080p) est **convertie une fois, à l'avance**, pour la simulation | Accepter tout format en direct | S0-4 : une source HEVC 1080p ne se décode pas en temps réel sur 2 cœurs |
 | Import de fichier complet | **Tout format accepté** (ingestion robuste de D7 : `ffprobe`, normalisation, quarantaine des fichiers illisibles), **sans exigence de temps réel**, avec **progression affichée** (D1 ter) | Un seul chemin pour le direct et l'import | Les deux cas n'ont pas les mêmes contraintes : le direct doit suivre le temps réel, l'import doit accepter n'importe quel fichier |
+| Caméra simulée : mise en œuvre (PR #78, 2026-12-15) | Image `bluenviron/mediamtx:1.22.1-ffmpeg`, désignée par empreinte ; rediffusion par `runOnInit` de MediaMTX, un chemin par Edge ; sans vidéo, **mire de repli**. Sources préparées une fois en H.264 high **sans images B**, petit côté ≤ 720, ≤ 30 i/s, image clé toutes les 2 s, AAC 48 kHz (hypothèse « caméra IP » étendue à l'absence d'images B). **Limite vue le 2026-12-17 (PR #104)** : une vidéo illisible pour la caméra (non-root) fait diffuser la mire **sans erreur** ; le test de bout en bout vérifie maintenant que la caméra lit ses vidéos | Lecture directe d'un fichier par l'Edge | Comportement d'une vraie caméra IP |
+| Caméra muette (PR #78) | Abandonnée après `SILENCE_SOURCE_S` = 10 s (`-timeout` RTSP) ; une nouvelle reprise s'ouvre | Attente sans fin | Sans ce délai, aucune reprise ne s'ouvre pendant une coupure silencieuse |
 
 **Points ouverts, à trancher avant la mise en œuvre concernée** (pas tranchés ici) : numérotation des segments et des blocs après une coupure de la caméra ; format des blocs audio (qui traversent le WAN, puisque le Cloud retranscrit tous les blocs, D7) ; machine où tourne la caméra simulée au déploiement (avec D12, `tc` bride toute la carte réseau de l'Edge).
 
@@ -619,7 +643,7 @@ Décision de Luciano du 2026-12-08, au début du sprint 1. Elle précise D1 (sou
 
 Anciennes questions déjà couvertes par une décision : les trois traitements (langue, sous-titres, 360p/480p) sont tous faits (D1, D7) ; l'original reste sur l'Edge et la lecture se fait en 360p/480p (D1) ; énergie estimée selon SCI faute d'accès supposé à l'hyperviseur (D8) ; orchestrateur choisi par banc d'essai (D6).
 
-Points restant ouverts après D12 : déploiement du Cloud en pire cas (mémoire, issue #58, après S0-1 ter) ; certificat HTTPS public, vérification cosign et source de temps sans Internet.
+Points restant ouverts après D12 : déploiement du Cloud en pire cas (mémoire, issue #58, après S0-1 ter) ; certificat HTTPS public, vérification cosign et source de temps sans Internet. **Débat #58 préparé le 2026-12-18** (options et règle proposée sur l'issue), décision de Luciano avant S3-1.
 
 Résolu : « vidéo 360 » = résolution 360p (et 480p). MQTT n'est pas exigé par l'énoncé du projet 1. Vidéos de test en français.
 
@@ -655,3 +679,8 @@ Résolu : « vidéo 360 » = résolution 360p (et 480p). MQTT n'est pas exigé p
   - **Plan resserré** (décision de Luciano) : la fin n'est pas repoussée (date limite inconnue, pire cas de D12). S1 et S2 ensemble du 15 au 22 décembre ; S3 du 23 au 29 décembre, débat #58 au début ; S4 et S5 en parallèle du 30 décembre au 10 janvier (un agent chacun) ; S6 et S7 inchangés (11 – 17 et 18 – 24 janvier). Option écartée : tout décaler d'une semaine (fin au 31 janvier), parce que la date limite est inconnue et qu'il vaut mieux garder la marge en parallélisant.
   - Banc k3s (S2-6) : la VM de l'agent D n'a ni `netem` ni cgroup v2 ; Luciano valide trois adaptations (coupure par `tc` + eBPF équivalente à `netem loss 100 %`, cgroup v1 avec `fail-cgroupv1=false`, `restrict_oom_score_adj`), écrites dans le README du banc avant toute mesure.
 - **2026-12-17 — Sprint 2** : S2-6 mesuré (13 passages dans k3d, session cloud de l'agent D, adaptations validées le 2026-12-15) : **k3s retenu** selon la règle ; KubeEdge non mesuré ; confirmation sur VM à faire, coût au repos en priorité (marge de 15 Mo sur la mémoire).
+- **2026-12-15 — Sprints 1 et 2** : fusion de la caméra simulée (S1-1, PR #78) et de l'envoyeur (S1-5, PR #77). Décisions de Luciano du jour : index SQLite tenu par l'envoyeur seul (S2-1, option A) ; accès à la base du Cloud en SQL écrit à la main, sans ORM, et schéma validé (S1-4). Détails dans S1-a, D3, D4 et D11.
+- **2026-12-16** : fusion de la réception F4 du Cloud (S1-4, PR #82) et de la conservation de l'original par une 4e sortie du découpeur (PR #86, décision de Luciano, option A). Détails dans D4 et D11.
+- **2026-12-17 — Sprints 1 et 2** : fusion du buffer (S2-1, PR #80), du module d'envoi avec partage direct / rattrapage (S2-2, PR #95, décision de Luciano sur le partage), des tests de panne à travers un faux WAN (S2-4, PR #96), de la numérotation des morceaux d'original (PR #91), de l'API de lecture F5 (PR #90), des cas de test du son (S1-7, PR #81), de l'export SRT et WebVTT (S2-5, PR #98), du banc k3s (S2-6, PR #92) et du test de bout en bout (PR #94). Détails dans D1 bis, D3, D4, D10 et D11.
+  - **Décisions de Luciano** : (a) débat #58 préparé par l'agent D, tranché avant S3-1 ; (b) bloc Cloud : S3-1 et S3-3 confiés à l'agent D après sa tâche en cours, l'agent C reste en pause ; (c) **S1 n'est pas fini sans le front React d'Ida** ; (d) modèle Whisper inclus dans l'image de l'Edge dès maintenant, par l'agent A (écart avec D6 et D12 corrigé) ; (e) confirmation du banc k3s sur une VM de 2 vCPU et 4 Go en S5-4, comme prévu ; (f) report au journal des sections « À reporter » des PR fusionnées (cette mise à jour).
+- **2026-12-18 — Sprint 2** : fusion de l'ingestion des imports (#8, PR #100) et du test de coupure de 2 min sans perte (#99, PR #104). Le second a trouvé un défaut dans le test de bout en bout précédent : la caméra (non-root) ne lisait pas les vidéos de test et diffusait sa mire sans erreur ; le scénario nominal passait donc sans nos vidéos. Corrigé dans le test. Livrable de S2 « coupure de 2 min sans perte » prouvé par un test fonctionnel (pas encore par un essai mesuré). Débat #58 préparé sur l'issue (options, règle proposée avant mesure).
