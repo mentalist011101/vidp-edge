@@ -191,6 +191,22 @@ def deposer(racine: Path, type_: str, numero: int | None = None,
     return d
 
 
+def deposer_original(racine: Path, numero: int, debut_s: float, duree_s: float = 6.0,
+                     contenu: bytes | None = None) -> Descripteur:
+    """Morceau d'original factice et son descripteur dans originaux/, comme B2 (S2-3)."""
+    fichier = Path("videos") / VIDEO / "original" / f"orig_{numero:06d}.ts"
+    contenu = contenu or f"original-{numero}".encode()
+    ecrire_atomique(racine / fichier, contenu)
+    d = Descripteur(
+        type="original", cle=EventId(NODE, VIDEO, numero, "original").key(), node=NODE,
+        video=VIDEO, numero=numero, variante="original", reprise=0, fichier=fichier.as_posix(),
+        octets=len(contenu), sha256=sha256(racine / fichier), debut_s=debut_s, duree_s=duree_s,
+        produit="2026-12-14T09:01:48.412Z",
+    )
+    ecrire_json(racine / "originaux" / d.nom_fichier(), d)
+    return d
+
+
 def deposer_tout(racine: Path, segments: int = 4, blocs: int = 2) -> list[Descripteur]:
     tous = [deposer(racine, "video")]
     tous += [deposer(racine, "st", n, "st") for n in range(blocs)]

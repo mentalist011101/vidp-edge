@@ -13,6 +13,7 @@ import threading
 from edge.decoupeur import ConfigDecoupeur, Decoupeur
 from edge.envoyeur import ConfigEnvoyeur, Envoyeur
 from edge.ingestion import ConfigIngestion, Ingestion
+from edge.paliers import MO, ConfigPaliers
 from edge.settings import EdgeSettings
 from edge.transcripteur import ConfigTranscripteur, MoteurWhisper, Transcripteur
 
@@ -54,10 +55,13 @@ def demarrer(settings: EdgeSettings, arret: threading.Event) -> list[threading.T
     if settings.envoyeur:
         # La construction vérifie le buffer (S2-1) : elle doit finir avant le démarrage des
         # fils, pour qu'aucun producteur n'écrive pendant la vérification.
+        paliers = ConfigPaliers(plafond_envoi=settings.plafond_envoi_mo * MO,
+                                plafond_originaux=settings.plafond_originaux_mo * MO)
         envoyeur = Envoyeur(ConfigEnvoyeur(racine=settings.buffer_dir,
                                            cloud_url=settings.cloud_url,
                                            envois_simultanes=settings.envois_simultanes,
-                                           part_rattrapage=settings.part_rattrapage))
+                                           part_rattrapage=settings.part_rattrapage,
+                                           paliers=paliers))
         blocs["envoyeur"] = envoyeur.executer
     else:
         log.info("EDGE_ENVOYEUR=false : envoyeur non démarré")

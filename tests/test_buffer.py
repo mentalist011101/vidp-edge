@@ -19,7 +19,7 @@ import pytest
 
 from common.contrat import Descripteur
 from common.ids import EventId
-from edge.buffer import Buffer, priorite
+from edge.buffer import VERSION_SCHEMA, Buffer, priorite
 from edge.envoyeur import ConfigEnvoyeur, Envoyeur
 from tests.outils_envoi import NODE, VIDEO, FauxCloud, chemin, deposer, deposer_tout, faux_cloud
 
@@ -57,7 +57,7 @@ def test_reglages_de_durabilite(tmp_path: Path) -> None:
     b = Buffer(tmp_path)
     assert b._db.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
     assert b._db.execute("PRAGMA synchronous").fetchone()[0] == 2  # FULL
-    assert b._db.execute("PRAGMA user_version").fetchone()[0] == 1
+    assert b._db.execute("PRAGMA user_version").fetchone()[0] == VERSION_SCHEMA == 2
 
 
 def test_inscription_une_seule_fois_et_ordre(tmp_path: Path) -> None:
@@ -95,7 +95,8 @@ def test_pertes_par_raison_persistantes(tmp_path: Path) -> None:
     rouvert = Buffer(tmp_path)
     assert rouvert.pertes() == {"fichier_absent": 0, "empreinte": 0, "refuse": 1,
                                 "descripteur_absent": 0, "descripteur_illisible": 0,
-                                "descripteur_incomplet": 0}
+                                "descripteur_incomplet": 0, "original_absent": 0,
+                                "rattrapage_echoue": 0}
     assert rouvert.ligne(seg.nom_fichier())["etat"] == "refuse"
     assert (tmp_path / "a-envoyer" / seg.nom_fichier()).exists()  # rien n'est jeté
 
