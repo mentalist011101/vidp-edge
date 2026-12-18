@@ -16,6 +16,10 @@ class EdgeSettings(BaseSettings):
     envoyeur: bool = True  # EDGE_ENVOYEUR=false : envoyeur non démarré (S1-5)
     envois_simultanes: int = 2  # EDGE_ENVOIS_SIMULTANES : D4, « 2 ou 3, à mesurer » (S2-2)
     part_rattrapage: float = 0.3  # EDGE_PART_RATTRAPAGE : part des octets au rattrapage (S2-2)
+    # Paliers et originaux (S2-3, D4), valeurs de départ à mesurer : jauge des paliers (octets en
+    # attente d'envoi) et espace des morceaux de l'original.
+    plafond_envoi_mo: int = 256  # EDGE_PLAFOND_ENVOI_MO
+    plafond_originaux_mo: int = 4096  # EDGE_PLAFOND_ORIGINAUX_MO
     # EDGE_SOURCE_URL : flux de la caméra (rtsp://camera:8554/cam1), un fichier vidéo, ou
     # « mire » (image et son de test générés par ffmpeg). Vide : le découpeur ne démarre pas.
     source_url: str | None = None
@@ -27,7 +31,8 @@ class EdgeSettings(BaseSettings):
     # Transcripteur (S1-3). EDGE_TRANSCRIPTEUR=false le désactive (Edge sans Whisper).
     transcripteur: bool = True
     whisper_modele: str = "small"  # EDGE_WHISPER_MODELE : modèle faster-whisper (D7)
-    # EDGE_WHISPER_DOSSIER : où le modèle est téléchargé puis gardé (volume, pas le buffer).
+    # EDGE_WHISPER_DOSSIER : dossier des modèles (<dossier>/<modèle>/model.bin) ; /opt/whisper
+    # dans l'image, où small est inclus. Hors de l'image, faster-whisper le télécharge ici.
     whisper_dossier: Path | None = None
     whisper_threads: int = 0  # EDGE_WHISPER_THREADS : fils de calcul, 0 = choix de CTranslate2
     http_host: str = "0.0.0.0"  # noqa: S104  (écoute dans le conteneur)

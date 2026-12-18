@@ -192,3 +192,29 @@ def test_releves_whisper_comptent_les_decisions_sans_les_propager(
     assert not [r for r in caplog.records if r.name == "faster_whisper"]
     assert (journal.level, journal.propagate) == (niveau, True)
     assert releves not in journal.handlers
+
+
+def test_moteur_whisper_charge_le_modele_inclus(tmp_path: Path, monkeypatch) -> None:
+    """Modèle dans <dossier>/<nom>/model.bin (image, D6) : chargé par son chemin, sans réseau."""
+    faster_whisper = pytest.importorskip("faster_whisper")
+    from edge.transcripteur import MoteurWhisper
+
+    appels = []
+
+    class FauxWhisperModel:
+        def __init__(self, modele: str, **options) -> None:
+            appels.append((modele, options["download_root"]))
+
+    monkeypatch.setattr(faster_whisper, "WhisperModel", FauxWhisperModel)
+    (tmp_path / "small").mkdir()
+    (tmp_path / "small" / "model.bin").write_bytes(b"poids")
+    moteur = MoteurWhisper("small", tmp_path)
+    assert moteur.chemin_local() == tmp_path / "small"
+    moteur._modele()
+    assert appels == [(str(tmp_path / "small"), None)]
+    # Sans modèle inclus (essai hors de l'image) : nom du modèle, téléchargé dans le dossier.
+    autre = tmp_path / "vide"
+    moteur = MoteurWhisper("small", autre)
+    assert moteur.chemin_local() is None
+    moteur._modele()
+    assert appels[-1] == ("small", str(autre))

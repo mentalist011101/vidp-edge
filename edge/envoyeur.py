@@ -37,6 +37,9 @@ Module d'envoi (S2-2) :
   conserving »). Vidéo et sous-titres passent avant, hors partage ; dans chaque file, 360p avant
   480p, puis le plus ancien d'abord. Le partage choisit l'ordre de départ des envois, il ne
   limite pas le débit lui-même : avec plusieurs envois simultanés, la part est approchée.
+
+Paliers de dégradation, rattrapage depuis l'original et conservation des originaux (S2-3) :
+edge/paliers.py, appelé par le coordinateur au plus une fois par seconde.
 """
 
 from __future__ import annotations
@@ -68,6 +71,7 @@ from edge.buffer import (
     Buffer,
     cle_du_nom,
 )
+from edge.paliers import ConfigPaliers, Gestion
 
 log = logging.getLogger("edge.envoyeur")
 
@@ -94,6 +98,7 @@ class ConfigEnvoyeur:
     part_rattrapage: float = 0.3  # part des octets donnée au rattrapage quand tout attend
     fenetre_partage_s: float = 30.0
     seuil_rattrapage_s: float = 12.0  # âge au-delà duquel un segment est du rattrapage
+    paliers: ConfigPaliers = field(default_factory=ConfigPaliers)  # S2-3
 
     def __post_init__(self) -> None:
         if urlsplit(self.cloud_url).scheme not in ("http", "https"):
@@ -286,6 +291,7 @@ class Envoyeur:
         self._echecs_lien = 0  # échecs consécutifs du lien
         self._lien_rouvert = 0.0  # instant (monotonic) où les envois peuvent reprendre
         self.partage = Partage(cfg.part_rattrapage, cfg.fenetre_partage_s, cfg.seuil_rattrapage_s)
+        self.gestion = Gestion(self.buffer, cfg.paliers)
 
     def a_envoyer(self) -> list[str]:
         """Inscrit les nouveaux descripteurs ; renvoie ceux à envoyer maintenant, dans l'ordre."""
@@ -418,6 +424,7 @@ class Envoyeur:
         tentes: set[str] = set()
         en_cours: dict[Future[Resultat], str] = {}
         while True:
+            self.gestion.tour(set(en_cours.values()))
             places = self._places(len(en_cours))
             if places:
                 for nom in self.choisir(places, tentes):
@@ -442,6 +449,7 @@ class Envoyeur:
                         attente = self.attente_lien_s() or self.cfg.scrutation_s
                         arret.wait(min(attente, self.cfg.scrutation_s * 4))
         finally:
+            self.gestion.fermer()
             self.buffer.fermer()
 
 
