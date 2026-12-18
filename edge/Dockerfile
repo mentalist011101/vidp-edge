@@ -42,7 +42,8 @@ COPY edge ./edge
 RUN python -m compileall -q common edge
 
 # Dossier du buffer : monté comme volume dédié (D4), seul endroit où le service écrit.
-RUN mkdir -p /data/buffer && chown 10001:10001 /data/buffer
+# /data/imports : fichiers importés (S1-1), volume à part du buffer plafonné.
+RUN mkdir -p /data/buffer /data/imports && chown 10001:10001 /data/buffer /data/imports
 # Modèle lu dans l'image ; aucun accès à Hugging Face à l'exécution.
 ENV EDGE_WHISPER_DOSSIER=/opt/whisper \
     HF_HUB_OFFLINE=1

@@ -21,6 +21,9 @@ class EdgeSettings(BaseSettings):
     source_url: str | None = None
     flux: str = "cam1"  # EDGE_FLUX : nom du flux, début de l'identifiant des vidéos
     titre: str = "Caméra 1"  # EDGE_TITRE : titre affiché des vidéos du flux
+    # EDGE_IMPORTS_DIR : dossier des fichiers importés (entree/, acceptes/, quarantaine/), sur
+    # son propre volume, hors du buffer plafonné (D4). Vide : l'ingestion ne démarre pas.
+    imports_dir: Path | None = None
     # Transcripteur (S1-3). EDGE_TRANSCRIPTEUR=false le désactive (Edge sans Whisper).
     transcripteur: bool = True
     whisper_modele: str = "small"  # EDGE_WHISPER_MODELE : modèle faster-whisper (D7)

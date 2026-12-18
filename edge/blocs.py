@@ -12,6 +12,7 @@ import threading
 
 from edge.decoupeur import ConfigDecoupeur, Decoupeur
 from edge.envoyeur import ConfigEnvoyeur, Envoyeur
+from edge.ingestion import ConfigIngestion, Ingestion
 from edge.settings import EdgeSettings
 from edge.transcripteur import ConfigTranscripteur, MoteurWhisper, Transcripteur
 
@@ -39,6 +40,10 @@ def demarrer(settings: EdgeSettings, arret: threading.Event) -> list[threading.T
         blocs["decoupeur"] = decoupeur.executer
     else:
         log.info("EDGE_SOURCE_URL absent : découpeur non démarré")
+    if settings.imports_dir:
+        blocs["ingestion"] = Ingestion(ConfigIngestion(racine=settings.imports_dir)).executer
+    else:
+        log.info("EDGE_IMPORTS_DIR absent : ingestion des imports non démarrée")
     if settings.transcripteur:
         moteur = MoteurWhisper(settings.whisper_modele, settings.whisper_dossier,
                                settings.whisper_threads)
