@@ -23,6 +23,7 @@ Décisions : D1, D3, D4, D5, D7 (voir `docs/JOURNAL.md`). Contrat entre les bloc
 | `EDGE_SOURCE_URL` | vide (découpeur arrêté) | `rtsp://camera:8554/cam1`, un fichier vidéo, `mire` (image et son de test de ffmpeg) ou `mire:<durée en s>` |
 | `EDGE_FLUX` | `cam1` | nom du flux, début de l'identifiant des vidéos |
 | `EDGE_TITRE` | `Caméra 1` | titre des vidéos du flux |
+| `EDGE_IMPORTS_DIR` | vide (ingestion arrêtée) | dossier des fichiers importés, sur son propre volume (`/data/imports` en dev) |
 | `EDGE_CLOUD_URL` | `http://cloud:8000` | adresse du Cloud pour l'envoyeur |
 | `EDGE_ENVOYEUR` | `true` | `false` : envoyeur non démarré |
 | `EDGE_ENVOIS_SIMULTANES` | `2` | envois simultanés vers le Cloud (S2-2) |
@@ -51,6 +52,42 @@ ls /tmp/buffer/a-envoyer /tmp/buffer/a-transcrire
 ```
 
 Tests : `pytest tests/test_decoupeur.py` (ignorés si ffmpeg est absent).
+
+## Ingestion des imports (S1-1)
+
+Un fichier vidéo de n'importe quel format, déposé dans `$EDGE_IMPORTS_DIR/entree/`, est inspecté par `ffprobe` puis ramené au format interne, celui de la caméra simulée. Sans exigence de temps réel (S1-a) :
+
+- H.264 8 bits, sans images B ;
+- petit côté ≤ 720, sans agrandissement ;
+- rotation du téléphone appliquée, pixels carrés, entrelacement retiré ;
+- 30 images/s au plus, à cadence fixe ;
+- une image clé toutes les 2 s ;
+- son AAC 48 kHz stéréo, pris sur la piste par défaut.
+
+Un fichier n'est pris que quand sa taille ne bouge plus. Les noms commençant par `.` ou finissant par `.tmp` ou `.part` sont ignorés : copier sous un tel nom, puis renommer.
+
+Chaque fichier finit dans l'un de deux dossiers. Le fichier déposé y est toujours gardé, tel quel, en `source.<ext>` :
+
+- `acceptes/<id>/` : `normalise.mp4` et `ingestion.json`, qui contient ce que ffprobe a vu, le fichier produit et les avertissements de ffmpeg. Un fichier en partie abîmé est accepté pour ce qui se décode, avec `incomplet: true` quand la sortie dure moins de 90 % de la durée annoncée ;
+- `quarantaine/<id>/` : `raison.json`. Les raisons possibles sont :
+  - `illisible` : ffprobe n'y comprend rien (fichier vide, coupé avant son index, pas une vidéo) ;
+  - `sans-image` : son seul, ou MP3 avec pochette ;
+  - `doublon` : même contenu déjà accepté ;
+  - `echec-normalisation` ;
+  - `delai-depasse`.
+
+`bilan.json` compte les fichiers acceptés, les incomplets et les quarantaines par raison. Rien n'est supprimé. `<id>` = nom du fichier ramené à `[a-z0-9-]` + 12 caractères du SHA-256. Un arrêt pendant un traitement remet le fichier dans `entree/`.
+
+En dev :
+
+```
+docker compose -f docker-compose.dev.yml cp video.mov edge-a:/data/imports/entree/
+docker compose -f docker-compose.dev.yml exec edge-a cat /data/imports/bilan.json
+```
+
+Pas encore fait : passer `normalise.mp4` au découpeur (vidéo en mode `import`) et afficher la progression (D1 ter).
+
+Tests : `pytest tests/test_ingestion.py`. Les fichiers de test sont fabriqués par ffmpeg avec les caractéristiques de la matrice : webcam H.264, téléphone vertical HEVC 10 bits avec rotation, sans son. S'y ajoutent les cas difficiles : images/s variables, deux pistes son, entrelacé, anamorphosé, WebM, fichiers coupés, son seul, MP3 avec pochette, fichier vide ou aléatoire.
 
 ## Transcripteur
 

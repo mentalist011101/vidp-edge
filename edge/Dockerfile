@@ -33,7 +33,9 @@ RUN python -m compileall -q common edge
 # /modeles : modèle faster-whisper, téléchargé au premier bloc avec de la voix puis gardé
 # dans son propre volume (hors du buffer). HF_HOME y met aussi le cache de Hugging Face,
 # le système de fichiers de l'image étant en lecture seule.
-RUN mkdir -p /data/buffer /modeles && chown 10001:10001 /data/buffer /modeles
+# /data/imports : fichiers importés (S1-1), volume à part du buffer plafonné.
+RUN mkdir -p /data/buffer /data/imports /modeles \
+    && chown 10001:10001 /data/buffer /data/imports /modeles
 ENV EDGE_WHISPER_DOSSIER=/modeles \
     HF_HOME=/modeles/hf
 

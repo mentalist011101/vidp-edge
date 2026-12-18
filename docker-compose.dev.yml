@@ -85,8 +85,10 @@ services:
       EDGE_BUFFER_DIR: /data/buffer
       EDGE_CLOUD_URL: http://cloud:8000
       EDGE_SOURCE_URL: rtsp://camera:8554/cam1
+      EDGE_IMPORTS_DIR: /data/imports   # déposer un fichier dans entree/ (edge/README.md)
     volumes:
       - edge-a-buffer:/data/buffer
+      - edge-a-imports:/data/imports
       - whisper-modeles:/modeles   # modèle small partagé par les deux Edge, téléchargé une fois
     ports: ["8000:8000"]
     depends_on:
@@ -107,6 +109,7 @@ services:
       EDGE_TITRE: Caméra 2
     volumes:
       - edge-b-buffer:/data/buffer
+      - edge-b-imports:/data/imports
       - whisper-modeles:/modeles
     ports: ["8002:8000"]
 
@@ -115,4 +118,6 @@ volumes:
   cloud-media:
   edge-a-buffer:
   edge-b-buffer:
+  edge-a-imports:
+  edge-b-imports:
   whisper-modeles:
