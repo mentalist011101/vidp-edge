@@ -151,8 +151,47 @@ def test_moteur_whisper_bloc_silencieux_sans_charger_le_modele(tmp_path: Path) -
     wav = tmp_path / "blk_000000.wav"
     ecrire_wav(wav, 30.0)
     moteur = MoteurWhisper("small", tmp_path / "modeles")
-    assert moteur.transcrire(wav) == Resultat(voix=False)
+    resultat = moteur.transcrire(wav)
+    assert resultat == Resultat(voix=False)
+    assert resultat.diagnostic == {"parole_s": 0.0}
     assert moteur._whisper is None
+
+
+def test_diagnostic_du_moteur_dans_le_journal(tmp_path: Path,
+                                              caplog: pytest.LogCaptureFixture) -> None:
+    """Un bloc sans réplique dit pourquoi : parole détectée, langue, fenêtres écartées."""
+    diagnostic = {"parole_s": 30.0, "langue_detectee": "fr", "fenetres_ecartees": 1}
+    moteur = FauxMoteur({"blk_000006.wav": Resultat(voix=False, diagnostic=diagnostic)})
+    chemin = deposer_bloc(tmp_path, 6, 180.0, "2026-12-14T09:03:00.000Z")
+    with caplog.at_level("INFO", logger="edge.transcripteur"):
+        transcripteur(tmp_path, moteur).traiter(chemin)
+    (record,) = [r for r in caplog.records if r.getMessage() == "bloc transcrit"]
+    assert (record.voix, record.parole_s, record.langue_detectee, record.fenetres_ecartees) \
+        == (False, 30.0, "fr", 1)
+
+
+def test_releves_whisper_comptent_les_decisions_sans_les_propager(
+        caplog: pytest.LogCaptureFixture) -> None:
+    """Messages de débogage de faster-whisper 1.2 (transcribe.py), comptés puis non relayés."""
+    import logging
+
+    from edge.transcripteur import _RelevesWhisper
+
+    journal = logging.getLogger("faster_whisper")
+    niveau = journal.level
+    with caplog.at_level("DEBUG"), _RelevesWhisper() as releves:
+        journal.debug("Compression ratio threshold is not met with temperature %.1f (%f > %f)",
+                      0.0, 2.7, 2.4)
+        journal.debug("Log probability threshold is not met with temperature %.1f (%f < %f)",
+                      0.0, -1.2, -1.0)
+        journal.debug("Log probability threshold is not met with temperature %.1f (%f < %f)",
+                      0.2, -1.1, -1.0)
+        journal.debug("No speech threshold is met (%f > %f)", 0.8, 0.6)
+    assert releves.compte == {"rejets_compression": 1, "rejets_logprob": 2,
+                              "fenetres_ecartees": 1}
+    assert not [r for r in caplog.records if r.name == "faster_whisper"]
+    assert (journal.level, journal.propagate) == (niveau, True)
+    assert releves not in journal.handlers
 
 
 def test_moteur_whisper_charge_le_modele_inclus(tmp_path: Path, monkeypatch) -> None:
