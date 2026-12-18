@@ -22,7 +22,7 @@ Variables :
 - VIDP_E2E_PROJET : nom du projet Compose (défaut vidp-e2e).
 - VIDP_E2E_DELAI_S : attente maximale de chaque vérification (défaut 240 s).
 - VIDP_E2E_SOUS_TITRES=0 : ne vérifie pas les sous-titres, pour un réseau qui ne joint pas
-  Hugging Face (le transcripteur y télécharge son modèle au premier bloc avec de la voix).
+  Hugging Face (le modèle du transcripteur est téléchargé à la construction de l'image Edge).
 """
 
 from __future__ import annotations

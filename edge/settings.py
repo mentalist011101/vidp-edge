@@ -31,7 +31,8 @@ class EdgeSettings(BaseSettings):
     # Transcripteur (S1-3). EDGE_TRANSCRIPTEUR=false le désactive (Edge sans Whisper).
     transcripteur: bool = True
     whisper_modele: str = "small"  # EDGE_WHISPER_MODELE : modèle faster-whisper (D7)
-    # EDGE_WHISPER_DOSSIER : où le modèle est téléchargé puis gardé (volume, pas le buffer).
+    # EDGE_WHISPER_DOSSIER : dossier des modèles (<dossier>/<modèle>/model.bin) ; /opt/whisper
+    # dans l'image, où small est inclus. Hors de l'image, faster-whisper le télécharge ici.
     whisper_dossier: Path | None = None
     whisper_threads: int = 0  # EDGE_WHISPER_THREADS : fils de calcul, 0 = choix de CTranslate2
     http_host: str = "0.0.0.0"  # noqa: S104  (écoute dans le conteneur)

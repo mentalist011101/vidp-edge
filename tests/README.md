@@ -16,4 +16,4 @@ Tests automatisés lancés par `pytest` en local et en CI.
 VIDP_E2E=1 uv run pytest tests/e2e -v
 ```
 
-Variables utiles : `VIDP_E2E_BUILD=0` (images déjà construites), `VIDP_E2E_PROJET` (nom du projet Compose), `VIDP_E2E_DELAI_S` (attente maximale par vérification, 240 s par défaut). Il y a aussi `VIDP_E2E_SOUS_TITRES=0`, qui ne vérifie pas les sous-titres, pour un réseau qui ne joint pas Hugging Face : le transcripteur y télécharge son modèle.
+Variables utiles : `VIDP_E2E_BUILD=0` (images déjà construites), `VIDP_E2E_PROJET` (nom du projet Compose), `VIDP_E2E_DELAI_S` (attente maximale par vérification, 240 s par défaut). Il y a aussi `VIDP_E2E_SOUS_TITRES=0`, qui ne vérifie pas les sous-titres, pour un réseau qui ne joint pas Hugging Face : le modèle du transcripteur est téléchargé à la construction de l'image Edge.

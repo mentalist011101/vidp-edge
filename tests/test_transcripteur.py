@@ -153,3 +153,29 @@ def test_moteur_whisper_bloc_silencieux_sans_charger_le_modele(tmp_path: Path) -
     moteur = MoteurWhisper("small", tmp_path / "modeles")
     assert moteur.transcrire(wav) == Resultat(voix=False)
     assert moteur._whisper is None
+
+
+def test_moteur_whisper_charge_le_modele_inclus(tmp_path: Path, monkeypatch) -> None:
+    """Modèle dans <dossier>/<nom>/model.bin (image, D6) : chargé par son chemin, sans réseau."""
+    faster_whisper = pytest.importorskip("faster_whisper")
+    from edge.transcripteur import MoteurWhisper
+
+    appels = []
+
+    class FauxWhisperModel:
+        def __init__(self, modele: str, **options) -> None:
+            appels.append((modele, options["download_root"]))
+
+    monkeypatch.setattr(faster_whisper, "WhisperModel", FauxWhisperModel)
+    (tmp_path / "small").mkdir()
+    (tmp_path / "small" / "model.bin").write_bytes(b"poids")
+    moteur = MoteurWhisper("small", tmp_path)
+    assert moteur.chemin_local() == tmp_path / "small"
+    moteur._modele()
+    assert appels == [(str(tmp_path / "small"), None)]
+    # Sans modèle inclus (essai hors de l'image) : nom du modèle, téléchargé dans le dossier.
+    autre = tmp_path / "vide"
+    moteur = MoteurWhisper("small", autre)
+    assert moteur.chemin_local() is None
+    moteur._modele()
+    assert appels[-1] == ("small", str(autre))

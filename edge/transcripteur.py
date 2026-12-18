@@ -84,17 +84,28 @@ class MoteurWhisper:
         self._threads = threads
         self._whisper = None
 
+    def chemin_local(self) -> Path | None:
+        """Modèle inclus dans l'image (D6) : <dossier>/<nom>/model.bin, sinon None."""
+        if self._dossier and (self._dossier / self.nom / "model.bin").is_file():
+            return self._dossier / self.nom
+        return None
+
     def _modele(self):
         if self._whisper is None:
             from faster_whisper import WhisperModel
 
             debut = time.perf_counter()
+            local = self.chemin_local()
+            # Sans modèle local (essai hors de l'image), faster-whisper le télécharge depuis
+            # Hugging Face dans le dossier ; dans l'image, HF_HUB_OFFLINE=1 l'interdit.
             self._whisper = WhisperModel(
-                self.nom, device="cpu", compute_type="int8", cpu_threads=self._threads,
-                download_root=str(self._dossier) if self._dossier else None,
+                str(local) if local else self.nom, device="cpu", compute_type="int8",
+                cpu_threads=self._threads,
+                download_root=None if local or not self._dossier else str(self._dossier),
             )
-            log.info("modèle chargé", extra={"modele": self.nom,
-                                             "duree_s": round(time.perf_counter() - debut, 1)})
+            log.info("modèle chargé", extra={
+                "modele": self.nom, "inclus": local is not None,
+                "duree_s": round(time.perf_counter() - debut, 1)})
         return self._whisper
 
     def transcrire(self, wav: Path) -> Resultat:
