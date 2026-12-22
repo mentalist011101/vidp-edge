@@ -69,8 +69,9 @@ COPY common ./common
 COPY cloud ./cloud
 RUN python -m compileall -q common cloud
 
-# Volume des segments et des listes HLS (F6) : créé ici pour appartenir à l'utilisateur 10001.
-RUN mkdir -p /data/media && chown 10001:10001 /data/media
+# Volumes créés ici pour appartenir à l'utilisateur 10001 : segments et listes HLS (F6) ;
+# éléments reçus pour traitement (blocs Opus, morceaux de l'original), lus par le worker.
+RUN mkdir -p /data/media /data/travail && chown 10001:10001 /data/media /data/travail
 USER 10001
 
 EXPOSE 8000

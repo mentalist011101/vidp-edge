@@ -10,9 +10,9 @@ Décisions : D3, D5, D9, D11 ; contrat : [`docs/INTERFACES.md`](../docs/INTERFAC
 | `app.py` | Application : `/healthz`, `/readyz`, réception, fichiers sous `/media`, documentation `/docs` |
 | `lecture.py` | F5 : `GET /api/v1/videos` et `GET /api/v1/videos/{node}/{video}` (JSON pour le front React) |
 | `export.py` | Sous-titres en SRT et WebVTT : `GET /api/v1/videos/{node}/{video}/sous-titres.srt` (ou `.vtt`) |
-| `reception.py` | F4 : `PUT` idempotents (vidéo, segments, sous-titres, fin), codes du contrat |
+| `reception.py` | F4 : `PUT` idempotents (vidéo, segments, sous-titres, fin, blocs audio Opus, morceaux de l'original), codes du contrat ; met en file le travail d'un élément reçu pour traitement |
 | `hls.py` | F6 : listes par variante (EVENT, suite continue, discontinuités, fin) et liste maîtresse |
-| `stockage.py` | Couche d'accès aux fichiers (`<media>/<node>/<video>/…`), écritures atomiques |
+| `stockage.py` | Couche d'accès aux fichiers : `<media>/<node>/<video>/…` (publié) et volume de travail (`DepotTravail`, jamais servi), écritures atomiques |
 | `travaux.py` | File de travaux dans PostgreSQL : `FOR UPDATE SKIP LOCKED`, durée limite, reprise après échec |
 | `worker.py` | Worker (`python -m cloud.worker`) : vide la file, à part de l'API ; `/healthz`, `/readyz` |
 | `retranscription.py` | Traitement `retranscription` : version finale des sous-titres d'un bloc audio (D7 révisé), idempotente |
@@ -34,7 +34,7 @@ Décisions : D3, D5, D9, D11 ; contrat : [`docs/INTERFACES.md`](../docs/INTERFAC
 | `CLOUD_WORKER_DUREE_LIMITE_S` | `300` | Worker : au-delà, un travail pris est remis en file (worker tué ou bloqué) |
 | `CLOUD_WORKER_ATTENTE_S` | `2` | Worker : attente quand la file est vide |
 | `CLOUD_WORKER_REPRISE_BASE_S` / `_PLAFOND_S` | `30` / `600` | Worker : attente avant de reprendre un travail échoué, doublée à chaque prise |
-| `CLOUD_TRAVAIL_DIR` | `/data/travail` | Volume de travail des workers (blocs audio reçus), jamais servi |
+| `CLOUD_TRAVAIL_DIR` | `/data/travail` | Volume de travail : blocs Opus et morceaux de l'original reçus, écrits par l'API, lus par les workers ; jamais servi |
 | `CLOUD_WHISPER_MODELE` | `large-v3-turbo` | Modèle de la retranscription (S0-1 ter ; pire cas : débat #58) |
 | `CLOUD_WHISPER_DOSSIER` | `/opt/whisper` | Modèles inclus dans l'image worker (`<dossier>/<modèle>/model.bin`) |
 | `CLOUD_WHISPER_THREADS` / `_FAISCEAU` | `0` / `5` | Fils de calcul (0 : choix de CTranslate2) ; taille du faisceau (D7) |
@@ -55,7 +55,9 @@ Types de travaux :
 |---|---|---|
 | `retranscription` | Retranscrit un bloc audio du volume de travail avec large-v3-turbo (faisceau 5, langue fr/en, VAD) et inscrit la version `finale` des sous-titres ; ne refait rien si elle existe déjà | `edge-a/<video>/<bloc>/opus` |
 
-Le mode Cloud-only viendra avec l'envoi du brut au Cloud. Pour l'instant, aucun bloc audio n'arrive au Cloud : la route `PUT /api/v1/audio/…` du contrat F4 (variante `opus`) est la prochaine étape de S3-1. En attendant, la file reste vide.
+| `cloud-only` | Pas encore de traitement (S3-1, suite) : le travail est mis en file à la réception d'un morceau de l'original, en traitement `cloud` | `edge-a/<video>/<n>/original` |
+
+Éléments reçus pour traitement (contrat F4 du 2026-12-22) : un bloc Opus (`PUT /api/v1/audio/{node}/{video}/{bloc}`) ou un morceau de l'original d'une vidéo en traitement `cloud` (`PUT /api/v1/segments/…/original/{n}`) est écrit dans le volume de travail (`<travail>/<node>/<video>/opus/blk_000003.opus`, `…/original/orig_000017.ts`), inscrit dans la table `recus` (migration 0003), et son travail est mis en file dans la même transaction. Il n'entre jamais dans `segments` ni dans les listes HLS. Un morceau de l'original pour une vidéo en traitement `edge` reçoit 422 `traitement_edge`.
 
 Deux images, depuis le même `Dockerfile` : l'API (par défaut) et le worker (`--target worker`), avec ffmpeg et le modèle inclus (D6, D12).
 

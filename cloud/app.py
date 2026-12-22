@@ -17,7 +17,7 @@ from cloud.export import export_router
 from cloud.lecture import lecture_router
 from cloud.reception import Contexte, ErreurApi, reception_router
 from cloud.settings import CloudSettings
-from cloud.stockage import Stockage
+from cloud.stockage import DepotTravail, Stockage
 from common.health import Readiness, health_router
 
 # Types servis sous /media : sans cela, certains systèmes donnent à .ts le type d'un fichier
@@ -42,7 +42,8 @@ def database_ready(settings: CloudSettings) -> Readiness:
 
 def create_app(settings: CloudSettings) -> FastAPI:
     ctx = Contexte(reserve=None, stockage=Stockage(settings.media_dir),
-                   max_segment_octets=settings.max_segment_octets)
+                   max_segment_octets=settings.max_segment_octets,
+                   depot=DepotTravail(settings.travail_dir))
 
     @asynccontextmanager
     async def cycle_de_vie(_: FastAPI) -> AsyncIterator[None]:
