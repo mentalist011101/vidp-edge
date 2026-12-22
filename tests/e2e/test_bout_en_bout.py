@@ -156,7 +156,7 @@ for file in ("a-envoyer", "envoye", "a-transcrire", "transcrit"):
         if numero == "-":
             continue
         faits = sortie["videos"].setdefault(
-            video, {"360p": [], "480p": [], "audio": [], "st": []})
+            video, {"360p": [], "480p": [], "audio": [], "opus": [], "st": []})
         if int(numero) not in faits[variante]:
             faits[variante].append(int(numero))
 for faits in sortie["videos"].values():
@@ -221,7 +221,8 @@ class Tranche:
         return int(self.sql(f"SELECT coalesce(sum(n), 0) FROM ({par_bloc}) b")[0][0])  # noqa: S608
 
     def recus(self, node: str) -> dict[str, dict[str, list[int]]]:
-        """Ce que le Cloud a reçu de l'Edge : numéros par vidéo et par variante (st compris)."""
+        """Ce que le Cloud a reçu de l'Edge : numéros par vidéo et par variante (st et opus
+        compris)."""
         n = noeud(node)
         segments = self.sql(
             "SELECT v.video, s.variante, s.numero FROM segments s "  # noqa: S608
@@ -230,8 +231,12 @@ class Tranche:
             "SELECT v.video, 'st', t.bloc FROM sous_titres t "  # noqa: S608
             f"JOIN videos v ON v.id = t.video_id WHERE v.node = '{n}'"
             " AND t.version = 'brouillon'")  # version envoyée par l'Edge
+        # Blocs audio Opus (#116, #136) : table `recus` du Cloud (#124), hors listes HLS.
+        audio = self.sql(
+            "SELECT v.video, r.variante, r.numero FROM recus r "  # noqa: S608
+            f"JOIN videos v ON v.id = r.video_id WHERE v.node = '{n}' AND r.variante = 'opus'")
         recus: dict[str, dict[str, list[int]]] = {}
-        for video, variante, numero in segments + blocs:
+        for video, variante, numero in segments + blocs + audio:
             recus.setdefault(video, {}).setdefault(variante, []).append(int(numero))
         return {v: {k: sorted(n) for k, n in d.items()} for v, d in recus.items()}
 
@@ -367,11 +372,15 @@ def ecarts(t: Tranche, node: str) -> list[str]:
 
     Un bloc audio pas encore transcrit n'est pas un sous-titre produit : la transcription peut
     prendre du retard (D7, file d'attente) sans que ce soit une perte du lien.
+    L'audio Opus (actif par défaut, #136) suit la même règle que les segments ; de plus, chaque
+    bloc audio découpé doit avoir été encodé en Opus.
     """
     produits, recus = t.produits(node), t.recus(node)
-    variantes = ("360p", "480p", "st") if SOUS_TITRES else ("360p", "480p")
+    variantes = ("360p", "480p", "opus", "st") if SOUS_TITRES else ("360p", "480p", "opus")
     differences = []
     for video, faits in produits["videos"].items():
+        if non_encodes := sorted(set(faits["audio"]) - set(faits["opus"])):
+            differences.append(f"{node}/{video}/audio : {non_encodes} pas encodés en Opus")
         for variante in variantes:
             manquants = sorted(set(faits[variante]) - set(recus.get(video, {}).get(variante, [])))
             if manquants:
