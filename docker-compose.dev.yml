@@ -29,6 +29,12 @@ x-readyz: &readyz
 services:
   postgres:
     image: postgres:17.12-alpine
+    <<: *hardening
+    # Lancé directement sous l'utilisateur postgres (uid 70 de l'image) : l'entrée de l'image
+    # n'a alors ni chown ni changement d'utilisateur à faire, aucune capacité n'est nécessaire.
+    user: postgres
+    tmpfs: [/tmp, /var/run/postgresql]   # socket Unix et fichier de verrou
+    pids_limit: 256          # un processus par connexion (100 au plus) et les processus de fond
     environment:
       POSTGRES_USER: vidp
       POSTGRES_DB: vidp
@@ -43,6 +49,7 @@ services:
   cloud:
     build: { context: ., dockerfile: cloud/Dockerfile }
     <<: *hardening
+    pids_limit: 256          # processus et fils d'exécution (D9)
     environment:
       CLOUD_DATABASE_URL: postgresql://vidp@postgres:5432/vidp
       CLOUD_MEDIA_DIR: /data/media
@@ -64,6 +71,7 @@ services:
   cloud-worker:
     build: { context: ., dockerfile: cloud/Dockerfile, target: worker }
     <<: *hardening
+    pids_limit: 256          # fils de CTranslate2 et processus ffmpeg (D9)
     environment:
       CLOUD_DATABASE_URL: postgresql://vidp@postgres:5432/vidp
       CLOUD_WORKER_TYPES: retranscription,cloud-only
