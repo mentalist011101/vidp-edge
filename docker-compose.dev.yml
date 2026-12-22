@@ -56,6 +56,22 @@ services:
       test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/readyz', timeout=2)"]
       <<: *readyz
 
+  # Worker du Cloud (D11, S3-1) : vide la file de travaux PostgreSQL, à part de l'API. Même
+  # image que le Cloud. Inactif tant que CLOUD_WORKER_TYPES est vide (aucun type de travail
+  # avant l'envoi de l'audio et du brut au Cloud). Plusieurs workers : --scale cloud-worker=2.
+  cloud-worker:
+    build: { context: ., dockerfile: cloud/Dockerfile }
+    <<: *hardening
+    command: ["python", "-m", "cloud.worker"]
+    environment:
+      CLOUD_DATABASE_URL: postgresql://vidp@postgres:5432/vidp
+      CLOUD_WORKER_TYPES: ""
+    depends_on:
+      postgres: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/readyz', timeout=2)"]
+      <<: *readyz
+
   # Caméra simulée (B1, contrat F1) : MediaMTX + ffmpeg, RTSP par TCP, en boucle à vitesse
   # réelle. Vidéos préparées par camera/preparer_source.sh, lues dans CAMERA_VIDEOS_DIR.
   # CAMERA_BOUCLE=0 : une seule lecture (essai de bout en bout qui se termine).
