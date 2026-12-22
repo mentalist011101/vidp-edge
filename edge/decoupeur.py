@@ -44,6 +44,7 @@ from common.contrat import IDENT, Descripteur, EtatDecoupeur, Reprise, VideoMeta
 from common.fichiers import ecrire_json, sha256
 from common.ids import EventId
 from common.timeutil import format_utc, utc_now
+from edge import metriques
 from edge.buffer import nouvelles_videos_refusees
 
 log = logging.getLogger("edge.decoupeur")
@@ -81,6 +82,9 @@ class ConfigDecoupeur:
     ffprobe: str = "ffprobe"
     scrutation_s: float = 0.5
     attente_max_s: float = 30.0
+    # EDGE_TRAITEMENT (contrat, section 7, 2026-12-22) : « edge » (Edge-first) ou « cloud »
+    # (baseline Cloud-only : seul l'original est gardé, puis envoyé ; le Cloud fait le reste).
+    traitement: str = "edge"
     # Fichier importé (edge/importeur.py) : nom de vidéo imposé, mode « import », pas de
     # morceaux d'original (l'original est le fichier déposé, gardé tel quel par l'ingestion) ;
     # une reprise repart du fichier là où la précédente s'est arrêtée (fin_s).
@@ -92,6 +96,8 @@ class ConfigDecoupeur:
         for nom in ("node", "flux"):
             if not re.match(IDENT, getattr(self, nom)):
                 raise ValueError(f"{nom} invalide : seulement a-z, 0-9 et « - »")
+        if self.traitement not in ("edge", "cloud"):
+            raise ValueError(f"traitement invalide : {self.traitement!r} (edge ou cloud)")
         if self.video is not None and not re.match(IDENT, self.video):
             raise ValueError("video invalide : seulement a-z, 0-9 et « - »")
 
@@ -143,6 +149,31 @@ def entree_ffmpeg(cfg: ConfigDecoupeur, audio: bool, debut_s: float = 0.0) -> En
         return Entree([*_options_rtsp(), "-i", cfg.source], "0:v", "0:a" if audio else None)
     position = ["-ss", f"{debut_s:.3f}"] if debut_s > 0 else []
     return Entree([*vitesse, *position, "-i", cfg.source], "0:v", "0:a" if audio else None)
+
+
+def commande_cloud(cfg: ConfigDecoupeur, entree: Entree, dossier: Path, reprise: int,
+                   original: int) -> list[str]:
+    """Traitement « cloud » (baseline Cloud-only) : une seule sortie, l'original, en morceaux
+    d'environ 6 s. Une caméra est recopiée sans réencodage (`-c copy`). La mire n'a pas de flux
+    encodé à recopier : elle est encodée une fois, comme le ferait une caméra (H.264, image clé
+    toutes les 2 s, AAC)."""
+    cmd = [cfg.ffmpeg, "-nostdin", "-hide_banner", "-loglevel", "error", "-y",
+           *entree.arguments, "-map", entree.video]
+    if entree.audio:
+        cmd += ["-map", entree.audio]
+    if _est_mire(cfg.source):
+        cmd += ["-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
+                "-force_key_frames", f"expr:gte(t,n_forced*{IMAGE_CLE_S})",
+                "-sc_threshold", "0", "-c:a", "aac", "-b:a", "96k"]
+    else:
+        cmd += ["-c", "copy"]
+    return [
+        *cmd, "-f", "segment", "-segment_time", str(SEGMENT_S),
+        "-segment_start_number", str(original), "-segment_format", "mpegts",
+        "-segment_list", str(dossier / "original" / f"morceaux-r{reprise}.csv"),
+        "-segment_list_type", "csv",
+        str(dossier / "original" / "orig_%06d.ts"),
+    ]
 
 
 def commande_ffmpeg(
@@ -265,6 +296,7 @@ class Decoupeur:
         self.video = VideoMeta(
             node=self.cfg.node, video=self.cfg.video or f"{self.cfg.flux}-{debut:%Y%m%d-%H%M%S}",
             titre=self.cfg.titre, mode=self.cfg.mode, debut=format_utc(debut), audio=audio,
+            traitement=self.cfg.traitement,
         )
         self.etat = EtatDecoupeur()
         for variante in (*PLAFONDS_KBITS, "audio", "st"):
@@ -314,13 +346,20 @@ class Decoupeur:
             return numero, False
         if not fichier.exists():  # déjà traité et supprimé par le buffer (D4), descripteur compris
             return numero, False
+        produit = utc_now()
         self._deposer(Descripteur(
             type=type_, cle=cle, node=self.cfg.node, video=self.video.video, numero=numero,
             variante=variante, reprise=reprise.reprise,
             fichier=fichier.relative_to(self.cfg.racine).as_posix(),
             octets=fichier.stat().st_size, sha256=sha256(fichier),
-            debut_s=round(debut_s, 3), duree_s=round(duree_s, 3), produit=utc_now(),
+            debut_s=round(debut_s, 3), duree_s=round(duree_s, 3), produit=produit,
         ), file)
+        metriques.elements_publies.labels(type_, variante, self.video.mode).inc()
+        if type_ == "segment" and self.video.mode == "direct":
+            # Fin des images du segment, à l'horloge de la vidéo (debut + decalage des reprises).
+            fin = metriques.instant(self.video.debut) + debut_s + duree_s
+            metriques.retard_publication.labels(variante).observe(
+                max(0.0, metriques.instant(produit) - fin))
         return numero, True
 
     def scruter(self, reprise: Reprise) -> int:
@@ -345,12 +384,17 @@ class Decoupeur:
             publies += publie
             self.etat.prochain_bloc = max(self.etat.prochain_bloc, numero + 1)
         original = self.dossier / "original"
+        # Traitement « cloud » : les morceaux de l'original sont ce que l'Edge envoie (contrat,
+        # section 5) ; ils vont dans a-envoyer/ et donnent la fin de la vidéo.
+        cloud = self.video.traitement == "cloud"
         for nom, debut, fin in lire_liste_blocs(original / f"morceaux-r{r}.csv"):
             numero, publie = self._publier_element(
                 "original", "original", original / nom, reprise, reprise.decalage_s + debut,
-                fin - debut, "originaux")
+                fin - debut, "a-envoyer" if cloud else "originaux")
             publies += publie
             self.etat.prochain_original = max(self.etat.prochain_original, numero + 1)
+            if cloud:
+                self.etat.fin_s = max(self.etat.fin_s, round(reprise.decalage_s + fin, 3))
         if self.etat != avant:
             self._enregistrer_etat()
         self._surveiller_original(r)
@@ -364,7 +408,8 @@ class Decoupeur:
         (6.1 : le direct continue, sans original et sans erreur avant l'arrêt de ffmpeg).
         Ce contrôle rend le second cas visible dans les journaux.
         """
-        if not self.cfg.original or _est_mire(self.cfg.source) or r in self._original_en_panne:
+        if (not self.cfg.original or _est_mire(self.cfg.source) or r in self._original_en_panne
+                or self.video.traitement == "cloud"):
             return
         segments = len(lire_liste_hls(self.dossier / "480p" / f"index-r{r}.m3u8"))
         morceaux = len(lire_liste_blocs(self.dossier / "original" / f"morceaux-r{r}.csv"))
@@ -416,16 +461,22 @@ class Decoupeur:
         for ancienne in self.etat.reprises:  # éléments terminés juste avant un arrêt brutal
             self.scruter(ancienne)
         reprise = self._nouvelle_reprise()
+        metriques.reprises_ffmpeg.labels(self.video.mode).inc()
         # Dossier de l'original, créé à chaque reprise : une vidéo commencée avant la 4e sortie
         # (état repris après une mise à jour) ne l'a pas encore.
         (self.dossier / "original").mkdir(exist_ok=True)
         entree = entree_ffmpeg(self.cfg, audio and self.video.audio,
                                reprise.decalage_s if self.cfg.mode == "import" else 0.0)
-        cmd = commande_ffmpeg(self.cfg, entree, self.dossier, reprise.reprise,
-                              reprise.premier_segment, reprise.premier_bloc,
-                              reprise.premier_original)
+        if self.video.traitement == "cloud":  # traitement fixé à la création de la vidéo
+            cmd = commande_cloud(self.cfg, entree, self.dossier, reprise.reprise,
+                                 reprise.premier_original)
+        else:
+            cmd = commande_ffmpeg(self.cfg, entree, self.dossier, reprise.reprise,
+                                  reprise.premier_segment, reprise.premier_bloc,
+                                  reprise.premier_original)
         log.info("lancement de ffmpeg", extra={
             "video": self.video.video, "reprise": reprise.reprise,
+            "traitement": self.video.traitement,
             "premier_segment": reprise.premier_segment, "premier_bloc": reprise.premier_bloc,
             "premier_original": reprise.premier_original,
         })

@@ -60,6 +60,7 @@ from common.contrat import Descripteur, SegmentTexte, SousTitres
 from common.fichiers import ecrire_json, sha256
 from common.ids import EventId
 from common.timeutil import utc_now
+from edge import metriques
 from edge.politique import flux_deporte
 
 log = logging.getLogger("edge.transcripteur")
@@ -418,6 +419,15 @@ class Transcripteur:
         )
         ecrire_json(self.cfg.racine / "a-envoyer" / nom_st, descripteur)
         self._ranger(chemin)
+        if resultat.abandonne:
+            metriques.blocs_transcrits.labels("abandonne").inc()
+            metriques.brouillons_abandonnes.labels(
+                str(resultat.diagnostic.get("abandon", "budget"))).inc()
+        else:
+            metriques.blocs_transcrits.labels("texte" if st.voix else "sans_voix").inc()
+        metriques.calcul_bloc.observe(calcul_s)
+        metriques.retard_transcription.observe(
+            max(0.0, metriques.instant(descripteur.produit) - metriques.instant(audio.produit)))
         log.log(logging.WARNING if resultat.abandonne else logging.INFO,
                 "brouillon abandonné" if resultat.abandonne else "bloc transcrit", extra={
             **descripteur.event_id().log_fields(), "voix": st.voix, "langue": st.langue,

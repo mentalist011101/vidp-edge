@@ -287,3 +287,68 @@ def test_panne_de_l_original_puis_reprise_du_direct(
     relance = any(d.reprise > 0 for d in segments)
     alerte = any(r.getMessage() == "original en retard ou en panne" for r in caplog.records)
     assert relance or alerte
+
+
+# --- Traitement « cloud » : baseline Cloud-only (#117, contrat section 7) ---------------------
+
+
+def config_cloud(racine: Path, source: str) -> ConfigDecoupeur:
+    return ConfigDecoupeur(node="edge-a", flux="cam1", titre="Cam", source=source, racine=racine,
+                           temps_reel=False, scrutation_s=0.1, traitement="cloud")
+
+
+def test_traitement_invalide_refuse(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="traitement"):
+        ConfigDecoupeur(node="edge-a", flux="cam1", titre="x", source="mire", racine=tmp_path,
+                        traitement="hybride")
+
+
+@pytest.fixture(scope="module")
+def cloud_deux_reprises(tmp_path_factory: pytest.TempPathFactory, source_fichier: Path) -> Path:
+    racine = tmp_path_factory.mktemp("buffer")
+    for _ in range(2):  # deux lancements de ffmpeg sur la même vidéo, comme après une coupure
+        assert Decoupeur(config_cloud(racine, str(source_fichier))).executer_reprise() == 0
+    return racine
+
+
+def test_cloud_seul_l_original_est_garde(cloud_deux_reprises: Path,
+                                         source_fichier: Path) -> None:
+    racine = cloud_deux_reprises
+    [video] = (racine / "videos").iterdir()
+    meta = VideoMeta.model_validate_json((video / "video.json").read_text())
+    assert meta.traitement == "cloud" and meta.variantes == ["360p", "480p"]
+    # Ni 360p, ni 480p, ni audio : rien n'est réencodé ni transcrit sur l'Edge.
+    for dossier in ("360p", "480p", "audio"):
+        assert not list((video / dossier).glob("*.*")), dossier
+    assert not list((racine / "a-transcrire").iterdir())
+    # L'original recopié sans perte d'image, morceaux numérotés sans trou sur les deux reprises.
+    assert sorted(p.name for p in (video / "original").glob("*.ts")) == \
+        [f"orig_{i:06d}.ts" for i in range(8)]
+    for reprise in (0, 1):
+        noms = [n for n, _, _ in lire_liste_blocs(video / "original" / f"morceaux-r{reprise}.csv")]
+        assert nombre_images(*(video / "original" / n for n in noms)) == \
+            nombre_images(source_fichier)
+
+
+def test_cloud_les_morceaux_partent_par_a_envoyer(cloud_deux_reprises: Path) -> None:
+    racine = cloud_deux_reprises
+    [video] = (racine / "videos").iterdir()
+    assert not list((racine / "originaux").iterdir())
+    envoyes = descripteurs(racine, "a-envoyer")
+    assert [d.type for d in envoyes].count("video") == 1
+    morceaux = sorted((d for d in envoyes if d.type == "original"), key=lambda d: d.numero)
+    assert [d.numero for d in morceaux] == list(range(8))
+    assert all(d.variante == "original" and d.cle == f"edge-a/{video.name}/{d.numero}/original"
+               for d in morceaux)
+    etat = EtatDecoupeur.model_validate_json((video / "etat.json").read_text())
+    # Fin de la vidéo tenue par l'original : la 2e reprise commence après la 1re (20 s).
+    assert etat.reprises[1].decalage_s == pytest.approx(20.0, abs=0.1)
+    assert etat.fin_s == pytest.approx(40.0, abs=0.1)
+    assert morceaux[4].debut_s == pytest.approx(20.0, abs=0.1)
+
+
+def test_cloud_la_mire_est_encodee_comme_une_camera(tmp_path: Path) -> None:
+    assert Decoupeur(config_cloud(tmp_path, "mire:13")).executer_reprise() == 0
+    morceaux = [d for d in descripteurs(tmp_path, "a-envoyer") if d.type == "original"]
+    assert len(morceaux) >= 2
+    assert sum(d.duree_s for d in morceaux) == pytest.approx(13.0, abs=0.2)

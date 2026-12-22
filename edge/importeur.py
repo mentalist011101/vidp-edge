@@ -31,6 +31,7 @@ from pathlib import Path
 
 from common.fichiers import ecrire_json
 from common.timeutil import utc_now
+from edge import metriques
 from edge.buffer import nouvelles_videos_refusees
 from edge.decoupeur import ConfigDecoupeur, Decoupeur
 
@@ -98,6 +99,7 @@ class Importeur:
                     "segments": decoupeur.etat.prochain_segment,
                     "blocs": decoupeur.etat.prochain_bloc,
                 })
+                metriques.imports_decoupes.inc()
                 log.info("import découpé", extra={
                     "video": decoupeur.video.video, "fin_s": decoupeur.etat.fin_s,
                     "segments": decoupeur.etat.prochain_segment})
