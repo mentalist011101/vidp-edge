@@ -1,5 +1,5 @@
 version = 1
-revision = 5
+revision = 3
 requires-python = ">=3.11"
 resolution-markers = [
     "python_full_version >= '3.12'",
@@ -1133,6 +1133,7 @@ dependencies = [
 
 [package.optional-dependencies]
 cloud = [
+    { name = "faster-whisper" },
     { name = "psycopg", extra = ["binary", "pool"] },
 ]
 edge = [
@@ -1149,6 +1150,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "fastapi", specifier = ">=0.115" },
+    { name = "faster-whisper", marker = "extra == 'cloud'", specifier = ">=1.1" },
     { name = "faster-whisper", marker = "extra == 'edge'", specifier = ">=1.1" },
     { name = "psycopg", extras = ["binary", "pool"], marker = "extra == 'cloud'", specifier = ">=3.2" },
     { name = "pydantic-settings", specifier = ">=2.6" },

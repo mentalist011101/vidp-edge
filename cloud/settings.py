@@ -38,6 +38,15 @@ class CloudSettings(BaseSettings):
     # Attente avant de reprendre un travail échoué : base doublée à chaque prise, plafonnée.
     worker_reprise_base_s: float = 30.0
     worker_reprise_plafond_s: float = 600.0
+    # Volume de travail des workers (blocs audio reçus…), hors de /media : jamais servi.
+    travail_dir: Path = Path("/data/travail")
+    # Retranscription (D7 révisé) : modèle du Cloud, retenu par S0-1 ter ; son déploiement en
+    # pire cas (4 Go) est tranché par le débat #58. Dossier des modèles inclus dans l'image
+    # (<dossier>/<modèle>/model.bin) ; fils de calcul (0 : choix de CTranslate2) ; faisceau.
+    whisper_modele: str = "large-v3-turbo"
+    whisper_dossier: Path | None = Path("/opt/whisper")
+    whisper_threads: int = 0
+    whisper_faisceau: int = 5
     http_host: str = "0.0.0.0"  # noqa: S104  (écoute dans le conteneur)
     http_port: int = 8000
     log_level: str = "INFO"
