@@ -188,8 +188,9 @@ class CloudOnly:
     """Traitement du worker pour le type `cloud-only`."""
 
     def __init__(self, reserve: ConnectionPool, stockage: Stockage, depot: DepotTravail, *,
-                 ffmpeg: str = "ffmpeg") -> None:
+                 ffmpeg: str = "ffmpeg", avance_substitution: int = 2) -> None:
         self.reserve = reserve
+        self.avance_substitution = avance_substitution
         self.stockage = stockage
         self.depot = depot
         self.ffmpeg = ffmpeg
@@ -225,7 +226,7 @@ class CloudOnly:
             if sha_segment(conn, ligne["id"], variante, m.numero) is not None:
                 return False  # publié entre-temps par un autre worker
             publier_segment(conn, self.stockage, ligne, m.node, m.video, variante, m.numero,
-                            corps, entetes)
+                            corps, entetes, avance=self.avance_substitution)
         return True
 
     def _blocs(self, m: Morceau | Fin, video: dict[str, Any]) -> list[int]:

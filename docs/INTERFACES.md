@@ -299,13 +299,19 @@ Décision du 2026-12-11 : le front est une application **React** développée à
   maitre.m3u8
   360p/index.m3u8   360p/seg_000017.ts
   480p/index.m3u8   480p/seg_000017.ts
+  480p/complet.m3u8   (seulement après une substitution, quand tout le 480p est arrivé)
 ```
 
 - Servi en développement par FastAPI sous `/media` (Nginx plus tard, D11).
 - Une liste par variante plus une liste maîtresse ; `#EXT-X-PLAYLIST-TYPE:EVENT` pendant le traitement ; seulement la suite continue de segments depuis le premier ; `#EXT-X-ENDLIST` après `fin` (D11).
 - `#EXTINF` = `X-VidP-Duree-S` reçu, pas la durée nominale.
 - Quand `reprise` change entre deux segments consécutifs, le Cloud insère `#EXT-X-DISCONTINUITY` : une coupure de la caméra ne casse pas la lecture.
-- Substitution du 360p dans la liste 480p (S0-3) : hors tranche.
+- **Bascule 360p/480p (S0-3 option A, S3-3, 2026-12-22)** : la liste 480p porte le segment 360p à la place d'un 480p en retard, sous la forme `../360p/seg_000017.ts`, encadré de `#EXT-X-DISCONTINUITY`. Sans cela, la liste 480p s'arrêterait au premier 480p manquant, car un lecteur HLS change de qualité selon le débit, pas selon les segments présents.
+  - **Quand** : le segment n est substitué si son 480p n'est pas là et que la suite continue du 360p compte au moins `CLOUD_HLS_AVANCE_SUBSTITUTION` segments après n (2 par défaut, 0 : jamais). Un segment de retard est normal, puisque l'Edge envoie le 360p d'un segment avant son 480p (section 7).
+  - **Figé** : une entrée publiée ne change plus. Une liste `EVENT` ne fait que grandir (RFC 8216, 6.2.1). Un segment substitué reste donc en 360p dans `index.m3u8`, même si son 480p arrive ensuite ; les substitutions sont gardées dans la table `substitutions` (migration 0004).
+  - **Après** : quand la fin est connue et tout le 480p reçu, le Cloud écrit `480p/complet.m3u8` (`VOD`, 480p seulement), et la liste maîtresse pointe vers elle. Les nouveaux spectateurs ont le 480p complet ; ceux qui lisent déjà gardent `index.m3u8`, qui ne change pas.
+  - Le front ne lit que `maitre.m3u8` (champ `hls`, section 8) : rien ne change pour lui.
+  - La liste 360p n'emprunte jamais le 480p : le 360p passe avant dans l'ordre d'envoi.
 
 ## 10. Points encore ouverts
 

@@ -52,9 +52,11 @@ class Stockage:
         ecrire_atomique(chemin, contenu)
         return chemin
 
-    def ecrire_liste_variante(self, node: str, video: str, variante: str, texte: str) -> None:
+    def ecrire_liste_variante(self, node: str, video: str, variante: str, texte: str,
+                              nom: str = "index.m3u8") -> None:
+        """`index.m3u8` (liste qui grandit) ou `complet.m3u8` (480p complet, S3-3)."""
         dossier = self._dossier_variante(node, video, variante)
-        ecrire_atomique(dossier / "index.m3u8", texte.encode())
+        ecrire_atomique(dossier / nom, texte.encode())
 
     def ecrire_liste_maitresse(self, node: str, video: str, texte: str) -> None:
         ecrire_atomique(self.dossier_video(node, video) / "maitre.m3u8", texte.encode())

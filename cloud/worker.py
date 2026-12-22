@@ -59,7 +59,8 @@ def _cloud_only(settings: CloudSettings, reserve: ConnectionPool) -> Traitement:
     from cloud.cloud_only import CloudOnly
     from cloud.stockage import DepotTravail, Stockage
 
-    return CloudOnly(reserve, Stockage(settings.media_dir), DepotTravail(settings.travail_dir))
+    return CloudOnly(reserve, Stockage(settings.media_dir), DepotTravail(settings.travail_dir),
+                     avance_substitution=settings.hls_avance_substitution)
 
 
 # Traitements connus, par type de travail (contrat F4, section 7).

@@ -11,7 +11,7 @@ Décisions : D3, D5, D9, D11 ; contrat : [`docs/INTERFACES.md`](../docs/INTERFAC
 | `lecture.py` | F5 : `GET /api/v1/videos` et `GET /api/v1/videos/{node}/{video}` (JSON pour le front React) |
 | `export.py` | Sous-titres en SRT et WebVTT : `GET /api/v1/videos/{node}/{video}/sous-titres.srt` (ou `.vtt`) |
 | `reception.py` | F4 : `PUT` idempotents (vidéo, segments, sous-titres, fin, blocs audio Opus, morceaux de l'original), codes du contrat ; met en file le travail d'un élément reçu pour traitement |
-| `hls.py` | F6 : listes par variante (EVENT, suite continue, discontinuités, fin) et liste maîtresse |
+| `hls.py` | F6 : listes par variante (EVENT, suite continue, discontinuités, fin), liste maîtresse, bascule 360p/480p (S3-3) |
 | `stockage.py` | Couche d'accès aux fichiers : `<media>/<node>/<video>/…` (publié) et volume de travail (`DepotTravail`, jamais servi), écritures atomiques |
 | `metriques.py` | Métriques Prometheus (D8, S4-1) : réception, file de travaux, durées des traitements ; `GET /metrics` |
 | `travaux.py` | File de travaux dans PostgreSQL : `FOR UPDATE SKIP LOCKED`, durée limite, reprise après échec |
@@ -28,6 +28,7 @@ Décisions : D3, D5, D9, D11 ; contrat : [`docs/INTERFACES.md`](../docs/INTERFAC
 | `CLOUD_DATABASE_URL` | aucune | Base PostgreSQL ; absente : pas prêt, réception en 503 |
 | `CLOUD_MIGRATE_ON_START` | `true` | Applique les migrations manquantes au démarrage |
 | `CLOUD_MEDIA_DIR` | `/data/media` | Volume des segments et des listes HLS |
+| `CLOUD_HLS_AVANCE_SUBSTITUTION` | `2` | Bascule 360p/480p (S3-3) : un 480p en retard est remplacé par le 360p dans la liste 480p quand le 360p a au moins ce nombre de segments d'avance ; `0` : jamais. Valeur de départ, non mesurée |
 | `CLOUD_MAX_SEGMENT_OCTETS` | `20000000` | Taille maximale d'un segment reçu (422 `trop_gros` au-delà) |
 | `CLOUD_CORS_ORIGINS` | vide | Origines autorisées depuis un navigateur, séparées par des virgules (dev : `http://localhost:5173`) |
 | `CLOUD_DB_POOL_MAX` | `8` | Connexions PostgreSQL ouvertes au plus |

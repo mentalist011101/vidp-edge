@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -18,6 +19,11 @@ class CloudSettings(BaseSettings):
     migrate_on_start: bool = True
     # Volume des segments et des listes HLS (F6).
     media_dir: Path = Path("/data/media")
+    # Bascule 360p/480p (S0-3, S3-3) : un 480p en retard est remplacé par le 360p dans la liste
+    # 480p quand le 360p a au moins ce nombre de segments d'avance ; 0 : jamais. 2 : l'Edge
+    # envoie le 360p d'un segment avant son 480p, un segment de retard est donc normal.
+    # Valeur de départ, non mesurée : à vérifier sous bridage (S5).
+    hls_avance_substitution: int = Field(default=2, ge=0)
     # Taille maximale d'un segment reçu ; au-delà : 422 trop_gros (segment de 6 s ≈ 1 Mo, S0-4).
     max_segment_octets: int = 20_000_000
     # Origines autorisées à appeler l'API depuis un navigateur (CORS), séparées par des virgules ;
