@@ -6,8 +6,9 @@ le découpeur (vidéo, segments) et le transcripteur (sous-titres).
 Sortie : des PUT adressés par la clé vers l'API de réception du Cloud (F4, docs/INTERFACES.md).
 
 Règles du contrat :
-- ordre d'envoi : vidéo, puis sous-titres (les plus récents d'abord, D4), puis 360p, puis 480p
-  (D1) ; les éléments d'une vidéo attendent que sa vidéo soit confirmée (sinon 404) ;
+- ordre d'envoi : vidéo, puis sous-titres (les plus récents d'abord, D4), puis 360p, puis
+  audio Opus (#116, contrat de #20), puis 480p (D1) ; les éléments d'une vidéo attendent que
+  sa vidéo soit confirmée (sinon 404) ;
 - 200 ou 201 : confirmé, le descripteur est déplacé dans envoye/ (D3 : sortie du buffer après
   confirmation seulement) ;
 - 409 ou 422 : erreur journalisée, pas de nouvel essai ; comptée comme perte « refuse » ;
@@ -40,6 +41,9 @@ Module d'envoi (S2-2) :
 
 Paliers de dégradation, rattrapage depuis l'original et conservation des originaux (S2-3) :
 edge/paliers.py, appelé par le coordinateur au plus une fois par seconde.
+
+Politique adaptative (S3-2, D5) : edge/politique.py, évaluée par le coordinateur au plus une fois
+toutes les 5 s, à partir des octets en attente, du palier et de l'état du lien.
 """
 
 from __future__ import annotations
@@ -72,6 +76,7 @@ from edge.buffer import (
     cle_du_nom,
 )
 from edge.paliers import ConfigPaliers, Gestion
+from edge.politique import ConfigPolitique, Politique
 
 log = logging.getLogger("edge.envoyeur")
 
@@ -99,6 +104,7 @@ class ConfigEnvoyeur:
     fenetre_partage_s: float = 30.0
     seuil_rattrapage_s: float = 12.0  # âge au-delà duquel un segment est du rattrapage
     paliers: ConfigPaliers = field(default_factory=ConfigPaliers)  # S2-3
+    politique: ConfigPolitique = field(default_factory=ConfigPolitique)  # S3-2
 
     def __post_init__(self) -> None:
         if urlsplit(self.cloud_url).scheme not in ("http", "https"):
@@ -141,8 +147,9 @@ class Partage:
     _envois: deque[tuple[float, int, str]] = field(default_factory=deque)  # (instant, octets, flux)
 
     def flux(self, type_: str, produit: str | None, maintenant: float) -> str:
-        """Vidéo et sous-titres : hors partage ; segment : direct ou rattrapage selon son âge."""
-        if type_ != "segment":
+        """Vidéo et sous-titres : hors partage ; segment, bloc audio ou morceau de l'original :
+        direct ou rattrapage selon son âge."""
+        if type_ not in ("segment", "audio", "original"):
             return HORS_PARTAGE
         instant = _epoque(produit)
         if instant is not None and maintenant - instant > self.seuil_s:
@@ -188,9 +195,21 @@ def requete(d: Descripteur, racine: Path) -> Requete:
     if d.type == "st":
         return Requete(f"/api/v1/sous-titres/{node}/{video}/{d.numero}", corps,
                        {"Content-Type": "application/json"})
-    if d.type == "segment" and d.variante in ("360p", "480p"):
+    # Morceau de l'original : traitement « cloud » seulement, par l'appel des segments (contrat,
+    # section 7, 2026-12-22 ; #117).
+    if (d.type == "segment" and d.variante in ("360p", "480p")) or (
+            d.type == "original" and d.variante == "original"):
         return Requete(f"/api/v1/segments/{node}/{video}/{d.variante}/{d.numero}", corps, {
             "Content-Type": "video/mp2t",
+            "X-VidP-Sha256": d.sha256,
+            "X-VidP-Duree-S": str(d.duree_s),
+            "X-VidP-Debut-S": str(d.debut_s),
+            "X-VidP-Reprise": str(d.reprise),
+            "X-VidP-Produit": d.produit,
+        })
+    if d.type == "audio" and d.variante == "opus":
+        return Requete(f"/api/v1/audio/{node}/{video}/{d.numero}", corps, {
+            "Content-Type": "audio/ogg",
             "X-VidP-Sha256": d.sha256,
             "X-VidP-Duree-S": str(d.duree_s),
             "X-VidP-Debut-S": str(d.debut_s),
@@ -292,6 +311,7 @@ class Envoyeur:
         self._lien_rouvert = 0.0  # instant (monotonic) où les envois peuvent reprendre
         self.partage = Partage(cfg.part_rattrapage, cfg.fenetre_partage_s, cfg.seuil_rattrapage_s)
         self.gestion = Gestion(self.buffer, cfg.paliers)
+        self.politique = Politique(cfg.racine, cfg.politique)
 
     def a_envoyer(self) -> list[str]:
         """Inscrit les nouveaux descripteurs ; renvoie ceux à envoyer maintenant, dans l'ordre."""
@@ -425,6 +445,7 @@ class Envoyeur:
         en_cours: dict[Future[Resultat], str] = {}
         while True:
             self.gestion.tour(set(en_cours.values()))
+            self._politique()
             places = self._places(len(en_cours))
             if places:
                 for nom in self.choisir(places, tentes):
@@ -437,6 +458,12 @@ class Envoyeur:
                 nom = en_cours.pop(futur)
                 if self.appliquer(nom, futur.result()) is not None:
                     confirmes += 1
+
+    def _politique(self) -> None:
+        """Politique adaptative (S3-2), au plus une fois par période."""
+        if self.politique.pret():
+            self.politique.tour(self.buffer.backlog()[1], self.cfg.paliers.plafond_envoi,
+                                self.gestion.paliers.palier, self.lien_coupe)
 
     def executer(self, arret: threading.Event) -> None:
         """Boucle du fil d'exécution de l'envoyeur, jusqu'à ce que `arret` soit levé."""

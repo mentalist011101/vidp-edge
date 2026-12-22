@@ -4,8 +4,8 @@ Principe de D4 : « ne pas produire ce qu'on ne pourra pas envoyer », mais rien
 
 Jauge : les octets en attente d'envoi dans le buffer, rapportés au plafond `plafond_envoi`.
 - Palier 0 (normal) : tout part.
-- Palier 1 (jauge ≥ 50 %) : le 480p du direct est différé ; partent la vidéo, les sous-titres et
-  le 360p.
+- Palier 1 (jauge ≥ 50 %) : le 480p et l'audio Opus du direct sont différés ; partent la vidéo,
+  les sous-titres et le 360p.
 - Palier 2 (jauge ≥ 80 %) : le 360p est différé aussi ; ne partent que les métadonnées (vidéo et
   sous-titres).
 Le palier monte dès que la jauge passe un seuil ; il ne redescend que sous un seuil plus bas
@@ -50,6 +50,7 @@ from common.fichiers import ecrire_atomique, ecrire_json, sha256
 from common.timeutil import utc_now
 from edge.buffer import (
     ETAT_BUFFER,
+    FICHIER_ABSENT,
     ORIGINAL_ABSENT,
     RATTRAPAGE_ECHOUE,
     Buffer,
@@ -59,7 +60,9 @@ from edge.decoupeur import IMAGE_CLE_S, PLAFONDS_KBITS
 
 log = logging.getLogger("edge.paliers")
 
-VARIANTES_DIFFEREES = {0: (), 1: ("480p",), 2: ("360p", "480p")}
+# L'audio Opus (#116) est différé avec le 480p : le brouillon reste le sous-titre (dégradation
+# déclarée) ; son fichier est toujours gardé, il ne se refait pas depuis l'original.
+VARIANTES_DIFFEREES = {0: (), 1: ("480p", "opus"), 2: ("360p", "480p", "opus")}
 _HAUTEUR = {"360p": 360, "480p": 480}
 MO = 1024 * 1024
 
@@ -246,6 +249,12 @@ class Gestion:
         for r in self.buffer.a_differer(VARIANTES_DIFFEREES[palier], exclus):
             if self._mode(r["video"]) != "direct":
                 continue
+            if r["type"] == "audio":  # fichier gardé : rien pour le refaire
+                if r["etat"] == "en_attente":
+                    self.buffer.differer(r["descripteur"], supprimer_fichier=False)
+                    log.info("bloc audio différé", extra={
+                        "event": cle_du_nom(r["descripteur"]), "palier": palier})
+                continue
             couvert = (r["debut_s"] is not None and r["duree_s"] is not None and self.buffer
                        .morceaux(r["video"], r["debut_s"], r["debut_s"] + r["duree_s"]))
             if r["etat"] == "differe" and not couvert:
@@ -270,6 +279,11 @@ class Gestion:
                 self.buffer.reprendre(nom, r["octets"], r["sha256"])
                 log.info("rattrapage : segment remis dans la file",
                          extra={"event": cle_du_nom(nom)})
+                continue
+            if r["type"] == "audio":
+                self.buffer.perdre(nom, FICHIER_ABSENT, "bloc audio différé sans son fichier")
+                log.error("rattrapage impossible : fichier audio absent",
+                          extra={"event": cle_du_nom(nom)})
                 continue
             morceaux = self.buffer.morceaux(r["video"], r["debut_s"],
                                             r["debut_s"] + r["duree_s"])

@@ -49,7 +49,27 @@ services:
       CLOUD_CORS_ORIGINS: http://localhost:5173   # serveur de développement du front React
     volumes:
       - cloud-media:/data/media   # segments et listes HLS (F6)
+      - cloud-travail:/data/travail   # blocs Opus et morceaux de l'original reçus, jamais servis
     ports: ["8001:8000"]
+    depends_on:
+      postgres: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/readyz', timeout=2)"]
+      <<: *readyz
+
+  # Worker du Cloud (D11, S3-1) : vide la file de travaux PostgreSQL, à part de l'API. Image
+  # « worker » du Cloud : ffmpeg et modèle large-v3-turbo inclus (téléchargé à la construction).
+  # Lit les éléments déposés par l'API dans le volume partagé cloud-travail ; en mode Cloud-only,
+  # publie aussi des segments dans cloud-media. Plusieurs workers : --scale cloud-worker=2.
+  cloud-worker:
+    build: { context: ., dockerfile: cloud/Dockerfile, target: worker }
+    <<: *hardening
+    environment:
+      CLOUD_DATABASE_URL: postgresql://vidp@postgres:5432/vidp
+      CLOUD_WORKER_TYPES: retranscription,cloud-only
+    volumes:
+      - cloud-travail:/data/travail   # écrit par l'API, lu par le worker
+      - cloud-media:/data/media   # segments publiés par le mode Cloud-only
     depends_on:
       postgres: { condition: service_healthy }
     healthcheck:
@@ -114,6 +134,7 @@ services:
 volumes:
   pgdata:
   cloud-media:
+  cloud-travail:
   edge-a-buffer:
   edge-b-buffer:
   edge-a-imports:

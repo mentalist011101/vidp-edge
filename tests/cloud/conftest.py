@@ -75,7 +75,9 @@ def base_migree(fabrique_bases) -> str:
 def base(base_migree: str) -> str:
     """La base migrée, vidée avant chaque test."""
     with psycopg.connect(base_migree, autocommit=True) as conn:
-        conn.execute("TRUNCATE videos, segments, sous_titres RESTART IDENTITY CASCADE")
+        conn.execute(
+            "TRUNCATE videos, segments, sous_titres, recus, travaux RESTART IDENTITY CASCADE"
+        )
     return base_migree
 
 
@@ -85,8 +87,15 @@ def media(tmp_path: Path) -> Path:
 
 
 @pytest.fixture
-def client(base: str, media: Path) -> Iterator[TestClient]:
+def travail(tmp_path: Path) -> Path:
+    """Volume de travail du Cloud (blocs audio et morceaux de l'original reçus)."""
+    return tmp_path / "travail"
+
+
+@pytest.fixture
+def client(base: str, media: Path, travail: Path) -> Iterator[TestClient]:
     """Client HTTP de l'application, avec la réserve de connexions ouverte."""
-    settings = CloudSettings(database_url=base, media_dir=media, max_segment_octets=100_000)
+    settings = CloudSettings(database_url=base, media_dir=media, travail_dir=travail,
+                             max_segment_octets=100_000)
     with TestClient(create_app(settings)) as c:
         yield c

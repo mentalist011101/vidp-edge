@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from cloud.stockage import Stockage
+from cloud.stockage import DepotTravail, Stockage
 
 
 def test_arborescence_du_contrat(tmp_path: Path) -> None:
@@ -48,3 +48,21 @@ def test_identifiants_refuses(tmp_path: Path, node: str, video: str, variante: s
 
 def test_url_publique() -> None:
     assert Stockage.url_maitresse("edge-a", "v") == "/media/edge-a/v/maitre.m3u8"
+
+
+def test_depot_travail_noms_du_buffer_et_chemin_relatif(tmp_path: Path) -> None:
+    depot = DepotTravail(tmp_path)
+    relatif = depot.ecrire("edge-a", "v", "opus", 3, b"ogg")
+    assert relatif == Path("edge-a/v/opus/blk_000003.opus")
+    assert (tmp_path / relatif).read_bytes() == b"ogg"
+    assert depot.relatif("edge-a", "v", "original", 17) == Path("edge-a/v/original/orig_000017.ts")
+    assert not list(tmp_path.rglob("*.tmp"))
+
+
+@pytest.mark.parametrize(("node", "variante", "numero"), [
+    ("../x", "opus", 0), ("edge-a", "360p", 0), ("edge-a", "opus", -1),
+])
+def test_depot_travail_refuse(tmp_path: Path, node: str, variante: str, numero: int) -> None:
+    with pytest.raises(ValueError):
+        DepotTravail(tmp_path).relatif(node, "v", variante, numero)
+

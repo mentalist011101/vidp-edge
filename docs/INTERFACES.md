@@ -15,7 +15,7 @@ Les points encore ouverts sont marqués **[OUVERT]** et regroupés en section 10
 
 Une vidéo C1 rejouée par la caméra simulée traverse un Edge, arrive au Cloud une seule fois et devient lisible sur la page, avec le brouillon de sous-titres. Tout tourne dans `docker-compose.dev.yml`.
 
-Hors tranche (sprints suivants) : buffer SQLite et priorités fines (S2-1), backoff et coupure WAN (S2-2), mTLS et Nginx (S5), retranscription au Cloud et envoi de l'audio (S3), import de fichiers de tout format, substitution du 360p dans la liste 480p (S0-3), k3s.
+Hors tranche (sprints suivants) : buffer SQLite et priorités fines (S2-1), backoff et coupure WAN (S2-2), mTLS et Nginx (S5), retranscription au Cloud et envoi de l'audio (S3), substitution du 360p dans la liste 480p (S0-3), k3s.
 
 ## 2. Les blocs
 
@@ -86,13 +86,14 @@ Racine : `EDGE_BUFFER_DIR` (`/data/buffer`), volume de l'Edge. Les trois blocs t
     360p/seg_000017.ts
     480p/seg_000017.ts
     audio/blk_000003.wav
+    audio/blk_000003.opus      # même bloc en Opus, écrit par B3 après le brouillon (2026-12-22)
     original/orig_000017.ts    # morceau de l'original, recopié sans réencodage (2026-12-16)
     st/blk_000003.json         # sous-titres (schéma S, frontière F3)
   a-transcrire/<descripteur>.json   # écrit par B2, lu par B3
-  a-envoyer/<descripteur>.json      # écrit par B2 et B3, lu par B4
+  a-envoyer/<descripteur>.json      # écrit par B2 et B3, lu par B4 (y compris le bloc Opus)
   envoye/<descripteur>.json         # déplacé par B4 après confirmation
   transcrit/<descripteur>.json      # descripteur audio déplacé par B3 après transcription
-  originaux/<descripteur>.json      # écrit par B2, lu par le buffer (S2-3) ; jamais envoyé
+  originaux/<descripteur>.json      # écrit par B2, lu par le buffer (S2-3) ; jamais envoyé en traitement « edge »
   flux/<flux>.json                  # vidéo en cours du flux (interne à B2)
 ```
 
@@ -104,6 +105,7 @@ Le nom d'un descripteur est la clé avec `/` remplacé par `__` : `edge-a__cam1-
 |---|---|
 | Segment vidéo | MPEG-TS, H.264 `veryfast`, CRF 23, plafonné à 800 kbit/s (360p) et 1 500 kbit/s (480p), image clé toutes les 2 s, 6 s, son AAC (S0-4, S1-a) |
 | Bloc audio | WAV PCM 16 kHz mono 16 bits, 30 s (plus court en fin de reprise) |
+| Bloc audio envoyé (2026-12-22) | Même bloc en **Opus**, conteneur Ogg, mono, 24 kbit/s (`ffmpeg -c:a libopus -b:a 24k -ac 1`, ffmpeg de Debian). Écrit par B3 après le brouillon, en `.tmp` puis renommé (D4) |
 | Morceau d'original | MPEG-TS recopié de la source sans réencodage (`-c copy`), environ 6 s, coupé sur les images clés de la source (4e sortie du ffmpeg unique, décision du 2026-12-16, #85) ; aucun pour la mire |
 
 Côté ffmpeg : `-f hls -hls_time 6 -hls_list_size 0 -hls_flags temp_file -start_number N -hls_segment_filename …/seg_%06d.ts` pour la vidéo ; `-f segment -segment_time 30 -segment_start_number B -segment_list …/blocs.csv -segment_list_type csv` pour l'audio. Un segment est complet quand il apparaît dans la liste tenue par ffmpeg ; le superviseur Python de B2 lit ces listes et écrit les descripteurs.
@@ -129,9 +131,13 @@ Côté ffmpeg : `-f hls -hls_time 6 -hls_list_size 0 -hls_flags temp_file -start
 }
 ```
 
-`type` vaut `video`, `segment`, `audio` (dans `a-transcrire/`, puis `transcrit/` une fois traité ; jamais envoyé), `original` (dans `originaux/` ; jamais envoyé) ou `st`. Le découpeur cherche un descripteur dans les cinq files avant d'en publier un, pour ne jamais republier un élément.
+`type` vaut `video`, `segment`, `audio`, `original` ou `st`. Pour `audio`, la variante distingue deux descripteurs :
+- `audio` : le WAV, dans `a-transcrire/`, puis dans `transcrit/` une fois traité ; jamais envoyé ;
+- `opus` : le même bloc en Opus, dans `a-envoyer/` (2026-12-22).
 
-**Morceaux de l'original** (décision de Luciano du 2026-12-16, option 1 de l'agent A, #87) : un descripteur par morceau, `type` = `original`, `variante` = `original`, `numero` = numéro du morceau. Les morceaux sont numérotés comme les segments : sans jamais revenir en arrière dans la vidéo, avec le compteur `prochain_original` de `etat.json` passé à ffmpeg à chaque relance, et `premier_original` dans chaque reprise. `debut_s` et `duree_s` viennent des bornes tenues par ffmpeg (même horloge que les segments, plus le `decalage_s` de la reprise) ; en direct, ces bornes suivent les images clés de la caméra et ne coïncident pas avec celles des segments : pour rattraper le segment *n*, on prend les morceaux qui couvrent `[debut_s, debut_s + duree_s)`. Le descripteur n'est **jamais envoyé** : il sert au buffer (S2-3) à protéger l'original tant que ses versions ne sont pas confirmées, puis à le supprimer (D4). Pour `video`, `numero`, `variante`, `reprise`, `debut_s` et `duree_s` sont `null`, et la clé vaut `edge-a/<video>/-/-` (champs absents de `EventId`).
+`original` va dans `originaux/` et n'est jamais envoyé en traitement `edge` ; en traitement `cloud`, il va dans `a-envoyer/`, voir plus bas. Le découpeur cherche un descripteur dans les cinq files avant d'en publier un, pour ne jamais republier un élément.
+
+**Morceaux de l'original** (décision de Luciano du 2026-12-16, option 1 de l'agent A, #87) : un descripteur par morceau, `type` = `original`, `variante` = `original`, `numero` = numéro du morceau. Les morceaux sont numérotés comme les segments : sans jamais revenir en arrière dans la vidéo, avec le compteur `prochain_original` de `etat.json` passé à ffmpeg à chaque relance, et `premier_original` dans chaque reprise. `debut_s` et `duree_s` viennent des bornes tenues par ffmpeg (même horloge que les segments, plus le `decalage_s` de la reprise) ; en direct, ces bornes suivent les images clés de la caméra et ne coïncident pas avec celles des segments : pour rattraper le segment *n*, on prend les morceaux qui couvrent `[debut_s, debut_s + duree_s)`. En traitement `edge`, le descripteur n'est **jamais envoyé** : il sert au buffer (S2-3) à protéger l'original tant que ses versions ne sont pas confirmées, puis à le supprimer (D4). Pour `video`, `numero`, `variante`, `reprise`, `debut_s` et `duree_s` sont `null`, et la clé vaut `edge-a/<video>/-/-` (champs absents de `EventId`).
 
 **Schéma V (`video.json`)**
 
@@ -146,11 +152,19 @@ Côté ffmpeg : `-f hls -hls_time 6 -hls_list_size 0 -hls_flags temp_file -start
   "segment_s": 6,
   "bloc_audio_s": 30,
   "variantes": ["360p", "480p"],
-  "audio": true
+  "audio": true,
+  "traitement": "edge"
 }
 ```
 
 `debut` = instant où le découpeur lance ffmpeg pour la première fois (approximation, voir section 10). Pas de piste son (D1 bis) : `audio` = `false`, aucun bloc.
+
+**Champ `traitement`** (décision de Luciano du 2026-12-22, #20, #114) : il dit qui analyse la vidéo.
+- `edge` (Edge-first) : la valeur par défaut. Un `video.json` écrit sans ce champ reste valide et vaut `edge`.
+- `cloud` (baseline Cloud-only, scénario obligatoire de l'énoncé) : l'Edge n'analyse rien. Le découpeur ne garde que la sortie « original » (`-c copy`), sans 360p, sans 480p et sans audio ; le transcripteur ne travaille pas. Chaque descripteur `original` est publié dans `a-envoyer/` au lieu de `originaux/`, et l'Edge l'envoie (section 7). Le Cloud transcode alors en 360p et 480p et transcrit avec le **même modèle final** qu'en Edge-first (D7 : comparaison juste). `variantes` garde `["360p", "480p"]` : ce sont les versions que le Cloud produira.
+- Côté Edge, la valeur vient d'une variable d'environnement, `EDGE_TRAITEMENT` (`edge` par défaut). Le nom de cette variable reste à confirmer par l'agent B, qui la code.
+
+**Vidéos importées** (décision du 2026-12-22, déléguée par Luciano à l'agent A, #113) : un fichier accepté par l'ingestion (`EDGE_IMPORTS_DIR/acceptes/<id>/`, S1-1) devient une vidéo `imp-<id>`, où `<id>` est l'identifiant de l'ingestion (nom du fichier ramené à `[a-z0-9-]`, puis les 12 premiers caractères de son SHA-256). Le nom est stable : un redémarrage retrouve la même vidéo, et deux dépôts du même contenu sont déjà refusés comme doublons. Dans `video.json` : `mode` = `import`, `titre` = nom du fichier déposé, `debut` = début de la découpe. Le découpeur lit `normalise.mp4` ; segments, blocs et descripteurs sont ceux du direct. **Original d'un import** : le fichier déposé, gardé tel quel dans `acceptes/<id>/source.<ext>`, sur le volume des imports hors du buffer plafonné. Le découpeur n'en fait donc pas de morceaux (aucun descripteur `original`), et la version normalisée n'est pas un original. Après un arrêt en cours de fichier, la reprise repart à `fin_s` (`-ss`, `decalage_s` = `fin_s`, numérotation continue) ; le fichier fini, `acceptes/<id>/decoupe.json` est écrit.
 
 **Schéma E (`etat.json`, interne à B2)**
 
@@ -203,6 +217,10 @@ Côté ffmpeg : `-f hls -hls_time 6 -hls_list_size 0 -hls_flags temp_file -start
 - Les temps de faster-whisper sont relatifs au bloc : B3 ajoute le `debut_s` du bloc.
 - Bloc sans voix (VAD) : `voix` = `false`, `segments` = `[]`, et le bloc est quand même envoyé, pour que la page sache qu'il est traité.
 - `calcul_s` sert à vérifier le budget de 15 s par bloc (D7).
+- **Brouillon abandonné** (D7, décision du 2026-12-22, déléguée par Luciano à l'agent A, #110) : `voix` = `true`, `segments` = `[]`, `langue` = `proba_langue` = `null`, `calcul_s` = temps passé avant l'abandon. Sens : « parole détectée, pas de brouillon, à transcrire au Cloud ». Un bloc transcrit avec de la voix a toujours au moins un segment, et un bloc sans parole a `voix` = `false` : la combinaison est donc sans ambiguïté. Le schéma, la table `sous_titres` et l'API ne changent pas. Deux causes, données dans le journal de l'Edge (champ `abandon`) :
+  - `budget` : plus de 15 s de calcul (`EDGE_BUDGET_BLOC_S`) alors que le lien vers le Cloud est disponible ; Whisper tourne dans un processus à part, arrêté sur-le-champ ;
+  - `retard` : garde-fou, bloc en attente depuis plus de `EDGE_RETARD_MAX_S` ; Whisper n'est pas lancé, seule la VAD décide entre `voix` = `false` et brouillon abandonné. Désactivé par défaut : le seuil relève de D5 et sera fixé par la mesure.
+- **Lien disponible** (même décision) : le transcripteur le lit sur le volume, sans parler à l'envoyeur (section 5) : une confirmation du Cloud depuis moins de `EDGE_FENETRE_LIEN_S` (60 s), c'est-à-dire la date de modification du dossier `envoye/`, où l'envoyeur range chaque élément confirmé. Sans confirmation récente (démarrage, rien à envoyer, coupure), le lien est jugé coupé et le bloc est terminé quel que soit le temps : c'est l'erreur la moins coûteuse (du calcul en plus, jamais un sous-titre en moins pendant une coupure).
 - `incertain` reste `false` tant que le seuil n'est pas fixé (section 10) ; le `logprob` moyen de chaque segment est enregistré pour le fixer plus tard.
 
 **Tester seul.** Rejouer les blocs de C1 et les cas de B7 : sans son (aucun bloc), silences (`voix` = `false`), bruit ; vérifier le schéma et que `calcul_s` ≤ 15 sur la machine de développement (constat, pas une campagne de mesure).
@@ -214,12 +232,17 @@ En développement : HTTP simple vers `EDGE_CLOUD_URL` (`http://cloud:8000`) ; mT
 | Méthode et chemin | Corps | Réponses |
 |---|---|---|
 | `PUT /api/v1/videos/{node}/{video}` | JSON, schéma V | 201 créé ; 200 déjà reçu (identique) ; 409 même clé, contenu différent ; 422 invalide |
-| `PUT /api/v1/segments/{node}/{video}/{variante}/{n}` | octets du `.ts`, `Content-Type: video/mp2t` ; en-têtes `X-VidP-Sha256`, `X-VidP-Duree-S`, `X-VidP-Debut-S`, `X-VidP-Reprise`, `X-VidP-Produit` | 201 ; 200 déjà reçu (même empreinte) ; 409 empreinte différente ; 404 `video_inconnue` ; 422 empreinte ne correspondant pas au corps |
+| `PUT /api/v1/segments/{node}/{video}/{variante}/{n}` | octets du `.ts`, `Content-Type: video/mp2t` ; en-têtes `X-VidP-Sha256`, `X-VidP-Duree-S`, `X-VidP-Debut-S`, `X-VidP-Reprise`, `X-VidP-Produit`. `variante` : `360p`, `480p`, ou `original` (morceau de l'original, traitement `cloud` seulement, 2026-12-22) | 201 ; 200 déjà reçu (même empreinte) ; 409 empreinte différente ; 404 `video_inconnue` ; 422 empreinte ne correspondant pas au corps, ou `original` pour une vidéo en traitement `edge` |
+| `PUT /api/v1/audio/{node}/{video}/{bloc}` (2026-12-22) | octets du `.opus`, `Content-Type: audio/ogg` ; mêmes en-têtes que les segments | 201 ; 200 ; 409 ; 404 ; 422 |
 | `PUT /api/v1/sous-titres/{node}/{video}/{bloc}` | JSON, schéma S | 201 ; 200 ; 409 ; 404 ; 422 |
 | `PUT /api/v1/videos/{node}/{video}/fin` | `{"dernier_segment": 241, "fin": "…Z"}` | 201 ; 200 ; 404 |
 
 - Corps de réponse : `{"cle": "edge-a/cam1-…/17/480p", "statut": "cree" | "deja_recu"}` ; en erreur `{"erreur": "video_inconnue", "detail": "…"}`.
-- L'envoyeur considère **200 et 201 comme une confirmation** (déplacer le descripteur dans `envoye/`), **409 et 422 comme une erreur à journaliser sans réessayer**, et tout le reste (404, 5xx, délai dépassé) comme **à réessayer plus tard**. 404 arrive si un segment passe avant `video.json` : l'ordre d'envoi est vidéo, puis sous-titres, puis 360p, puis 480p (D1 ; D4 : sous-titres les plus récents d'abord).
+- L'envoyeur considère **200 et 201 comme une confirmation** (déplacer le descripteur dans `envoye/`), **409 et 422 comme une erreur à journaliser sans réessayer**, et tout le reste (404, 5xx, délai dépassé) comme **à réessayer plus tard**. 404 arrive si un segment passe avant `video.json`. **Ordre d'envoi** (D1, complété le 2026-12-22) : vidéo, sous-titres, 360p, **audio Opus**, 480p. Les sous-titres les plus récents passent d'abord (D4). L'audio passe après l'extrait utile, mais avant le 480p, qui est le plus lourd. En traitement `cloud`, il n'y a que la vidéo et les morceaux de l'original.
+- **Paliers** (D4) : l'audio est suspendu dès le palier 1, comme le 480p. Le brouillon reste alors le seul sous-titre : dégradation déclarée. L'audio n'est pas jeté et part au rattrapage.
+- **Au Cloud** (tranché par l'agent D le 2026-12-22 sur délégation de Luciano ; S3-1 s'y aligne) :
+  - **Bloc audio** reçu par `PUT /api/v1/audio/…` : il est stocké dans le volume du Cloud, puis un travail `retranscription` est mis en file. Ce travail porte **la clé de l'envoi**, `edge-a/<video>/<bloc>/opus`, pour relier journaux et horodatages de l'Edge et du Cloud (D8). Son résultat est la version `finale` des sous-titres du bloc, lue par F5 et les exports.
+  - **Morceau de l'original** reçu par `PUT /api/v1/segments/…/original/{n}` : il n'entre **jamais** dans les listes HLS. Le Cloud produit lui-même ses segments 360p et 480p à partir des morceaux. Un travail `cloud-only` est mis en file avec la clé de l'envoi, `edge-a/<video>/<n>/original`. Le Cloud répond 422 si la vidéo est en traitement `edge`.
 - Le Cloud enregistre `recu` (son horloge) pour chaque clé, en plus de `produit` envoyé par l'Edge (D8).
 - Une caméra en boucle ne s'arrête jamais : `fin` n'est envoyée que si le flux s'arrête pour de bon (mode sans boucle).
 
@@ -288,12 +311,13 @@ Décision du 2026-12-11 : le front est une application **React** développée à
 
 | Point | Source | Proposition pour la tranche |
 |---|---|---|
-| Format des blocs audio qui traverseront le WAN | S1-a ; D7 révisé prévoit Opus ≈ 24 kbit/s | WAV sur l'Edge ; audio non envoyé dans la tranche |
 | Machine de la caméra simulée au déploiement | S1-a | Service à part dans le Compose ; déploiement plus tard |
 | Mesure de confiance et seuil « incertain » | D1 bis | `logprob` moyen enregistré ; seuil plus tard |
 | Définition de `debut` et de `lancee` | D8, S1-2 | Instant où le découpeur lance ffmpeg ; l'écart avec l'image réellement captée n'est pas mesuré (approximation déclarée) |
 
 Points tranchés le 2026-12-11 : numérotation après une coupure (section 3) ; API JSON et front React (section 8) ; deux Edge dans le Compose de développement ; un seul conteneur par Edge (section 5).
+
+Points tranchés le 2026-12-22 (proposition de l'agent D sur #20, validée par Luciano) : audio envoyé en Opus 24 kbit/s (variante `opus`, appel `PUT /api/v1/audio/…`), dans l'ordre vidéo, sous-titres, 360p, audio, 480p ; brut du mode Cloud-only envoyé par l'appel des segments (variante `original`), avec le champ `traitement` de `video.json`. Options écartées : WAV brut (≈ 11 % du volume vidéo, D7) ; réutiliser la clé `…/audio` du WAV, qui casserait la règle « une clé, un seul descripteur » ; audio avant le 360p, qui retarderait l'extrait utile ; un chemin séparé pour le brut (D11 : un seul mécanisme) ; **l'audio par l'appel des segments** (variante `audio`). Cet appel a la logique HLS d'un segment vidéo : `video/mp2t`, numéro de segment, listes réécrites à chaque réception. Un bloc audio a un autre type de contenu et une autre numérotation (par bloc), et il n'entre dans aucune liste. Un appel dédié garde chaque règle de réception simple. Option proposée par l'agent C, écartée le 2026-12-22. Parties Edge (encodage Opus dans B3, ordre dans B4, `EDGE_TRAITEMENT` dans B2) : codées par l'agent B (décision de Luciano du 2026-12-22) ; partie Cloud : S3-1, agent C.
 
 Point tranché le 2026-12-15 : le 4e champ de `EventId` s'appelle `variante` (valeurs `360p`, `480p`, `st`), comme dans les chemins de F4 (section 3). Option écartée : garder `resolution`, inexact pour les sous-titres.
 

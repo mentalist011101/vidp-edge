@@ -19,9 +19,8 @@ Dossiers, sous EDGE_IMPORTS_DIR :
 Rien n'est supprimé : un fichier refusé est déplacé, avec sa raison, pour qu'on puisse le
 regarder. <id> = nom du fichier ramené à [a-z0-9-] + 12 premiers caractères du SHA-256.
 
-Hors périmètre ici : passer le fichier normalisé au découpeur (mode « import » de VideoMeta)
-et afficher la progression (D1 ter) ; la numérotation des vidéos importées reste à écrire
-dans le contrat.
+Suite : edge/importeur.py passe chaque fichier accepté au découpeur (vidéo `imp-<id>`, mode
+« import »). Hors périmètre : afficher la progression (D1 ter).
 """
 
 from __future__ import annotations
@@ -39,6 +38,7 @@ from pathlib import Path
 
 from common.fichiers import ecrire_json, sha256
 from common.timeutil import utc_now
+from edge import metriques
 
 log = logging.getLogger("edge.ingestion")
 
@@ -380,7 +380,8 @@ class Ingestion:
         """Traite les fichiers prêts ; renvoie leur nombre."""
         prets = self.fichiers_prets()
         for fichier in prets:
-            self.traiter(fichier)
+            resultat, _ = self.traiter(fichier)
+            metriques.imports.labels("accepte" if resultat == "acceptes" else resultat).inc()
         return len(prets)
 
     def executer(self, arret: threading.Event) -> None:

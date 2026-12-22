@@ -10,6 +10,7 @@ from pydantic import ValidationError
 
 from common.contrat import Descripteur, EtatDecoupeur, SousTitres, VideoMeta
 from common.fichiers import ecrire_json
+from common.ids import EventId
 
 EXEMPLES = Path(__file__).resolve().parent.parent / "common" / "exemples"
 SCHEMAS = {
@@ -17,6 +18,7 @@ SCHEMAS = {
     "etat.json": EtatDecoupeur,
     "descripteur-segment.json": Descripteur,
     "descripteur-original.json": Descripteur,
+    "descripteur-opus.json": Descripteur,
     "sous-titres.json": SousTitres,
 }
 
@@ -64,3 +66,19 @@ def test_etat_ecrit_avant_les_originaux_reste_lisible() -> None:
     etat = EtatDecoupeur.model_validate(donnees)
     assert etat.prochain_original == 0
     assert all(r.premier_original == 0 for r in etat.reprises)
+
+
+def test_bloc_opus_a_sa_propre_cle_distincte_du_wav() -> None:
+    d = Descripteur.model_validate_json((EXEMPLES / "descripteur-opus.json").read_text())
+    assert (d.type, d.variante) == ("audio", "opus")
+    assert d.cle == f"{d.node}/{d.video}/{d.numero}/opus"
+    assert d.cle != EventId(d.node, d.video, d.numero, "audio").key()
+
+
+def test_traitement_par_defaut_edge_et_cloud_accepte() -> None:
+    donnees = json.loads((EXEMPLES / "video.json").read_text())
+    assert "traitement" not in donnees  # video.json écrit avant le champ : toujours lisible
+    assert VideoMeta.model_validate(donnees).traitement == "edge"
+    assert VideoMeta.model_validate(donnees | {"traitement": "cloud"}).traitement == "cloud"
+    with pytest.raises(ValidationError):
+        VideoMeta.model_validate(donnees | {"traitement": "hybride"})

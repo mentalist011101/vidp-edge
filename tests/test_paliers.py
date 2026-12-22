@@ -97,6 +97,39 @@ def test_palier_1_differe_le_480p_et_supprime_ce_que_l_original_couvre(tmp_path:
     g.fermer()
 
 
+def test_l_audio_est_differe_avec_le_480p_et_garde_son_fichier(tmp_path: Path) -> None:
+    video_et_segments(tmp_path, segments=1)
+    deposer_original(tmp_path, 0, 0.0)  # couvre aussi le temps du bloc : sans effet sur l'audio
+    audio = deposer(tmp_path, "audio", 0, "opus", contenu=KO)
+    b = Buffer(tmp_path)
+    g = Gestion(b, config(plafond_envoi=5_000, maintien_s=0.2))  # ~3,2 ko : 64 % → palier 1
+    assert g.tour(set(), forcer=True) == 1
+    assert b.ligne(audio.nom_fichier())["etat"] == "differe"
+    assert (tmp_path / audio.fichier).exists()  # rien pour le refaire : fichier gardé
+    g.tour(set(), forcer=True)  # un second tour ne le touche pas
+    assert (tmp_path / audio.fichier).exists()
+    # Après la crise, l'audio repart tel quel.
+    for nom in list(b.prochains()):
+        b.confirmer(nom)
+    time.sleep(0.25)
+    g.tour(set(), forcer=True)
+    time.sleep(0.25)
+    g.tour(set(), forcer=True)
+    assert b.ligne(audio.nom_fichier())["etat"] == "en_attente"
+    g.fermer()
+
+
+def test_audio_differe_sans_fichier_compte_perdu(tmp_path: Path) -> None:
+    deposer(tmp_path, "video")
+    audio = deposer(tmp_path, "audio", 0, "opus", contenu=KO)
+    b = Buffer(tmp_path)
+    b.inscrire_nouveaux()
+    b.differer(audio.nom_fichier(), supprimer_fichier=False)
+    (tmp_path / audio.fichier).unlink()
+    assert b.verifier()["perdus"] == 1  # au redémarrage, pas d'original pour le refaire
+    assert b.pertes()["original_absent"] == 1
+
+
 def test_palier_2_ne_garde_que_les_metadonnees(tmp_path: Path) -> None:
     video_et_segments(tmp_path)
     deposer(tmp_path, "st", 0, "st")
@@ -247,6 +280,18 @@ def test_migration_du_schema_1(tmp_path: Path) -> None:
     r = b.ligne(d.nom_fichier())
     assert (r["etat"], r["debut_s"], r["duree_s"]) == ("en_attente", 18.0, 6.0)
     b.differer(d.nom_fichier(), supprimer_fichier=False)  # le nouvel état est permis
+
+
+def test_migration_du_schema_2_place_l_audio_avant_le_480p(tmp_path: Path) -> None:
+    d480 = deposer(tmp_path, "segment", 0, "480p")
+    b = Buffer(tmp_path)
+    b.inscrire_nouveaux()
+    b._db.execute("UPDATE elements SET priorite = 3")  # ancienne priorité du 480p
+    b._db.execute("PRAGMA user_version=2")
+    b.fermer()
+    b = Buffer(tmp_path)
+    assert b._db.execute("PRAGMA user_version").fetchone()[0] == VERSION_SCHEMA == 3
+    assert b.ligne(d480.nom_fichier())["priorite"] == 4
 
 
 # --- Réencodage depuis l'original (ffmpeg) ----------------------------------------------------

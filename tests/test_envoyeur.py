@@ -7,6 +7,8 @@ dans envoye/ et rien n'est renvoyé après confirmation.
 
 from __future__ import annotations
 
+import json
+import shutil
 import threading
 import time
 from collections.abc import Iterator
@@ -15,6 +17,7 @@ from pathlib import Path
 import pytest
 
 from common.timeutil import utc_now
+from edge.decoupeur import ConfigDecoupeur, Decoupeur
 from edge.envoyeur import (
     DIRECT,
     HORS_PARTAGE,
@@ -25,7 +28,16 @@ from edge.envoyeur import (
     Reponse,
     backoff,
 )
-from tests.outils_envoi import NODE, VIDEO, FauxCloud, chemin, deposer, deposer_tout, faux_cloud
+from tests.outils_envoi import (
+    NODE,
+    VIDEO,
+    FauxCloud,
+    chemin,
+    deposer,
+    deposer_original,
+    deposer_tout,
+    faux_cloud,
+)
 
 
 @pytest.fixture
@@ -71,16 +83,20 @@ def test_tout_finit_dans_envoye_sans_renvoi_apres_confirmation(
         assert etat.recus[chemin(d)] == (tmp_path / d.fichier).read_bytes()
 
 
-def test_ordre_video_sous_titres_360p_480p(tmp_path: Path, cloud: tuple[FauxCloud, str]) -> None:
+def test_ordre_video_sous_titres_360p_audio_480p(
+        tmp_path: Path, cloud: tuple[FauxCloud, str]) -> None:
     etat, url = cloud
     etat.panne_tous_les = 0
     deposer_tout(tmp_path, segments=3, blocs=3)
+    for n in range(2):
+        deposer(tmp_path, "audio", n, "opus")
     envoyeur(tmp_path, url, envois_simultanes=1).passe()  # un à la fois : ordre exact
     ordre = [p for p, _ in etat.journal]
     assert ordre == [
         f"/api/v1/videos/{NODE}/{VIDEO}",
         *(f"/api/v1/sous-titres/{NODE}/{VIDEO}/{n}" for n in (2, 1, 0)),  # récents d'abord
         *(f"/api/v1/segments/{NODE}/{VIDEO}/360p/{n}" for n in range(3)),
+        *(f"/api/v1/audio/{NODE}/{VIDEO}/{n}" for n in range(2)),  # contrat de #20
         *(f"/api/v1/segments/{NODE}/{VIDEO}/480p/{n}" for n in range(3)),
     ]
     assert 404 not in [c for _, c in etat.journal]
@@ -174,6 +190,57 @@ def test_entetes_et_corps_du_segment(tmp_path: Path, cloud: tuple[FauxCloud, str
     assert entetes["X-VidP-Reprise"] == "0"
     assert entetes["X-VidP-Produit"] == seg.produit
     assert etat.recus[chemin(seg)] == b"\x47" * 188 * 10
+
+
+def test_original_envoye_par_l_appel_des_segments(
+        tmp_path: Path, cloud: tuple[FauxCloud, str]) -> None:
+    """Traitement « cloud » (#117) : le morceau de l'original part comme un segment."""
+    etat, url = cloud
+    etat.panne_tous_les = 0
+    deposer(tmp_path, "video")
+    d = deposer_original(tmp_path, 3, 18.0, contenu=b"\x47" * 188)
+    (tmp_path / "originaux" / d.nom_fichier()).rename(tmp_path / "a-envoyer" / d.nom_fichier())
+    vider(envoyeur(tmp_path, url))
+    p = f"/api/v1/segments/{NODE}/{VIDEO}/original/3"
+    assert etat.codes(p) == [201] and etat.recus[p] == b"\x47" * 188
+    h = etat.entetes[p]
+    assert h["Content-Type"] == "video/mp2t" and h["X-VidP-Sha256"] == d.sha256
+    assert (float(h["X-VidP-Debut-S"]), float(h["X-VidP-Duree-S"])) == (18.0, 6.0)
+
+
+@pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg absent")
+def test_cloud_only_chaque_morceau_arrive_une_fois(
+        tmp_path: Path, cloud: tuple[FauxCloud, str]) -> None:
+    """Critère de fin de #117 : en traitement « cloud », la vidéo annonce `traitement` = cloud
+    et chaque morceau de l'original arrive au Cloud une fois, malgré les 503."""
+    etat, url = cloud
+    d = Decoupeur(ConfigDecoupeur(node=NODE, flux="cam1", titre="Cam", source="mire:20",
+                                  racine=tmp_path, temps_reel=False, traitement="cloud"))
+    assert d.executer_reprise() == 0
+    vider(envoyeur(tmp_path, url))
+    assert not list((tmp_path / "a-envoyer").glob("*.json"))
+    video = d.video.video
+    [corps] = [c for p, c in etat.recus.items() if p == f"/api/v1/videos/{NODE}/{video}"]
+    assert json.loads(corps)["traitement"] == "cloud"
+    morceaux = sorted(p for p in etat.recus if "/original/" in p)
+    assert len(morceaux) == len(list((tmp_path / "videos" / video / "original").glob("*.ts")))
+    assert all(etat.codes(p).count(201) == 1 for p in morceaux)
+    assert not [p for p in etat.recus if "/360p/" in p or "/480p/" in p or "/audio/" in p]
+
+
+
+def test_entetes_et_corps_de_l_audio(tmp_path: Path, cloud: tuple[FauxCloud, str]) -> None:
+    etat, url = cloud
+    etat.panne_tous_les = 0
+    deposer(tmp_path, "video")
+    d = deposer(tmp_path, "audio", 4, "opus", contenu=b"OggS-bloc-4")
+    vider(envoyeur(tmp_path, url))
+    p = f"/api/v1/audio/{NODE}/{VIDEO}/4"
+    assert etat.codes(p) == [201] and etat.recus[p] == b"OggS-bloc-4"
+    h = etat.entetes[p]
+    assert h["Content-Type"] == "audio/ogg" and h["X-VidP-Sha256"] == d.sha256
+    assert (h["X-VidP-Debut-S"], h["X-VidP-Duree-S"]) == ("120.0", "30.0")
+    assert (h["X-VidP-Reprise"], h["X-VidP-Produit"]) == ("0", d.produit)
 
 
 def test_ignore_tmp_et_descripteur_illisible(

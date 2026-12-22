@@ -24,16 +24,25 @@ Décisions : D1, D3, D4, D5, D7 (voir `docs/JOURNAL.md`). Contrat entre les bloc
 | `EDGE_FLUX` | `cam1` | nom du flux, début de l'identifiant des vidéos |
 | `EDGE_TITRE` | `Caméra 1` | titre des vidéos du flux |
 | `EDGE_IMPORTS_DIR` | vide (ingestion arrêtée) | dossier des fichiers importés, sur son propre volume (`/data/imports` en dev) |
+| `EDGE_IMPORT_TEMPS_REEL` | `true` | fichiers importés découpés à vitesse réelle (charge d'une caméra de plus) ; `false` : aussi vite que possible |
 | `EDGE_CLOUD_URL` | `http://cloud:8000` | adresse du Cloud pour l'envoyeur |
 | `EDGE_ENVOYEUR` | `true` | `false` : envoyeur non démarré |
 | `EDGE_ENVOIS_SIMULTANES` | `2` | envois simultanés vers le Cloud (S2-2) |
 | `EDGE_PART_RATTRAPAGE` | `0.3` | part des octets donnée au rattrapage (S2-2) |
 | `EDGE_PLAFOND_ENVOI_MO` | `256` | jauge des paliers : octets en attente d'envoi (S2-3) |
 | `EDGE_PLAFOND_ORIGINAUX_MO` | `4096` | espace des morceaux de l'original (S2-3) |
+| `EDGE_TRAITEMENT` | `edge` | `cloud` : baseline Cloud-only, l'Edge ne garde que l'original et l'envoie (#117) |
+| `EDGE_AUDIO_OPUS` | `false` | `true` : l'audio des blocs est encodé en Opus et envoyé au Cloud (#116) ; désactivé tant que le Cloud n'a pas `PUT /api/v1/audio` (S3-1) |
+| `EDGE_POLITIQUE_RETARD_HAUT_S` / `_BAS_S` | `90` / `45` | retard de traitement : Edge débordé / de nouveau à l'aise (S3-2) |
+| `EDGE_POLITIQUE_AUTONOMIE_BASSE_S` / `_HAUTE_S` | `300` / `600` | autonomie du buffer : lien mauvais / de nouveau bon (S3-2) |
+| `EDGE_POLITIQUE_DUREE_MIN_S` | `60` | durée minimale d'une décision (S3-2) |
 | `EDGE_TRANSCRIPTEUR` | `true` | `false` : transcripteur arrêté |
 | `EDGE_WHISPER_MODELE` | `small` | modèle faster-whisper (D7) |
 | `EDGE_WHISPER_DOSSIER` | `/opt/whisper` dans l'image | dossier des modèles ; `small` y est inclus (`<dossier>/small/model.bin`). Hors de l'image, le modèle y est téléchargé au premier usage |
 | `EDGE_WHISPER_THREADS` | `0` | fils de calcul de Whisper, `0` = choix de CTranslate2 |
+| `EDGE_BUDGET_BLOC_S` | `15` | budget de calcul d'un bloc de 30 s (D7) quand le lien vers le Cloud est disponible |
+| `EDGE_FENETRE_LIEN_S` | `60` | lien jugé disponible si le Cloud a confirmé un élément depuis moins de ce délai |
+| `EDGE_RETARD_MAX_S` | vide | garde-fou de D7 : bloc en attente depuis plus longtemps non transcrit ; vide = désactivé (seuil de D5 à mesurer) |
 
 ## Découpeur
 
@@ -52,6 +61,20 @@ ls /tmp/buffer/a-envoyer /tmp/buffer/a-transcrire
 ```
 
 Tests : `pytest tests/test_decoupeur.py` (ignorés si ffmpeg est absent).
+
+## Traitement « cloud » : baseline Cloud-only (#117)
+
+`EDGE_TRAITEMENT=cloud` (contrat, section 7 ; décision de Luciano du 2026-12-22). L'Edge n'analyse rien, et le Cloud fait tout avec le même modèle final qu'en Edge-first (D7 : comparaison juste).
+
+- `video.json` porte `traitement` = `cloud`. Le traitement est fixé à la création de la vidéo : une vidéo reprise après un redémarrage garde le sien, même si la variable a changé.
+- Le découpeur lance un ffmpeg à une seule sortie : l'original, en morceaux d'environ 6 s, recopié sans réencodage (`-c copy`). Il n'y a ni 360p, ni 480p, ni WAV, donc le transcripteur n'a rien à faire. La mire n'a pas de flux encodé à recopier : elle est encodée une fois, comme le ferait une caméra (H.264, image clé toutes les 2 s, AAC).
+- Chaque descripteur `original` va dans `a-envoyer/` au lieu de `originaux/`. L'envoyeur l'envoie par l'appel des segments, `PUT /api/v1/segments/{node}/{video}/original/{n}`, avec les mêmes en-têtes, et le partage direct / rattrapage s'applique.
+- La fin de la vidéo (`fin_s` de `etat.json`) suit les morceaux de l'original : une reprise après une coupure reprend après le dernier morceau.
+
+Limites :
+- les paliers ne diffèrent pas les morceaux de l'original (le Cloud-only est la référence de comparaison, il n'a pas de dégradation) ;
+- le plafond des originaux (S2-3) ne s'applique pas : les morceaux envoyés restent sur le disque de l'Edge ;
+- les fichiers importés suivent encore le traitement « edge ».
 
 ## Ingestion des imports (S1-1)
 
@@ -85,7 +108,9 @@ docker compose -f docker-compose.dev.yml cp video.mov edge-a:/data/imports/entre
 docker compose -f docker-compose.dev.yml exec edge-a cat /data/imports/bilan.json
 ```
 
-Pas encore fait : passer `normalise.mp4` au découpeur (vidéo en mode `import`) et afficher la progression (D1 ter).
+Découpe des imports (`edge/importeur.py`, #113) : chaque dossier de `acceptes/`, du plus ancien au plus récent et un à la fois, est passé au découpeur. La vidéo s'appelle `imp-<id>`, en mode `import`, avec pour titre le nom du fichier déposé ; ses segments et blocs suivent le même chemin que le direct (transcription, envoi). Il n'y a pas de morceaux d'original : l'original est `source.<ext>`, déjà gardé tel quel. Lecture à vitesse réelle par défaut (`EDGE_IMPORT_TEMPS_REEL`). Le fichier fini, `decoupe.json` est écrit et le fichier n'est plus repris ; après un arrêt, la découpe repart à la fin du dernier segment publié. Un fichier qui échoue 5 fois de suite est laissé de côté jusqu'au redémarrage (journal d'erreur, rien n'est supprimé).
+
+Pas encore fait : afficher la progression (D1 ter) ; ralentir la lecture des imports sous pression du buffer au lieu de changer de palier (D4).
 
 Tests : `pytest tests/test_ingestion.py`. Les fichiers de test sont fabriqués par ffmpeg avec les caractéristiques de la matrice : webcam H.264, téléphone vertical HEVC 10 bits avec rotation, sans son. S'y ajoutent les cas difficiles : images/s variables, deux pistes son, entrelacé, anamorphosé, WebM, fichiers coupés, son seul, MP3 avec pochette, fichier vide ou aléatoire.
 
@@ -95,11 +120,25 @@ Il lit les descripteurs `audio` de `a-transcrire/`, du plus ancien au plus réce
 
 Le journal « bloc transcrit » dit pourquoi un bloc a, ou n'a pas, de texte (champs hors schéma S) : `parole_s` (parole trouvée par la VAD), `langue_detectee` et `proba_detectee`, `segments_bruts` (segments rendus par Whisper avant le retrait des textes vides), `rejets_compression` et `rejets_logprob` (passes de décodage refusées, chacune relancée à une température plus haute avec 5 hypothèses : le chemin coûteux), `fenetres_ecartees` (fenêtres jetées par le filtre « pas de parole » de faster-whisper : `no_speech_prob` > 0,6 et probabilité moyenne < -1), et, s'il y a des segments, `temperature_max`, `no_speech_max` et `logprob_min`. Ces compteurs viennent des messages de débogage de faster-whisper 1.2, qui ne sortent pas dans les journaux du service.
 
-Pas encore fait : le budget de 15 s par bloc de D7 (abandon du brouillon quand le WAN est disponible, garde-fou de retard cumulé).
+Budget de D7 : Whisper tourne dans un processus à part (`MoteurIsole`), lancé au premier bloc et arrêté sur-le-champ si un bloc dépasse `EDGE_BUDGET_BLOC_S` (15 s) alors que le lien vers le Cloud est disponible (une confirmation depuis moins de `EDGE_FENETRE_LIEN_S`, 60 s, lue sur la date du dossier `envoye/`). Le bloc part alors comme brouillon abandonné (`voix` = `true`, aucun segment : à transcrire au Cloud, docs/INTERFACES.md section 6) et le journal dit « brouillon abandonné ». Lien coupé : le bloc est terminé. Le processus est relancé au bloc suivant, modèle rechargé (temps compté dans ce bloc). Garde-fou : `EDGE_RETARD_MAX_S` (désactivé par défaut, seuil de D5 à mesurer) saute Whisper pour un bloc trop en retard.
 
 Après un arrêt, un bloc dont le descripteur `st` existe déjà (dans `a-envoyer/` ou `envoye/`) n'est pas retranscrit : le Cloud ne reçoit jamais deux versions différentes du même bloc.
 
 Tests : `pytest tests/test_transcripteur.py`. Ils utilisent un faux moteur, sauf pour la détection de voix sur un bloc silencieux ; le modèle `small` n'y est pas téléchargé.
+
+## Audio des blocs en Opus (#116)
+
+`audio.py` (bloc `audio`, activé par `EDGE_AUDIO_OPUS=true`). Le Cloud retranscrit tous les blocs avec son modèle final (D7 révisé) ; il reçoit pour cela l'audio de chaque bloc, en Opus dans un conteneur Ogg, 24 kbit/s, mono, au lieu du WAV de 16 kHz (≈ 256 kbit/s). Contrat de l'agent D sur #20, validé par Luciano le 2026-12-22.
+
+- Entrée : les descripteurs WAV (`audio`, variante `audio`) de `a-transcrire/` et de `transcrit/`, lus sans être déplacés. Le bloc ne dépend donc pas du transcripteur : l'audio part aussi quand le brouillon est abandonné, quand le transcripteur est désactivé, ou quand le flux est déporté (S3-2).
+- Sortie : `videos/<video>/audio/blk_NNNNNN.opus` (ffmpeg écrit un `.tmp`, renommé ensuite, D4), puis un descripteur `audio`, variante `opus` (clé `<node>/<video>/<bloc>/opus`), déposé dans `a-envoyer/`.
+- Envoi : `PUT /api/v1/audio/{node}/{video}/{bloc}`, `Content-Type: audio/ogg`, avec les en-têtes de F4. Ordre : vidéo → sous-titres → 360p → audio → 480p. Les blocs audio sont partagés entre direct et rattrapage, comme les segments.
+- Paliers : dès le palier 1, l'audio est différé avec le 480p ; le brouillon reste alors le sous-titre (dégradation déclarée). Son fichier est toujours gardé, puisqu'il ne se refait pas depuis l'original.
+- Reprise : un bloc dont le descripteur `opus` existe déjà (`a-envoyer/` ou `envoye/`) n'est pas réencodé ; un `.tmp` laissé par un arrêt est réécrit. Un bloc raté (WAV absent, ffmpeg en erreur) est journalisé et ignoré jusqu'au redémarrage.
+
+Coût en CPU de l'encodage : non mesuré.
+
+Tests : `pytest tests/test_audio.py` (ffmpeg réel : flux Opus mono, conteneur Ogg, durée du bloc).
 
 ## Envoyeur
 
@@ -143,7 +182,7 @@ départ, à mesurer (S6). La colonne `flux` de la base note le flux de chaque é
 
 ## Buffer (S2-1)
 
-`buffer.py` : les fichiers font foi pour le contenu (descripteurs et données, écrits par les producteurs en `.tmp` puis renommés), la base `buffer.sqlite3` (à la racine du volume) pour l'état. L'envoyeur est le seul à écrire dans la base : il y inscrit chaque nouveau descripteur, puis suit l'élément (`en_attente`, `differe` depuis S2-3, `confirme`, `refuse`, `perdu`, essais, prochain essai). Schéma version 2 depuis S2-3 (une base en version 1 est migrée à l'ouverture). Journal WAL et `synchronous=FULL`.
+`buffer.py` : les fichiers font foi pour le contenu (descripteurs et données, écrits par les producteurs en `.tmp` puis renommés), la base `buffer.sqlite3` (à la racine du volume) pour l'état. L'envoyeur est le seul à écrire dans la base : il y inscrit chaque nouveau descripteur, puis suit l'élément (`en_attente`, `differe` depuis S2-3, `confirme`, `refuse`, `perdu`, essais, prochain essai). Schéma version 3 depuis #116 : l'audio Opus prend la priorité 3, le 480p passe à 4. Une base en version 1 ou 2 est migrée à l'ouverture. Journal WAL et `synchronous=FULL`.
 
 Au démarrage, avant les autres blocs, la vérification remet fichiers et base en accord : descripteur `.tmp` complet publié (incomplet : compté perdu), élément confirmé encore dans `a-envoyer/` déplacé sans nouvel envoi, fichier absent ou empreinte fausse comptés perdus, descripteurs non inscrits inscrits.
 
@@ -166,8 +205,8 @@ Tests : `pytest tests/test_buffer.py` (dont arrêts brutaux par `kill -9` à cha
 | Palier | Entrée | Sortie | Ce qui part |
 |---|---|---|---|
 | 0 | — | — | tout |
-| 1 | jauge ≥ 50 % | jauge < 30 % | vidéo, sous-titres, 360p (le 480p est différé) |
-| 2 | jauge ≥ 80 % | jauge < 60 % | vidéo et sous-titres seulement (360p et 480p différés) |
+| 1 | jauge ≥ 50 % | jauge < 30 % | vidéo, sous-titres, 360p (le 480p et l'audio Opus sont différés) |
+| 2 | jauge ≥ 80 % | jauge < 60 % | vidéo et sous-titres seulement (360p, 480p et audio différés) |
 
 Le palier monte aussitôt. Il ne redescend qu'après au moins 60 s dans le palier, et sous le seuil de sortie (hystérésis : on n'oscille pas autour d'un seuil). Les segments en cours d'envoi ne sont jamais différés.
 
@@ -192,6 +231,49 @@ Pas encore fait : les fichiers importés devraient ralentir leur lecture au lieu
 
 Tests : `pytest tests/test_paliers.py` (avec ffmpeg : réencodage réel, et critère de fin de S2-3 : découpeur plus rapide que le lien, paliers, puis rattrapage depuis l'original, zéro perte).
 
+## Politique adaptative (S3-2)
+
+`politique.py`, évaluée par le fil de l'envoyeur au plus une fois toutes les 5 s. Une décision par flux (le flux d'une vidéo est son identifiant sans l'horodatage : `cam1-20261222-091100` → `cam1`), selon la grille de D5 :
+
+| Edge | Lien | Décision | Effet aujourd'hui |
+|---|---|---|---|
+| à l'aise | bon ou mauvais | `edge` | tout sur l'Edge ; si le lien est mauvais, les paliers (S2-3) s'en chargent |
+| débordé | bon | `deport` | le transcripteur ne lance plus Whisper pour ce flux (#132) ; le Cloud transcrit ses blocs depuis l'audio Opus. **Seulement si `EDGE_AUDIO_OPUS=true`** ; sinon décidé et publié, sans effet |
+| débordé | mauvais | `degrade` | paliers, retard assumé (limite déclarée) |
+
+Signaux, tous lus sur place (D5 : on ne sonde pas le lien) :
+- **autonomie du buffer** (signal principal) : temps avant que les octets en attente atteignent `EDGE_PLAFOND_ENVOI_MO`, au rythme où ils montent sur les 60 dernières secondes (pente des moindres carrés : une alternance rapide de débit s'annule). Le lien est aussi jugé mauvais quand l'envoyeur le voit coupé ou qu'un palier est actif. Après une coupure, il faut 10 s d'observation avant de le juger de nouveau bon ;
+- **retard de traitement** : âge du plus ancien bloc audio qui attend le transcripteur dans `a-transcrire/` ;
+- **confiance de Whisper** : `logprob` moyen des 4 derniers blocs transcrits de la vidéo en cours ; un bloc est « douteux » sous −1 (seuil de rejet par défaut de faster-whisper). Il est signalé sans action : le Cloud retranscrit déjà tous les blocs (D7 révisé).
+
+**Déport** (#132) : pour un flux déporté, le transcripteur ne lance pas Whisper. Il lit la décision dans `politique.json` à chaque bloc. La VAD seule dit si le bloc contient de la parole ; s'il en contient, il part comme un brouillon abandonné (`voix` = true, aucun segment), comme avec le budget de D7, et le Cloud le transcrit à partir de son audio Opus. Le retard du flux redescend donc vite, et la politique le rend à l'Edge après la durée minimale. Sans audio Opus (`EDGE_AUDIO_OPUS=false`), le Cloud n'aurait rien à transcrire : la décision `deport` reste publiée, avec `applique` = false, et Whisper continue.
+
+**Stabilité** : deux seuils par signal (hystérésis), et une décision tient au moins `EDGE_POLITIQUE_DUREE_MIN_S`.
+
+**Visibilité** : chaque changement est journalisé (`décision de politique`, avec la raison, l'action et les signaux), et l'état de chaque flux est écrit dans `politique.json` à la racine du volume (décision, `applique`, action, raison, nombre de changements, signaux, `maj` en UTC).
+
+Les seuils sont des valeurs de départ, à fixer par la mesure (D5, S6).
+
+Tests : `pytest tests/test_politique.py` (critère de fin de S3-2 : décisions stables quand le débit du lien varie fort et vite, et qui suivent les tendances durables).
+
 Tests : `pytest tests/test_envoyeur.py` (faux Cloud : 201, 200 au rejeu, 503 une fois sur trois).
 
 Image : `edge/Dockerfile` (ffmpeg de Debian inclus). Le modèle `small` de faster-whisper est **inclus dans l'image** (D6 ; D12 : pas d'Internet à la démo) : téléchargé à la construction depuis `Systran/faster-whisper-small`, à la révision mesurée par S0-1 (`536b066…`, arguments `WHISPER_*` du Dockerfile), dans `/opt/whisper/small`. À l'exécution, `HF_HUB_OFFLINE=1` interdit tout accès à Hugging Face : un modèle absent est une erreur, pas un téléchargement. L'image grossit de la taille du modèle (taille non mesurée ici).
+
+## Métriques (S4-1, partie A)
+
+`GET /metrics` rend les métriques au format texte de Prometheus (bibliothèque `prometheus-client`, D8). Définies dans `edge/metriques.py` :
+
+| Métrique | Type | Sens |
+|---|---|---|
+| `vidp_edge_elements_publies_total{type,variante,mode}` | compteur | descripteurs déposés par le découpeur (segment, audio, original) |
+| `vidp_edge_retard_publication_secondes{variante}` | histogramme | direct : publication d'un segment − fin de ses images dans la vidéo |
+| `vidp_edge_reprises_ffmpeg_total{mode}` | compteur | lancements de ffmpeg (une relance = une reprise) |
+| `vidp_edge_blocs_transcrits_total{resultat}` | compteur | blocs traités : `texte`, `sans_voix`, `abandonne` |
+| `vidp_edge_brouillons_abandonnes_total{cause}` | compteur | brouillons abandonnés (D7) : `budget` ou `retard` |
+| `vidp_edge_calcul_bloc_secondes` | histogramme | `calcul_s` de chaque bloc |
+| `vidp_edge_retard_transcription_secondes` | histogramme | sous-titres prêts − bloc audio prêt (attente et calcul) |
+| `vidp_edge_imports_total{resultat}` | compteur | fichiers importés : `accepte` ou raison de la quarantaine |
+| `vidp_edge_imports_decoupes_total` | compteur | imports découpés en entier |
+
+Aucun libellé par vidéo ni par segment, pour garder un nombre de séries borné ; l'identifiant de l'événement est dans les journaux. Les compteurs repartent de zéro au redémarrage du conteneur (comportement normal de Prometheus, que `rate()` absorbe). Pas encore fait : les métriques de l'envoyeur et du buffer (palier, jauge, pertes, latences d'envoi), et les horodatages transportés avec l'événement jusqu'au Cloud (changement de contrat).

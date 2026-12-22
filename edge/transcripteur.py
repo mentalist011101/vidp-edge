@@ -15,19 +15,44 @@ Reprise après un arrêt : un bloc dont le descripteur `st` existe déjà (a-env
 n'est pas retranscrit ; son descripteur `audio` est seulement rangé. Le Cloud ne reçoit donc
 jamais deux sous-titres différents pour la même clé.
 
+Budget de D7 (15 s de calcul par bloc de 30 s) : Whisper tourne dans un processus à part
+(MoteurIsole), qu'on peut arrêter en cours de bloc. Au-delà du budget :
+- lien vers le Cloud disponible : le brouillon est abandonné, le processus arrêté (il repart, avec
+  le modèle, au bloc suivant) ; le bloc est envoyé avec `voix` = true et aucun segment, ce qui
+  veut dire « parole, brouillon abandonné, à transcrire au Cloud » (docs/INTERFACES.md, section 6) ;
+- lien coupé : le bloc est terminé, quel que soit le temps (pendant une coupure, le brouillon est
+  le seul sous-titre disponible).
+Lien disponible : une confirmation du Cloud dans les `fenetre_lien_s` dernières secondes, lue sur
+la date de modification du dossier envoye/ (l'envoyeur y range chaque élément confirmé). Pas de
+confirmation récente (démarrage, flux arrêté) : lien jugé coupé, donc le bloc est terminé ; c'est
+le choix prudent, il ne coûte que du temps de calcul.
+
+Déport (S3-2, #132) : quand la politique a déporté le flux du bloc (politique.json, lu par
+`flux_deporte`), Whisper n'est pas lancé ; comme pour le garde-fou ci-dessous, la VAD seule dit si
+le bloc part comme un brouillon abandonné, que le Cloud transcrit depuis l'audio Opus.
+
+Garde-fou de D7 : un bloc en attente depuis plus de `retard_max_s` n'est pas transcrit du tout ;
+s'il contient de la parole, il part comme un brouillon abandonné. Désactivé par défaut : son
+seuil relève de D5 et doit être fixé par la mesure.
+
 Le moteur de transcription est injecté : les tests utilisent un faux moteur, et le vrai
-(MoteurWhisper) ne charge le modèle qu'au premier bloc qui contient de la voix.
+(MoteurWhisper, dans MoteurIsole) ne charge le modèle qu'au premier bloc qui contient de la voix.
 """
 
 from __future__ import annotations
 
 import json
 import logging
+import multiprocessing
+import os
 import shutil
 import threading
 import time
 import wave
+from collections.abc import Callable
 from dataclasses import dataclass, field
+from datetime import datetime
+from functools import partial
 from pathlib import Path
 from typing import Protocol
 
@@ -35,6 +60,8 @@ from common.contrat import Descripteur, SegmentTexte, SousTitres
 from common.fichiers import ecrire_json, sha256
 from common.ids import EventId
 from common.timeutil import utc_now
+from edge import metriques
+from edge.politique import flux_deporte
 
 log = logging.getLogger("edge.transcripteur")
 
@@ -50,14 +77,21 @@ class Resultat:
     langue: str | None = None
     proba_langue: float | None = None
     segments: list[tuple[float, float, str, float]] = field(default_factory=list)
+    abandonne: bool = False  # parole détectée, brouillon abandonné : à transcrire au Cloud
     # Pour les journaux seulement (hors schéma S) : pourquoi un bloc a, ou n'a pas, de texte.
     diagnostic: dict[str, object] = field(default_factory=dict, compare=False)
+
+
+Abandonner = Callable[[], bool]  # vrai quand le bloc en cours doit être abandonné
 
 
 class Moteur(Protocol):
     nom: str  # champ `modele` du schéma S
 
-    def transcrire(self, wav: Path) -> Resultat: ...
+    def transcrire(self, wav: Path, abandonner: Abandonner | None = None) -> Resultat:
+        """`abandonner` est interrogé pendant le calcul par un moteur qui sait s'interrompre ;
+        s'il devient vrai, le moteur rend Resultat(voix=True, abandonne=True)."""
+        ...
 
 
 def lire_wav(chemin: Path):
@@ -73,6 +107,14 @@ def lire_wav(chemin: Path):
             raise ValueError(f"{chemin.name} : attendu WAV 16 kHz mono 16 bits")
         brut = f.readframes(f.getnframes())
     return np.frombuffer(brut, dtype="<i2").astype(np.float32) / 32768.0
+
+
+def parole_s(audio) -> float:
+    """Secondes de parole trouvées par la VAD Silero (livrée avec faster-whisper)."""
+    from faster_whisper.vad import get_speech_timestamps
+
+    parole = get_speech_timestamps(audio) if len(audio) else []
+    return round(sum(p["end"] - p["start"] for p in parole) / 16000, 1)
 
 
 class _RelevesWhisper(logging.Handler):
@@ -149,14 +191,12 @@ class MoteurWhisper:
                 "duree_s": round(time.perf_counter() - debut, 1)})
         return self._whisper
 
-    def transcrire(self, wav: Path) -> Resultat:
-        from faster_whisper.vad import get_speech_timestamps
-
+    def transcrire(self, wav: Path, abandonner: Abandonner | None = None) -> Resultat:
+        """Bloc entier dans ce processus : `abandonner` n'est pas interrogé (voir MoteurIsole)."""
         audio = lire_wav(wav)
-        parole = get_speech_timestamps(audio) if len(audio) else []
-        parole_s = round(sum(p["end"] - p["start"] for p in parole) / 16000, 1)
+        parole = parole_s(audio)
         if not parole:
-            return Resultat(voix=False, diagnostic={"parole_s": parole_s})
+            return Resultat(voix=False, diagnostic={"parole_s": parole})
         whisper = self._modele()
         with _RelevesWhisper() as releves:
             _, _, probas = whisper.detect_language(audio, vad_filter=True)
@@ -169,7 +209,7 @@ class MoteurWhisper:
             bruts = list(segments)  # le décodage a lieu ici (générateur paresseux)
         textes = [(s.start, s.end, s.text.strip(), s.avg_logprob) for s in bruts]
         diagnostic: dict[str, object] = {
-            "parole_s": parole_s, "langue_detectee": langue,
+            "parole_s": parole, "langue_detectee": langue,
             "proba_detectee": round(par_langue.get(langue, 0.0), 3),
             "segments_bruts": len(bruts), **releves.compte,
         }
@@ -184,10 +224,94 @@ class MoteurWhisper:
         )
 
 
+def _servir(conn, fabrique: Callable[[], Moteur]) -> None:
+    """Boucle du processus de calcul : un chemin de bloc reçu, un résultat (ou une erreur) rendu."""
+    from common.logs import setup_logging
+
+    setup_logging("edge", os.environ.get("EDGE_LOG_LEVEL", "INFO"))
+    moteur = fabrique()
+    while True:
+        try:
+            chemin = conn.recv()
+        except (EOFError, OSError):  # le processus parent est parti
+            return
+        try:
+            conn.send(("ok", moteur.transcrire(Path(chemin))))
+        except Exception as erreur:  # rendue au parent, qui ignore le bloc
+            conn.send(("erreur", f"{type(erreur).__name__}: {erreur}"))
+
+
+class MoteurIsole:
+    """Un moteur (MoteurWhisper par défaut) dans un processus à part, arrêtable en cours de bloc.
+
+    Le calcul de CTranslate2 ne s'interrompt pas de l'intérieur : arrêter le processus est le seul
+    moyen de rendre le CPU tout de suite. Le processus est lancé par « spawn » (pas de copie des
+    fils du service) au premier bloc, et relancé au bloc suivant après un arrêt ; le modèle est
+    alors rechargé, ce qui compte dans le temps de ce bloc.
+    """
+
+    def __init__(self, nom: str, fabrique: Callable[[], Moteur], attente_s: float = 0.2) -> None:
+        self.nom = nom
+        self._fabrique = fabrique
+        self._attente_s = attente_s
+        self._processus = None
+        self._conn = None
+
+    @classmethod
+    def whisper(cls, modele: str = "small", dossier_modeles: Path | None = None,
+                threads: int = 0) -> MoteurIsole:
+        return cls(modele, partial(MoteurWhisper, modele, dossier_modeles, threads))
+
+    def _demarrer(self) -> None:
+        ctx = multiprocessing.get_context("spawn")
+        self._conn, enfant = ctx.Pipe()
+        self._processus = ctx.Process(target=_servir, args=(enfant, self._fabrique),
+                                      name="whisper", daemon=True)
+        self._processus.start()
+        enfant.close()
+
+    def arreter(self) -> None:
+        if self._processus is not None:
+            self._processus.terminate()
+            self._processus.join(5)
+            if self._processus.is_alive():
+                self._processus.kill()
+                self._processus.join(5)
+        if self._conn is not None:
+            self._conn.close()
+        self._processus = self._conn = None
+
+    def transcrire(self, wav: Path, abandonner: Abandonner | None = None) -> Resultat:
+        if self._processus is None or not self._processus.is_alive():
+            self.arreter()
+            self._demarrer()
+        self._conn.send(str(wav))
+        while True:
+            if self._conn.poll(self._attente_s):
+                try:
+                    statut, valeur = self._conn.recv()
+                except (EOFError, OSError) as erreur:
+                    self.arreter()
+                    raise OSError("processus de transcription arrêté en cours de bloc") from erreur
+                if statut == "erreur":
+                    raise ValueError(valeur)
+                return valeur
+            if not self._processus.is_alive():
+                code = self._processus.exitcode
+                self.arreter()
+                raise OSError(f"processus de transcription arrêté (code {code})")
+            if abandonner is not None and abandonner():
+                self.arreter()
+                return Resultat(voix=True, abandonne=True)
+
+
 @dataclass(frozen=True)
 class ConfigTranscripteur:
     racine: Path  # EDGE_BUFFER_DIR
     scrutation_s: float = 0.5
+    budget_s: float = 15.0  # EDGE_BUDGET_BLOC_S : D7, calcul maximal d'un bloc si le lien est là
+    fenetre_lien_s: float = 60.0  # EDGE_FENETRE_LIEN_S : âge maximal de la dernière confirmation
+    retard_max_s: float | None = None  # EDGE_RETARD_MAX_S : garde-fou de D7 (seuil de D5)
 
 
 class Transcripteur:
@@ -213,6 +337,31 @@ class Transcripteur:
 
         return sorted(chemins, key=produit)
 
+    def lien_disponible(self) -> bool:
+        """Une confirmation du Cloud dans les `fenetre_lien_s` dernières secondes.
+
+        Le dossier envoye/ change de date à chaque descripteur que l'envoyeur y range après une
+        confirmation ; personne d'autre n'y écrit ni n'y supprime.
+        """
+        try:
+            derniere = (self.cfg.racine / "envoye").stat().st_mtime
+        except OSError:
+            return False
+        return time.time() - derniere <= self.cfg.fenetre_lien_s
+
+    def _retard_s(self, produit: str) -> float:
+        """Attente du bloc depuis sa production par le découpeur."""
+        instant = datetime.fromisoformat(produit.replace("Z", "+00:00"))
+        return time.time() - instant.timestamp()
+
+    def _sauter(self, wav: Path, retard_s: float, abandon: str = "retard") -> Resultat:
+        """Garde-fou ou déport : pas de Whisper ; seule la VAD dit s'il faut transcrire au Cloud."""
+        parole = parole_s(lire_wav(wav))
+        diagnostic = {"parole_s": parole, "abandon": abandon, "retard_s": round(retard_s, 1)}
+        if not parole:
+            return Resultat(voix=False, diagnostic=diagnostic)
+        return Resultat(voix=True, abandonne=True, diagnostic=diagnostic)
+
     def _ranger(self, chemin: Path) -> None:
         shutil.move(chemin, self.cfg.racine / "transcrit" / chemin.name)
 
@@ -228,8 +377,21 @@ class Transcripteur:
             return None
 
         debut_bloc = audio.debut_s or 0.0
+        wav = self.cfg.racine / audio.fichier
         debut = time.perf_counter()
-        resultat = self.moteur.transcrire(self.cfg.racine / audio.fichier)
+        retard_s = self._retard_s(audio.produit)
+        if self.cfg.retard_max_s is not None and retard_s > self.cfg.retard_max_s:
+            resultat = self._sauter(wav, retard_s)
+        elif flux_deporte(self.cfg.racine, audio.video):
+            resultat = self._sauter(wav, retard_s, "deport")
+        else:
+            def abandonner() -> bool:
+                return (time.perf_counter() - debut > self.cfg.budget_s
+                        and self.lien_disponible())
+
+            resultat = self.moteur.transcrire(wav, abandonner)
+            if resultat.abandonne:
+                resultat.diagnostic.setdefault("abandon", "budget")
         calcul_s = round(time.perf_counter() - debut, 3)
 
         st = SousTitres(
@@ -238,7 +400,7 @@ class Transcripteur:
             modele=self.moteur.nom, voix=resultat.voix,
             langue=resultat.langue if resultat.voix else None,
             proba_langue=resultat.proba_langue if resultat.voix else None,
-            segments=[
+            segments=[] if resultat.abandonne else [
                 SegmentTexte(debut_s=round(debut_bloc + d, 3), fin_s=round(debut_bloc + f, 3),
                              texte=texte, logprob=round(logprob, 3))
                 for d, f, texte, logprob in resultat.segments
@@ -257,7 +419,17 @@ class Transcripteur:
         )
         ecrire_json(self.cfg.racine / "a-envoyer" / nom_st, descripteur)
         self._ranger(chemin)
-        log.info("bloc transcrit", extra={
+        if resultat.abandonne:
+            metriques.blocs_transcrits.labels("abandonne").inc()
+            metriques.brouillons_abandonnes.labels(
+                str(resultat.diagnostic.get("abandon", "budget"))).inc()
+        else:
+            metriques.blocs_transcrits.labels("texte" if st.voix else "sans_voix").inc()
+        metriques.calcul_bloc.observe(calcul_s)
+        metriques.retard_transcription.observe(
+            max(0.0, metriques.instant(descripteur.produit) - metriques.instant(audio.produit)))
+        log.log(logging.WARNING if resultat.abandonne else logging.INFO,
+                "brouillon abandonné" if resultat.abandonne else "bloc transcrit", extra={
             **descripteur.event_id().log_fields(), "voix": st.voix, "langue": st.langue,
             "segments": len(st.segments), "calcul_s": calcul_s, **resultat.diagnostic,
         })
