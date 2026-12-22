@@ -5,9 +5,9 @@
 
 CREATE TABLE travaux (
     id               bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    -- Ce qu'il faut faire (retranscription, transcodage…) : chaque worker déclare les types
-    -- qu'il sait traiter.
-    type             text        NOT NULL CHECK (type ~ '^[a-z][a-z0-9_]*$'),
+    -- Ce qu'il faut faire (retranscription, cloud-only… : contrat F4) : chaque worker
+    -- déclare les types qu'il sait traiter.
+    type             text        NOT NULL CHECK (type ~ '^[a-z][a-z0-9_-]*$'),
     -- Clé métier, par exemple la clé d'envoi de l'élément à traiter : enfiler deux fois le
     -- même travail (PUT rejoué) n'en crée qu'un.
     cle              text        NOT NULL CHECK (cle <> ''),

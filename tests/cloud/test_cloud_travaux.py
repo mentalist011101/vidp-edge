@@ -49,6 +49,11 @@ def test_type_invalide_refuse(conn) -> None:
         enfiler(conn, "Pas Valide", "x")
 
 
+def test_type_avec_trait_d_union_accepte(conn) -> None:
+    # Nom du contrat F4 (INTERFACES.md, section 7) pour le mode Cloud-only.
+    assert enfiler(conn, "cloud-only", "edge-a/v/0/original") is not None
+
+
 def test_prendre_par_priorite_puis_anciennete(conn) -> None:
     a = enfiler(conn, "essai", "a")
     b = enfiler(conn, "essai", "b", priorite=5)
