@@ -17,9 +17,10 @@ IDENT = r"^[a-z0-9][a-z0-9-]*$"
 HORODATAGE = r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$"
 
 # 4e champ de EventId (contrat, sections 3 et 10) : 360p et 480p pour les segments vidéo, st pour
-# les sous-titres d'un bloc ; audio pour les blocs audio et original pour les morceaux de
-# l'original (2026-12-16), internes à l'Edge et jamais envoyés.
-Variante = Literal["360p", "480p", "audio", "original", "st"]
+# les sous-titres d'un bloc ; audio pour les blocs audio WAV (internes à l'Edge, jamais envoyés) ;
+# opus pour le même bloc compressé en Opus, envoyé au Cloud pour la retranscription (2026-12-22) ;
+# original pour les morceaux de l'original (2026-12-16), envoyés seulement en traitement « cloud ».
+Variante = Literal["360p", "480p", "audio", "opus", "original", "st"]
 
 
 class _Strict(BaseModel):
@@ -39,6 +40,10 @@ class VideoMeta(_Strict):
     bloc_audio_s: int = 30
     variantes: list[Literal["360p", "480p"]] = ["360p", "480p"]
     audio: bool
+    # Qui analyse la vidéo (2026-12-22, contrat section 7) : « edge » (Edge-first, défaut, qui garde
+    # lisibles les video.json écrits avant ce champ) ou « cloud » (baseline Cloud-only : l'Edge
+    # n'envoie que les morceaux de l'original, le Cloud transcode et transcrit).
+    traitement: Literal["edge", "cloud"] = "edge"
 
 
 class Reprise(_Strict):
