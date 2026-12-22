@@ -110,6 +110,8 @@ docker compose -f docker-compose.dev.yml exec edge-a cat /data/imports/bilan.jso
 
 Découpe des imports (`edge/importeur.py`, #113) : chaque dossier de `acceptes/`, du plus ancien au plus récent et un à la fois, est passé au découpeur. La vidéo s'appelle `imp-<id>`, en mode `import`, avec pour titre le nom du fichier déposé ; ses segments et blocs suivent le même chemin que le direct (transcription, envoi). Il n'y a pas de morceaux d'original : l'original est `source.<ext>`, déjà gardé tel quel. Lecture à vitesse réelle par défaut (`EDGE_IMPORT_TEMPS_REEL`). Le fichier fini, `decoupe.json` est écrit et le fichier n'est plus repris ; après un arrêt, la découpe repart à la fin du dernier segment publié. Un fichier qui échoue 5 fois de suite est laissé de côté jusqu'au redémarrage (journal d'erreur, rien n'est supprimé).
 
+Imports et buffer plein (D4 : « ralentir la lecture du fichier », pas de paliers) : quand la jauge des paliers (`etat-buffer.json`) atteint 50 % (entrée du palier 1), l'importeur arrête proprement ffmpeg et n'en lance plus ; il reprend à la fin du dernier segment publié quand la jauge redescend à 30 % (sortie du palier 1). L'import avance ainsi au rythme de l'envoi, sans que la pause compte comme un échec. ffmpeg est arrêté et non suspendu : avec `-re`, il rattraperait d'un coup le temps de la pause.
+
 Pas encore fait : afficher la progression (D1 ter) ; ralentir la lecture des imports sous pression du buffer au lieu de changer de palier (D4).
 
 Tests : `pytest tests/test_ingestion.py`. Les fichiers de test sont fabriqués par ffmpeg avec les caractéristiques de la matrice : webcam H.264, téléphone vertical HEVC 10 bits avec rotation, sans son. S'y ajoutent les cas difficiles : images/s variables, deux pistes son, entrelacé, anamorphosé, WebM, fichiers coupés, son seul, MP3 avec pochette, fichier vide ou aléatoire.
@@ -275,5 +277,6 @@ Image : `edge/Dockerfile` (ffmpeg de Debian inclus). Le modèle `small` de faste
 | `vidp_edge_retard_transcription_secondes` | histogramme | sous-titres prêts − bloc audio prêt (attente et calcul) |
 | `vidp_edge_imports_total{resultat}` | compteur | fichiers importés : `accepte` ou raison de la quarantaine |
 | `vidp_edge_imports_decoupes_total` | compteur | imports découpés en entier |
+| `vidp_edge_imports_pauses_total` | compteur | pauses des imports, buffer trop plein (D4) |
 
 Aucun libellé par vidéo ni par segment, pour garder un nombre de séries borné ; l'identifiant de l'événement est dans les journaux. Les compteurs repartent de zéro au redémarrage du conteneur (comportement normal de Prometheus, que `rate()` absorbe). Pas encore fait : les métriques de l'envoyeur et du buffer (palier, jauge, pertes, latences d'envoi), et les horodatages transportés avec l'événement jusqu'au Cloud (changement de contrat).

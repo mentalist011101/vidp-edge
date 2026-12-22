@@ -35,6 +35,7 @@ import signal
 import subprocess
 import threading
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -441,9 +442,12 @@ class Decoupeur:
         self._enregistrer_etat()
         return reprise
 
-    def executer_reprise(self, arret: threading.Event | None = None) -> int | None:
+    def executer_reprise(self, arret: threading.Event | None = None,
+                         interrompre: Callable[[], bool] | None = None) -> int | None:
         """Lance ffmpeg une fois et publie ce qu'il produit jusqu'à son arrêt.
 
+        `interrompre`, consulté à chaque scrutation, arrête ffmpeg proprement comme `arret`
+        (imports ralentis quand le buffer se remplit, edge/importeur.py).
         Renvoie le code de sortie de ffmpeg, ou None si la source est injoignable.
         """
         arret = arret or threading.Event()
@@ -484,7 +488,7 @@ class Decoupeur:
             ffmpeg = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=erreurs)  # noqa: S603
             while ffmpeg.poll() is None:
                 self.scruter(reprise)
-                if arret.wait(self.cfg.scrutation_s):
+                if arret.wait(self.cfg.scrutation_s) or (interrompre and interrompre()):
                     ffmpeg.send_signal(signal.SIGINT)  # ffmpeg ferme proprement ses fichiers
                     try:
                         ffmpeg.wait(timeout=10)

@@ -46,6 +46,8 @@ retard_transcription = Histogram(
 imports = Counter(
     "vidp_edge_imports", "Fichiers importés : accepte, ou raison de la quarantaine", ["resultat"])
 imports_decoupes = Counter("vidp_edge_imports_decoupes", "Fichiers importés découpés en entier")
+imports_pauses = Counter(
+    "vidp_edge_imports_pauses", "Pauses des imports, buffer trop plein (D4 : lecture ralentie)")
 
 
 def instant(horodatage: str) -> float:
