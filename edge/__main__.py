@@ -15,7 +15,7 @@ from edge.settings import EdgeSettings
 
 def main() -> None:
     settings = EdgeSettings()
-    setup_logging("edge", settings.log_level)
+    setup_logging("edge", settings.log_level, settings.node_id)
     logging.getLogger("edge").info(
         "démarrage", extra={"node": settings.node_id, "buffer_dir": str(settings.buffer_dir)}
     )

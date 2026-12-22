@@ -163,7 +163,7 @@ def create_health_app(settings: CloudSettings) -> FastAPI:
 
 def main() -> None:
     settings = CloudSettings()
-    setup_logging("cloud-worker", settings.log_level)
+    setup_logging("cloud-worker", settings.log_level, "cloud")
     if not settings.database_url:
         raise SystemExit("CLOUD_DATABASE_URL est obligatoire pour un worker")
     fabriques = choisir_traitements(settings.worker_types, TRAITEMENTS)

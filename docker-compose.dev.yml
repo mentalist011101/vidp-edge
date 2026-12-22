@@ -207,6 +207,28 @@ services:
       - /sys/kernel/tracing:/sys/kernel/tracing:ro
       - /sys/kernel/btf:/sys/kernel/btf:ro
 
+  # Journaux (S4-3, D8) : Fluent Bit lit les journaux de tous les conteneurs de la machine et les
+  # envoie à Loki, avec un buffer sur disque pour les coupures. En développement, tout tourne sur
+  # une machine : un seul Fluent Bit. Sur les VM, un par machine (Ansible, S5-4).
+  loki:
+    image: grafana/loki:3.5.0
+    profiles: [observation]
+    command: [-config.file=/etc/loki/loki.yml]
+    volumes:
+      - ./observability/loki/loki.yml:/etc/loki/loki.yml:ro
+      - loki-donnees:/loki
+    ports: ["3100:3100"]
+
+  fluent-bit:   # lecture des fichiers de journaux de Docker : outil de mesure, hors D9
+    image: fluent/fluent-bit:4.0.3
+    profiles: [observation]
+    environment:
+      LOKI_HOTE: loki
+    volumes:
+      - ./observability/fluent-bit:/fluent-bit/etc:ro
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+      - fluent-bit-stockage:/var/fluent-bit/stockage
+
 volumes:
   pgdata:
   cloud-media:
@@ -218,3 +240,5 @@ volumes:
   prometheus-donnees:
   prometheus-agent-a:
   prometheus-agent-b:
+  loki-donnees:
+  fluent-bit-stockage:

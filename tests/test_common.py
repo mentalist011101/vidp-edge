@@ -65,3 +65,13 @@ def test_json_formatter_writes_one_json_line_with_event_fields() -> None:
     assert entry["service"] == "edge" and entry["msg"] == "segment écrit"
     assert entry["event"] == "edge-a/v1/3/360p" and entry["segment"] == 3
     assert datetime.fromisoformat(entry["ts"]).tzinfo == UTC
+
+
+def test_json_formatter_host_distinct_from_event_node() -> None:
+    """S4-3 : `host` (machine qui écrit, libellé Loki) n'écrase pas le `node` de l'événement."""
+    record = logging.makeLogRecord({"name": "cloud", "levelname": "INFO", "msg": "segment reçu"})
+    for key, value in EventId("edge-a", "v1", 3, "360p").log_fields().items():
+        setattr(record, key, value)
+    entry = json.loads(JsonFormatter("cloud", "cloud").format(record))
+    assert entry["host"] == "cloud" and entry["node"] == "edge-a"
+    assert "host" not in json.loads(JsonFormatter("cloud").format(record))
