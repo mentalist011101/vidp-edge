@@ -1,0 +1,98 @@
+# Cloud de la mesure S3-0 (README.md) : PostgreSQL, API, Nginx, dans l'espace de noms vidp.
+# Aucune limite de mémoire : la mesure porte sur ce que l'ensemble demande.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: vidp
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: postgres, namespace: vidp}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: postgres}}
+  template:
+    metadata: {labels: {app: postgres}}
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:17.12-alpine
+          imagePullPolicy: IfNotPresent
+          env:
+            - {name: POSTGRES_USER, value: vidp}
+            - {name: POSTGRES_DB, value: vidp}
+            # Mesure seulement : réseau du cluster, aucun port publié (comme le Compose de dev).
+            - {name: POSTGRES_HOST_AUTH_METHOD, value: trust}
+          ports: [{containerPort: 5432}]
+          readinessProbe:
+            exec: {command: [pg_isready, -U, vidp, -d, vidp]}
+            periodSeconds: 5
+          volumeMounts: [{name: donnees, mountPath: /var/lib/postgresql/data}]
+      volumes: [{name: donnees, emptyDir: {}}]
+---
+apiVersion: v1
+kind: Service
+metadata: {name: postgres, namespace: vidp}
+spec:
+  selector: {app: postgres}
+  ports: [{port: 5432}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: cloud, namespace: vidp}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: cloud}}
+  template:
+    metadata: {labels: {app: cloud}}
+    spec:
+      containers:
+        - name: cloud
+          image: vidp-s3-0-cloud:mesure
+          imagePullPolicy: Never
+          env:
+            - {name: CLOUD_DATABASE_URL, value: "postgresql://vidp@postgres:5432/vidp"}
+            - {name: CLOUD_MEDIA_DIR, value: /data/media}
+          ports: [{containerPort: 8000}]
+          readinessProbe:
+            httpGet: {path: /readyz, port: 8000}
+            periodSeconds: 5
+          volumeMounts: [{name: media, mountPath: /data/media}]
+      volumes: [{name: media, emptyDir: {}}]
+---
+apiVersion: v1
+kind: Service
+metadata: {name: cloud, namespace: vidp}
+spec:
+  selector: {app: cloud}
+  ports: [{port: 8000}]
+---
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: nginx, namespace: vidp}
+data:
+  default.conf: |
+    server {
+      listen 8080;
+      location / { proxy_pass http://cloud.vidp.svc.cluster.local:8000; }
+    }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: nginx, namespace: vidp}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: nginx}}
+  template:
+    metadata: {labels: {app: nginx}}
+    spec:
+      containers:
+        - name: nginx
+          image: nginx:1.27-alpine
+          imagePullPolicy: IfNotPresent
+          ports: [{containerPort: 8080}]
+          readinessProbe:
+            httpGet: {path: /readyz, port: 8080}
+            periodSeconds: 5
+          volumeMounts: [{name: conf, mountPath: /etc/nginx/conf.d}]
+      volumes: [{name: conf, configMap: {name: nginx}}]
