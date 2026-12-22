@@ -49,6 +49,7 @@ services:
       CLOUD_CORS_ORIGINS: http://localhost:5173   # serveur de développement du front React
     volumes:
       - cloud-media:/data/media   # segments et listes HLS (F6)
+      - cloud-travail:/data/travail   # blocs Opus et morceaux de l'original reçus, jamais servis
     ports: ["8001:8000"]
     depends_on:
       postgres: { condition: service_healthy }
@@ -58,8 +59,8 @@ services:
 
   # Worker du Cloud (D11, S3-1) : vide la file de travaux PostgreSQL, à part de l'API. Image
   # « worker » du Cloud : ffmpeg et modèle large-v3-turbo inclus (téléchargé à la construction).
-  # Les blocs audio n'arrivent pas encore au Cloud (route PUT /api/v1/audio/… à venir) : la file
-  # reste vide. Plusieurs workers : --scale cloud-worker=2.
+  # Lit les blocs audio déposés par l'API dans le volume partagé cloud-travail. Plusieurs
+  # workers : --scale cloud-worker=2.
   cloud-worker:
     build: { context: ., dockerfile: cloud/Dockerfile, target: worker }
     <<: *hardening
@@ -67,7 +68,7 @@ services:
       CLOUD_DATABASE_URL: postgresql://vidp@postgres:5432/vidp
       CLOUD_WORKER_TYPES: retranscription
     volumes:
-      - cloud-travail:/data/travail   # blocs audio à retranscrire, jamais servis
+      - cloud-travail:/data/travail   # écrit par l'API, lu par le worker
     depends_on:
       postgres: { condition: service_healthy }
     healthcheck:
