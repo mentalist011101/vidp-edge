@@ -21,6 +21,14 @@ class EdgeSettings(BaseSettings):
     # attente d'envoi) et espace des morceaux de l'original.
     plafond_envoi_mo: int = 256  # EDGE_PLAFOND_ENVOI_MO
     plafond_originaux_mo: int = 4096  # EDGE_PLAFOND_ORIGINAUX_MO
+    # Politique adaptative (S3-2, D5), seuils de départ à fixer par la mesure : retard de
+    # traitement (Edge débordé / de nouveau à l'aise), autonomie du buffer (lien mauvais / de
+    # nouveau bon), durée minimale d'une décision.
+    politique_retard_haut_s: float = 90.0  # EDGE_POLITIQUE_RETARD_HAUT_S
+    politique_retard_bas_s: float = 45.0  # EDGE_POLITIQUE_RETARD_BAS_S
+    politique_autonomie_basse_s: float = 300.0  # EDGE_POLITIQUE_AUTONOMIE_BASSE_S
+    politique_autonomie_haute_s: float = 600.0  # EDGE_POLITIQUE_AUTONOMIE_HAUTE_S
+    politique_duree_min_s: float = 60.0  # EDGE_POLITIQUE_DUREE_MIN_S
     # EDGE_SOURCE_URL : flux de la caméra (rtsp://camera:8554/cam1), un fichier vidéo, ou
     # « mire » (image et son de test générés par ffmpeg). Vide : le découpeur ne démarre pas.
     source_url: str | None = None

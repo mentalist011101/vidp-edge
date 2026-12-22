@@ -15,6 +15,7 @@ from edge.envoyeur import ConfigEnvoyeur, Envoyeur
 from edge.importeur import ConfigImporteur, Importeur
 from edge.ingestion import ConfigIngestion, Ingestion
 from edge.paliers import MO, ConfigPaliers
+from edge.politique import ConfigPolitique
 from edge.settings import EdgeSettings
 from edge.transcripteur import ConfigTranscripteur, MoteurIsole, Transcripteur
 
@@ -70,7 +71,15 @@ def demarrer(settings: EdgeSettings, arret: threading.Event) -> list[threading.T
                                            cloud_url=settings.cloud_url,
                                            envois_simultanes=settings.envois_simultanes,
                                            part_rattrapage=settings.part_rattrapage,
-                                           paliers=paliers))
+                                           paliers=paliers,
+                                           politique=ConfigPolitique(
+                                               retard_haut_s=settings.politique_retard_haut_s,
+                                               retard_bas_s=settings.politique_retard_bas_s,
+                                               autonomie_basse_s=settings
+                                               .politique_autonomie_basse_s,
+                                               autonomie_haute_s=settings
+                                               .politique_autonomie_haute_s,
+                                               duree_min_s=settings.politique_duree_min_s)))
         blocs["envoyeur"] = envoyeur.executer
     else:
         log.info("EDGE_ENVOYEUR=false : envoyeur non démarré")
