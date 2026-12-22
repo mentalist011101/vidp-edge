@@ -38,6 +38,7 @@ import time
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Literal
 
 from common.contrat import IDENT, Descripteur, EtatDecoupeur, Reprise, VideoMeta
 from common.fichiers import ecrire_json, sha256
@@ -83,6 +84,12 @@ class ConfigDecoupeur:
     # EDGE_TRAITEMENT (contrat, section 7, 2026-12-22) : « edge » (Edge-first) ou « cloud »
     # (baseline Cloud-only : seul l'original est gardé, puis envoyé ; le Cloud fait le reste).
     traitement: str = "edge"
+    # Fichier importé (edge/importeur.py) : nom de vidéo imposé, mode « import », pas de
+    # morceaux d'original (l'original est le fichier déposé, gardé tel quel par l'ingestion) ;
+    # une reprise repart du fichier là où la précédente s'est arrêtée (fin_s).
+    mode: Literal["direct", "import"] = "direct"
+    video: str | None = None
+    original: bool = True
 
     def __post_init__(self) -> None:
         for nom in ("node", "flux"):
@@ -90,6 +97,8 @@ class ConfigDecoupeur:
                 raise ValueError(f"{nom} invalide : seulement a-z, 0-9 et « - »")
         if self.traitement not in ("edge", "cloud"):
             raise ValueError(f"traitement invalide : {self.traitement!r} (edge ou cloud)")
+        if self.video is not None and not re.match(IDENT, self.video):
+            raise ValueError("video invalide : seulement a-z, 0-9 et « - »")
 
 
 # --- ffmpeg ---------------------------------------------------------------------------------
@@ -124,7 +133,8 @@ def source_a_du_son(cfg: ConfigDecoupeur, timeout_s: float = 15) -> bool:
     return bool(sortie.stdout.strip())
 
 
-def entree_ffmpeg(cfg: ConfigDecoupeur, audio: bool) -> Entree:
+def entree_ffmpeg(cfg: ConfigDecoupeur, audio: bool, debut_s: float = 0.0) -> Entree:
+    """`debut_s` : position de départ dans un fichier (reprise d'un import), sans effet sinon."""
     vitesse = ["-re"] if cfg.temps_reel else []
     if _est_mire(cfg.source):
         duree = cfg.source.partition(":")[2]
@@ -136,7 +146,8 @@ def entree_ffmpeg(cfg: ConfigDecoupeur, audio: bool) -> Entree:
         )
     if cfg.source.startswith("rtsp://"):
         return Entree([*_options_rtsp(), "-i", cfg.source], "0:v", "0:a" if audio else None)
-    return Entree([*vitesse, "-i", cfg.source], "0:v", "0:a" if audio else None)
+    position = ["-ss", f"{debut_s:.3f}"] if debut_s > 0 else []
+    return Entree([*vitesse, *position, "-i", cfg.source], "0:v", "0:a" if audio else None)
 
 
 def commande_cloud(cfg: ConfigDecoupeur, entree: Entree, dossier: Path, reprise: int,
@@ -198,7 +209,7 @@ def commande_ffmpeg(
             "-segment_list_type", "csv",
             str(dossier / "audio" / "blk_%06d.wav"),
         ]
-    if not _est_mire(cfg.source):
+    if cfg.original and not _est_mire(cfg.source):
         # 4e sortie (D1, D4 ; décision du 2026-12-16) : l'original recopié sans réencodage, en
         # morceaux d'environ 6 s coupés sur les images clés de la source. Même horloge que les
         # autres sorties : la liste CSV donne les bornes de chaque morceau depuis le début de la
@@ -282,8 +293,8 @@ class Decoupeur:
             raise VideoRefusee(self.cfg.flux)
         debut = datetime.now(UTC)
         self.video = VideoMeta(
-            node=self.cfg.node, video=f"{self.cfg.flux}-{debut:%Y%m%d-%H%M%S}",
-            titre=self.cfg.titre, mode="direct", debut=format_utc(debut), audio=audio,
+            node=self.cfg.node, video=self.cfg.video or f"{self.cfg.flux}-{debut:%Y%m%d-%H%M%S}",
+            titre=self.cfg.titre, mode=self.cfg.mode, debut=format_utc(debut), audio=audio,
             traitement=self.cfg.traitement,
         )
         self.etat = EtatDecoupeur()
@@ -389,7 +400,7 @@ class Decoupeur:
         (6.1 : le direct continue, sans original et sans erreur avant l'arrêt de ffmpeg).
         Ce contrôle rend le second cas visible dans les journaux.
         """
-        if (_est_mire(self.cfg.source) or r in self._original_en_panne
+        if (not self.cfg.original or _est_mire(self.cfg.source) or r in self._original_en_panne
                 or self.video.traitement == "cloud"):
             return
         segments = len(lire_liste_hls(self.dossier / "480p" / f"index-r{r}.m3u8"))
@@ -407,7 +418,12 @@ class Decoupeur:
         assert self.video is not None  # noqa: S101
         lancee = utc_now()
         ecoule = datetime.fromisoformat(lancee) - datetime.fromisoformat(self.video.debut)
-        decalage = 0.0 if not self.etat.reprises else max(ecoule.total_seconds(), self.etat.fin_s)
+        if not self.etat.reprises:
+            decalage = 0.0
+        elif self.cfg.mode == "import":  # le fichier repart là où il s'est arrêté
+            decalage = self.etat.fin_s
+        else:  # le direct a continué pendant l'arrêt
+            decalage = max(ecoule.total_seconds(), self.etat.fin_s)
         reprise = Reprise(
             reprise=len(self.etat.reprises), lancee=lancee,
             premier_segment=self.etat.prochain_segment, premier_bloc=self.etat.prochain_bloc,
@@ -440,7 +456,8 @@ class Decoupeur:
         # Dossier de l'original, créé à chaque reprise : une vidéo commencée avant la 4e sortie
         # (état repris après une mise à jour) ne l'a pas encore.
         (self.dossier / "original").mkdir(exist_ok=True)
-        entree = entree_ffmpeg(self.cfg, audio and self.video.audio)
+        entree = entree_ffmpeg(self.cfg, audio and self.video.audio,
+                               reprise.decalage_s if self.cfg.mode == "import" else 0.0)
         if self.video.traitement == "cloud":  # traitement fixé à la création de la vidéo
             cmd = commande_cloud(self.cfg, entree, self.dossier, reprise.reprise,
                                  reprise.premier_original)

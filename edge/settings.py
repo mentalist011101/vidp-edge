@@ -32,6 +32,9 @@ class EdgeSettings(BaseSettings):
     # EDGE_IMPORTS_DIR : dossier des fichiers importés (entree/, acceptes/, quarantaine/), sur
     # son propre volume, hors du buffer plafonné (D4). Vide : l'ingestion ne démarre pas.
     imports_dir: Path | None = None
+    # EDGE_IMPORT_TEMPS_REEL : fichiers importés découpés à vitesse réelle (charge d'une caméra de
+    # plus) ; false : aussi vite que le CPU le permet, au détriment du direct.
+    import_temps_reel: bool = True
     # Transcripteur (S1-3). EDGE_TRANSCRIPTEUR=false le désactive (Edge sans Whisper).
     transcripteur: bool = True
     whisper_modele: str = "small"  # EDGE_WHISPER_MODELE : modèle faster-whisper (D7)
