@@ -13,6 +13,7 @@ Décisions : D3, D5, D9, D11 ; contrat : [`docs/INTERFACES.md`](../docs/INTERFAC
 | `reception.py` | F4 : `PUT` idempotents (vidéo, segments, sous-titres, fin, blocs audio Opus, morceaux de l'original), codes du contrat ; met en file le travail d'un élément reçu pour traitement |
 | `hls.py` | F6 : listes par variante (EVENT, suite continue, discontinuités, fin) et liste maîtresse |
 | `stockage.py` | Couche d'accès aux fichiers : `<media>/<node>/<video>/…` (publié) et volume de travail (`DepotTravail`, jamais servi), écritures atomiques |
+| `verifier_droits.py` | Vérification des droits réels des conteneurs lancés (D9, S5-2) : `python -m cloud.verifier_droits` |
 | `metriques.py` | Métriques Prometheus (D8, S4-1) : réception, file de travaux, durées des traitements ; `GET /metrics` |
 | `travaux.py` | File de travaux dans PostgreSQL : `FOR UPDATE SKIP LOCKED`, durée limite, reprise après échec |
 | `worker.py` | Worker (`python -m cloud.worker`) : vide la file, à part de l'API ; `/healthz`, `/readyz` |
@@ -83,6 +84,36 @@ Deux images, depuis le même `Dockerfile` : l'API (par défaut) et le worker (`-
 ```bash
 docker compose -f docker-compose.dev.yml up --build --scale cloud-worker=2
 ```
+
+## Droits des conteneurs (D9, S5-2)
+
+Chaque conteneur du Cloud tourne sans root, avec la racine en lecture seule, sans aucune capacité Linux, sans élévation de privilèges possible et avec un nombre de processus limité. Il n'écrit que dans ses volumes et dans `/tmp`, qui est un tmpfs (en mémoire). Dans le Compose de dev, ces réglages viennent de l'ancre `x-hardening` et des `pids_limit` des services du Cloud. Les images fixent l'utilisateur 10001 et créent leurs volumes à son nom.
+
+| Service | Utilisateur | En écriture | Pourquoi |
+|---|---|---|---|
+| `postgres` | `postgres` (uid 70 de l'image) | `/var/lib/postgresql/data` (volume), `/var/run/postgresql` et `/tmp` (tmpfs) | Données ; socket Unix et fichier de verrou |
+| `cloud` (API) | 10001 | `/data/media`, `/data/travail` (volumes), `/tmp` (tmpfs) | Segments et listes HLS ; éléments reçus pour traitement |
+| `cloud-worker` | 10001 | `/data/media`, `/data/travail` (volumes), `/tmp` (tmpfs) | Segments du mode Cloud-only ; blocs audio extraits ; segment en cours de transcodage |
+
+**Vérification sur les conteneurs lancés** : `python -m cloud.verifier_droits` lit la configuration de chaque conteneur (`docker inspect`). Il la confirme ensuite depuis l'intérieur (`docker exec`) : uid du conteneur et du processus 1, capacités effectives et limite (`/proc/1/status`), essai d'écriture à la racine (qui doit échouer) et contrôle que chaque volume en écriture l'est vraiment pour l'utilisateur. Il rend 1 si un contrôle échoue.
+
+```bash
+docker compose -f docker-compose.dev.yml up -d --build postgres cloud cloud-worker
+```
+
+```bash
+uv run python -m cloud.verifier_droits    # projet Compose « vidp-edge » par défaut ; -p pour un autre
+```
+
+La CI « Droits des conteneurs du Cloud » (`.github/workflows/droits-cloud.yml`) fait la même chose sur chaque PR qui touche les images ou le Compose. Elle charge aussi le modèle dans le worker durci et écrit le tableau dans le résumé de l'exécution. Un contrôle statique (`tests/cloud/test_cloud_verifier_droits.py`) échoue si un service du Cloud perd son durcissement dans `docker-compose.dev.yml`.
+
+Résultat :
+
+| Service | uid (utilisateur) | Racine en lecture seule | Capacités | no-new-privileges | Processus max | En écriture | Résultat |
+|---|---|---|---|---|---|---|---|
+| `postgres` | 70 (postgres) | oui | aucune | oui | 256 | `/var/lib/postgresql/data`, `/tmp (tmpfs)`, `/var/run/postgresql (tmpfs)` | conforme |
+
+(`postgres` mesuré localement le 2026-12-22 ; l'API et le worker seront ajoutés depuis le résultat de la CI.)
 
 ## Tests
 

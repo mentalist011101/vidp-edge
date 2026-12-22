@@ -13,7 +13,8 @@ ENV UV_COMPILE_BYTECODE=1 \
     UV_PYTHON_DOWNLOADS=never \
     PATH=/app/.venv/bin:$PATH \
     PYTHONPATH=/app \
-    PYTHONUNBUFFERED=1
+    PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1
 
 WORKDIR /app
 
@@ -21,7 +22,9 @@ WORKDIR /app
 COPY pyproject.toml uv.lock .python-version ./
 RUN uv sync --frozen --no-dev --extra cloud
 
-# Utilisateur non-root (D9) ; le système de fichiers peut être monté en lecture seule.
+# Utilisateur non-root (D9) ; le système de fichiers peut être monté en lecture seule : le code
+# est compilé à la construction (compileall) et rien n'est écrit hors des volumes et de /tmp.
+# Droits vérifiés sur les conteneurs lancés : python -m cloud.verifier_droits (cloud/README.md).
 RUN useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin app
 
 
@@ -49,8 +52,9 @@ COPY common ./common
 COPY cloud ./cloud
 RUN python -m compileall -q common cloud
 
-# Volume de travail (blocs audio reçus) : créé ici pour appartenir à l'utilisateur 10001.
-RUN mkdir -p /data/travail && chown 10001:10001 /data/travail
+# Volumes créés ici pour appartenir à l'utilisateur 10001, quel que soit le conteneur qui les
+# monte le premier : éléments reçus (lus) et segments publiés par le mode Cloud-only (écrits).
+RUN mkdir -p /data/media /data/travail && chown 10001:10001 /data/media /data/travail
 # Modèle lu dans l'image ; aucun accès à Hugging Face à l'exécution.
 ENV CLOUD_WHISPER_MODELE=$WHISPER_MODELE \
     CLOUD_WHISPER_DOSSIER=/opt/whisper \

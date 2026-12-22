@@ -89,6 +89,11 @@ class MoteurWhisper:
             return self._dossier / self.nom
         return None
 
+    def charger(self) -> None:
+        """Charge le modèle tout de suite (vérification de l'image, S5-2) ; sinon au premier
+        bloc qui contient de la voix."""
+        self._modele()
+
     def _modele(self):
         if self._whisper is None:
             from faster_whisper import WhisperModel

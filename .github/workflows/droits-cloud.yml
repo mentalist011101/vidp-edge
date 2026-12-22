@@ -1,0 +1,71 @@
+# Droits des conteneurs du Cloud (S5-2, D9) : construit les images du Cloud (API et worker,
+# modèle large-v3-turbo inclus), les lance avec le Compose de dev, charge le modèle dans le
+# worker durci, puis vérifie les droits réels de chaque conteneur (cloud/verifier_droits.py).
+# Le tableau obtenu est dans le résumé de l'exécution. Lancée sur les PR qui touchent les images,
+# le Compose de dev ou la vérification, et à la main.
+name: Droits des conteneurs du Cloud
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - cloud/Dockerfile
+      - cloud/verifier_droits.py
+      - cloud/retranscription.py
+      - docker-compose.dev.yml
+      - pyproject.toml
+      - uv.lock
+      - .github/workflows/droits-cloud.yml
+
+permissions:
+  contents: read
+
+jobs:
+  droits:
+    name: Droits des conteneurs du Cloud
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      PROJET: vidp-droits
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Construire et lancer PostgreSQL, l'API et le worker du Cloud
+        run: >-
+          docker compose -f docker-compose.dev.yml -p "$PROJET"
+          up -d --build --wait --wait-timeout 600 postgres cloud cloud-worker
+
+      - name: Charger le modèle dans le worker durci (lecture seule, non-root)
+        # Le modèle n'est chargé qu'au premier bloc qui contient de la voix : on le force ici,
+        # puis on retranscrit 2 s de silence (VAD, décodage par ffmpeg dans /tmp).
+        run: |
+          docker compose -f docker-compose.dev.yml -p "$PROJET" exec -T cloud-worker sh -c '
+            ffmpeg -nostdin -v error -f lavfi -i anullsrc=r=16000:cl=mono -t 2 /tmp/silence.wav &&
+            python -c "
+          from pathlib import Path
+          from cloud.retranscription import MoteurWhisper
+          from cloud.settings import CloudSettings
+          s = CloudSettings()
+          m = MoteurWhisper(s.whisper_modele, dossier_modeles=s.whisper_dossier)
+          assert m.chemin_local() is not None, \"modèle absent de l image\"
+          m.charger()
+          print(\"modèle chargé :\", m.chemin_local(), m.transcrire(Path(\"/tmp/silence.wav\")))
+          "'
+
+      - name: Vérifier les droits de chaque conteneur
+        run: |
+          set -o pipefail
+          echo "## Droits des conteneurs du Cloud" >> "$GITHUB_STEP_SUMMARY"
+          python -m cloud.verifier_droits -p "$PROJET" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Journaux en cas d'échec
+        if: failure()
+        run: docker compose -f docker-compose.dev.yml -p "$PROJET" logs --no-color --tail 200
+
+      - name: Arrêter
+        if: always()
+        run: docker compose -f docker-compose.dev.yml -p "$PROJET" down -v --remove-orphans
