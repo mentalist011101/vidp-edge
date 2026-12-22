@@ -32,6 +32,9 @@ Décisions : D1, D3, D4, D5, D7 (voir `docs/JOURNAL.md`). Contrat entre les bloc
 | `EDGE_PLAFOND_ENVOI_MO` | `256` | jauge des paliers : octets en attente d'envoi (S2-3) |
 | `EDGE_PLAFOND_ORIGINAUX_MO` | `4096` | espace des morceaux de l'original (S2-3) |
 | `EDGE_AUDIO_OPUS` | `false` | `true` : l'audio des blocs est encodé en Opus et envoyé au Cloud (#116) ; désactivé tant que le Cloud n'a pas `PUT /api/v1/audio` (S3-1) |
+| `EDGE_POLITIQUE_RETARD_HAUT_S` / `_BAS_S` | `90` / `45` | retard de traitement : Edge débordé / de nouveau à l'aise (S3-2) |
+| `EDGE_POLITIQUE_AUTONOMIE_BASSE_S` / `_HAUTE_S` | `300` / `600` | autonomie du buffer : lien mauvais / de nouveau bon (S3-2) |
+| `EDGE_POLITIQUE_DUREE_MIN_S` | `60` | durée minimale d'une décision (S3-2) |
 | `EDGE_TRANSCRIPTEUR` | `true` | `false` : transcripteur arrêté |
 | `EDGE_WHISPER_MODELE` | `small` | modèle faster-whisper (D7) |
 | `EDGE_WHISPER_DOSSIER` | `/opt/whisper` dans l'image | dossier des modèles ; `small` y est inclus (`<dossier>/small/model.bin`). Hors de l'image, le modèle y est téléchargé au premier usage |
@@ -212,6 +215,29 @@ Le plafond doit valoir au moins une dizaine de segments. Sinon, un seul segment 
 Pas encore fait : les fichiers importés devraient ralentir leur lecture au lieu de changer de palier (D4). Il n'y a pas encore d'importation : les paliers s'appliquent aux vidéos en direct. ffmpeg continue de produire le 480p pendant les paliers, puisque changer ses sorties imposerait de le relancer : le palier économise le lien et la place du buffer, pas le CPU.
 
 Tests : `pytest tests/test_paliers.py` (avec ffmpeg : réencodage réel, et critère de fin de S2-3 : découpeur plus rapide que le lien, paliers, puis rattrapage depuis l'original, zéro perte).
+
+## Politique adaptative (S3-2)
+
+`politique.py`, évaluée par le fil de l'envoyeur au plus une fois toutes les 5 s. Une décision par flux (le flux d'une vidéo est son identifiant sans l'horodatage : `cam1-20261222-091100` → `cam1`), selon la grille de D5 :
+
+| Edge | Lien | Décision | Effet aujourd'hui |
+|---|---|---|---|
+| à l'aise | bon ou mauvais | `edge` | tout sur l'Edge ; si le lien est mauvais, les paliers (S2-3) s'en chargent |
+| débordé | bon | `deport` | **décidé et publié, pas appliqué** : envoyer les blocs bruts au Cloud attend S3-1 |
+| débordé | mauvais | `degrade` | paliers, retard assumé (limite déclarée) |
+
+Signaux, tous lus sur place (D5 : on ne sonde pas le lien) :
+- **autonomie du buffer** (signal principal) : temps avant que les octets en attente atteignent `EDGE_PLAFOND_ENVOI_MO`, au rythme où ils montent sur les 60 dernières secondes (pente des moindres carrés : une alternance rapide de débit s'annule). Le lien est aussi jugé mauvais quand l'envoyeur le voit coupé ou qu'un palier est actif. Après une coupure, il faut 10 s d'observation avant de le juger de nouveau bon ;
+- **retard de traitement** : âge du plus ancien bloc audio qui attend le transcripteur dans `a-transcrire/` ;
+- **confiance de Whisper** : `logprob` moyen des 4 derniers blocs transcrits de la vidéo en cours ; un bloc est « douteux » sous −1 (seuil de rejet par défaut de faster-whisper). Il est signalé sans action : le Cloud retranscrit déjà tous les blocs (D7 révisé).
+
+**Stabilité** : deux seuils par signal (hystérésis), et une décision tient au moins `EDGE_POLITIQUE_DUREE_MIN_S`.
+
+**Visibilité** : chaque changement est journalisé (`décision de politique`, avec la raison, l'action et les signaux), et l'état de chaque flux est écrit dans `politique.json` à la racine du volume (décision, action, raison, nombre de changements, signaux, `maj` en UTC).
+
+Les seuils sont des valeurs de départ, à fixer par la mesure (D5, S6).
+
+Tests : `pytest tests/test_politique.py` (critère de fin de S3-2 : décisions stables quand le débit du lien varie fort et vite, et qui suivent les tendances durables).
 
 Tests : `pytest tests/test_envoyeur.py` (faux Cloud : 201, 200 au rejeu, 503 une fois sur trois).
 

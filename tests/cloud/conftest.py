@@ -75,7 +75,7 @@ def base_migree(fabrique_bases) -> str:
 def base(base_migree: str) -> str:
     """La base migrée, vidée avant chaque test."""
     with psycopg.connect(base_migree, autocommit=True) as conn:
-        conn.execute("TRUNCATE videos, segments, sous_titres RESTART IDENTITY CASCADE")
+        conn.execute("TRUNCATE videos, segments, sous_titres, travaux RESTART IDENTITY CASCADE")
     return base_migree
 
 
