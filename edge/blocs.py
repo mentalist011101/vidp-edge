@@ -10,6 +10,7 @@ from __future__ import annotations
 import logging
 import threading
 
+from edge.audio import ConfigAudio, EncodeurAudio
 from edge.decoupeur import ConfigDecoupeur, Decoupeur
 from edge.envoyeur import ConfigEnvoyeur, Envoyeur
 from edge.importeur import ConfigImporteur, Importeur
@@ -62,6 +63,10 @@ def demarrer(settings: EdgeSettings, arret: threading.Event) -> list[threading.T
         blocs["transcripteur"] = transcripteur.executer
     else:
         log.info("EDGE_TRANSCRIPTEUR=false : transcripteur non démarré")
+    if settings.audio_opus:
+        blocs["audio"] = EncodeurAudio(ConfigAudio(racine=settings.buffer_dir)).executer
+    else:
+        log.info("EDGE_AUDIO_OPUS=false : audio des blocs non encodé pour le Cloud")
     if settings.envoyeur:
         # La construction vérifie le buffer (S2-1) : elle doit finir avant le démarrage des
         # fils, pour qu'aucun producteur n'écrive pendant la vérification.

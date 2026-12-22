@@ -63,3 +63,43 @@ class Stockage:
     def url_maitresse(node: str, video: str) -> str:
         """Chemin public de la liste maîtresse (champ `hls` de l'API de lecture, F5)."""
         return f"/media/{node}/{video}/maitre.m3u8"
+
+
+# Noms des fichiers reçus pour traitement : les mêmes que dans le buffer de l'Edge (F2).
+NOMS_RECUS = {"opus": "blk_{:06d}.opus", "original": "orig_{:06d}.ts"}
+
+
+class DepotTravail:
+    """Volume de travail du Cloud : éléments reçus pour être traités, jamais servis.
+
+    <racine>/<node>/<video>/opus/blk_000003.opus
+    <racine>/<node>/<video>/original/orig_000017.ts
+    <racine>/<node>/<video>/blocs/blk_000003.wav      # extrait des morceaux (Cloud-only)
+    """
+
+    def __init__(self, racine: Path) -> None:
+        self.racine = racine
+        self._videos = Stockage(racine)  # même contrôle des identifiants
+
+    def relatif(self, node: str, video: str, variante: str, numero: int) -> Path:
+        """Chemin relatif à la racine : c'est lui qu'on donne aux travaux."""
+        if variante not in NOMS_RECUS:
+            raise ValueError(f"variante invalide : {variante!r}")
+        if numero < 0:
+            raise ValueError(f"numéro invalide : {numero}")
+        dossier = self._videos.dossier_video(node, video).relative_to(self.racine)
+        return dossier / variante / NOMS_RECUS[variante].format(numero)
+
+    def relatif_bloc(self, node: str, video: str, bloc: int) -> Path:
+        """Bloc audio WAV extrait des morceaux de l'original (mode Cloud-only)."""
+        if bloc < 0:
+            raise ValueError(f"bloc invalide : {bloc}")
+        dossier = self._videos.dossier_video(node, video).relative_to(self.racine)
+        return dossier / "blocs" / f"blk_{bloc:06d}.wav"
+
+    def ecrire(self, node: str, video: str, variante: str, numero: int, contenu: bytes) -> Path:
+        """Écrit l'élément (.tmp puis renommage, D4) ; renvoie son chemin relatif."""
+        relatif = self.relatif(node, video, variante, numero)
+        ecrire_atomique(self.racine / relatif, contenu)
+        return relatif
+

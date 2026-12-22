@@ -83,16 +83,20 @@ def test_tout_finit_dans_envoye_sans_renvoi_apres_confirmation(
         assert etat.recus[chemin(d)] == (tmp_path / d.fichier).read_bytes()
 
 
-def test_ordre_video_sous_titres_360p_480p(tmp_path: Path, cloud: tuple[FauxCloud, str]) -> None:
+def test_ordre_video_sous_titres_360p_audio_480p(
+        tmp_path: Path, cloud: tuple[FauxCloud, str]) -> None:
     etat, url = cloud
     etat.panne_tous_les = 0
     deposer_tout(tmp_path, segments=3, blocs=3)
+    for n in range(2):
+        deposer(tmp_path, "audio", n, "opus")
     envoyeur(tmp_path, url, envois_simultanes=1).passe()  # un à la fois : ordre exact
     ordre = [p for p, _ in etat.journal]
     assert ordre == [
         f"/api/v1/videos/{NODE}/{VIDEO}",
         *(f"/api/v1/sous-titres/{NODE}/{VIDEO}/{n}" for n in (2, 1, 0)),  # récents d'abord
         *(f"/api/v1/segments/{NODE}/{VIDEO}/360p/{n}" for n in range(3)),
+        *(f"/api/v1/audio/{NODE}/{VIDEO}/{n}" for n in range(2)),  # contrat de #20
         *(f"/api/v1/segments/{NODE}/{VIDEO}/480p/{n}" for n in range(3)),
     ]
     assert 404 not in [c for _, c in etat.journal]
@@ -222,6 +226,21 @@ def test_cloud_only_chaque_morceau_arrive_une_fois(
     assert len(morceaux) == len(list((tmp_path / "videos" / video / "original").glob("*.ts")))
     assert all(etat.codes(p).count(201) == 1 for p in morceaux)
     assert not [p for p in etat.recus if "/360p/" in p or "/480p/" in p or "/audio/" in p]
+
+
+
+def test_entetes_et_corps_de_l_audio(tmp_path: Path, cloud: tuple[FauxCloud, str]) -> None:
+    etat, url = cloud
+    etat.panne_tous_les = 0
+    deposer(tmp_path, "video")
+    d = deposer(tmp_path, "audio", 4, "opus", contenu=b"OggS-bloc-4")
+    vider(envoyeur(tmp_path, url))
+    p = f"/api/v1/audio/{NODE}/{VIDEO}/4"
+    assert etat.codes(p) == [201] and etat.recus[p] == b"OggS-bloc-4"
+    h = etat.entetes[p]
+    assert h["Content-Type"] == "audio/ogg" and h["X-VidP-Sha256"] == d.sha256
+    assert (h["X-VidP-Debut-S"], h["X-VidP-Duree-S"]) == ("120.0", "30.0")
+    assert (h["X-VidP-Reprise"], h["X-VidP-Produit"]) == ("0", d.produit)
 
 
 def test_ignore_tmp_et_descripteur_illisible(

@@ -9,6 +9,11 @@ sa vidéo sont réécrites (F6). Ces trois étapes se font sous un verrou de la 
 (`SELECT … FOR UPDATE`) : deux envois simultanés de la même vidéo passent l'un après l'autre,
 si bien qu'un fichier n'est jamais écrasé par un envoi refusé et qu'une liste n'est jamais
 remplacée par une version plus ancienne.
+
+Un bloc audio Opus, ou un morceau de l'original d'une vidéo en traitement `cloud`, n'est pas
+publié : il est écrit dans le volume de travail, inscrit dans `recus`, et un travail est mis
+en file dans la même transaction (contrat F4 du 2026-12-22, D11). Si la transaction échoue,
+l'Edge réessaie et le travail n'est jamais perdu.
 """
 
 from __future__ import annotations
@@ -20,7 +25,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Header, Request
+from fastapi import APIRouter, Depends, Header, Request
 from fastapi import Path as PathParam
 from fastapi.responses import JSONResponse
 from psycopg import Connection
@@ -30,7 +35,8 @@ from pydantic import BaseModel, ConfigDict, Field
 from starlette.concurrency import run_in_threadpool
 
 from cloud.hls import SegmentHls, VarianteHls, debit_crete, liste_maitresse, liste_variante
-from cloud.stockage import Stockage
+from cloud.stockage import DepotTravail, Stockage
+from cloud.travaux import enfiler
 from common.contrat import HORODATAGE, IDENT, SousTitres, VideoMeta
 from common.ids import EventId
 
@@ -39,6 +45,9 @@ log = logging.getLogger("cloud.reception")
 # Débit annoncé dans la liste maîtresse tant qu'aucun segment de la variante n'est arrivé :
 # plafonds vidéo de S0-4 (INTERFACES.md, section 5). Ensuite : débit de crête mesuré.
 DEBIT_NOMINAL = {"360p": 800_000, "480p": 1_500_000}
+
+# Travail du mode Cloud-only, un par morceau de l'original (contrat F4, section 7).
+TYPE_CLOUD_ONLY = "cloud-only"
 
 Ident = Annotated[str, PathParam(pattern=IDENT)]
 
@@ -78,6 +87,7 @@ class Contexte:
     reserve: ConnectionPool | None
     stockage: Stockage
     max_segment_octets: int
+    depot: DepotTravail
 
 
 def instant(texte: str) -> datetime:
@@ -111,10 +121,10 @@ def exiger_reserve(ctx: Contexte) -> ConnectionPool:
     return ctx.reserve
 
 
-def _verrouiller_video(conn: Connection, node: str, video: str) -> dict[str, Any]:
+def verrouiller_video(conn: Connection, node: str, video: str) -> dict[str, Any]:
     ligne = conn.execute(
-        "SELECT id, segment_s, variantes, fin_dernier_segment, fin_produit FROM videos"
-        " WHERE node = %s AND video = %s FOR UPDATE",
+        "SELECT id, segment_s, variantes, traitement, fin_dernier_segment, fin_produit"
+        " FROM videos WHERE node = %s AND video = %s FOR UPDATE",
         (node, video),
     ).fetchone()
     if ligne is None:
@@ -151,12 +161,13 @@ def recevoir_video(ctx: Contexte, node: str, video: str, meta: VideoMeta) -> JSO
     with exiger_reserve(ctx).connection() as conn, conn.transaction():
         ligne = conn.execute(
             "INSERT INTO videos (node, video, titre, mode, debut, segment_s, bloc_audio_s,"
-            " variantes, audio, empreinte, recu)"
-            " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)"
+            " variantes, audio, traitement, empreinte, recu)"
+            " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)"
             " ON CONFLICT (node, video) DO NOTHING"
             " RETURNING id, segment_s, variantes, fin_dernier_segment",
             (node, video, meta.titre, meta.mode, instant(meta.debut), meta.segment_s,
-             meta.bloc_audio_s, list(meta.variantes), meta.audio, empreinte, datetime.now(UTC)),
+             meta.bloc_audio_s, list(meta.variantes), meta.audio, meta.traitement, empreinte,
+             datetime.now(UTC)),
         ).fetchone()
         if ligne is None:
             existante = conn.execute(
@@ -176,27 +187,89 @@ def recevoir_segment(ctx: Contexte, node: str, video: str, variante: str, numero
     if hashlib.sha256(corps).hexdigest() != entetes.sha256:
         raise ErreurApi(422, "empreinte_incorrecte", "X-VidP-Sha256 ne correspond pas au corps")
     with exiger_reserve(ctx).connection() as conn, conn.transaction():
-        ligne = _verrouiller_video(conn, node, video)
+        ligne = verrouiller_video(conn, node, video)
         if variante not in ligne["variantes"]:
             raise ErreurApi(422, "variante_non_declaree", f"{variante} absente de video.json")
+        existant = sha_segment(conn, ligne["id"], variante, numero)
+        if existant is not None:
+            if existant != entetes.sha256:
+                raise conflit(event)
+            return repondre(event, cree=False)
+        publier_segment(conn, ctx.stockage, ligne, node, video, variante, numero, corps, entetes)
+    return repondre(event, cree=True, produit=entetes.produit, octets=len(corps))
+
+
+def sha_segment(conn: Connection, video_id: int, variante: str, numero: int) -> str | None:
+    """Empreinte du segment déjà publié, ou None."""
+    existant = conn.execute(
+        "SELECT sha256 FROM segments WHERE video_id = %s AND variante = %s AND numero = %s",
+        (video_id, variante, numero),
+    ).fetchone()
+    return None if existant is None else existant["sha256"]
+
+
+def publier_segment(conn: Connection, stockage: Stockage, ligne: dict[str, Any], node: str,
+                    video: str, variante: str, numero: int, corps: bytes,
+                    entetes: EntetesSegment) -> None:
+    """Fichier, ligne de `segments`, listes HLS (F6). La vidéo doit être verrouillée
+    (`verrouiller_video`) ; sert à la réception et au mode Cloud-only."""
+    stockage.ecrire_segment(node, video, variante, numero, corps)
+    conn.execute(
+        "INSERT INTO segments (video_id, variante, numero, reprise, debut_s, duree_s,"
+        " octets, sha256, produit, recu) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+        (ligne["id"], variante, numero, entetes.reprise, entetes.debut_s, entetes.duree_s,
+         len(corps), entetes.sha256, instant(entetes.produit), datetime.now(UTC)),
+    )
+    ecrire_listes(conn, stockage, node, video, ligne)
+
+
+def enfiler_traitement(conn: Connection, event: EventId, numero: int, video_id: int,
+                       chemin: str, entetes: EntetesSegment) -> int | None:
+    """Met en file le travail de l'élément reçu, avec la clé de l'envoi (contrat F4)."""
+    # Import ici : cloud.retranscription importe déjà ce module (inscription des sous-titres).
+    from cloud.retranscription import Bloc, enfiler_retranscription
+
+    if event.variante == "opus":
+        bloc = Bloc(node=event.node, video=event.video, bloc=numero,
+                    reprise=entetes.reprise, debut_s=entetes.debut_s,
+                    duree_s=entetes.duree_s, chemin=chemin)
+        return enfiler_retranscription(conn, video_id, bloc)
+    return enfiler(conn, TYPE_CLOUD_ONLY, event.key(), video_id=video_id, donnees={
+        "node": event.node, "video": event.video, "numero": numero,
+        "reprise": entetes.reprise, "debut_s": entetes.debut_s, "duree_s": entetes.duree_s,
+        "chemin": chemin,
+    })
+
+
+def recevoir_pour_traitement(ctx: Contexte, node: str, video: str, variante: str, numero: int,
+                             corps: bytes, entetes: EntetesSegment) -> JSONResponse:
+    """Bloc Opus ou morceau de l'original : volume de travail, `recus`, puis travail en file."""
+    event = EventId(node, video, numero, variante)
+    if hashlib.sha256(corps).hexdigest() != entetes.sha256:
+        raise ErreurApi(422, "empreinte_incorrecte", "X-VidP-Sha256 ne correspond pas au corps")
+    with exiger_reserve(ctx).connection() as conn, conn.transaction():
+        ligne = verrouiller_video(conn, node, video)
+        if variante == "original" and ligne["traitement"] != "cloud":
+            raise ErreurApi(422, "traitement_edge",
+                            "morceau de l'original pour une vidéo en traitement edge")
         existant = conn.execute(
-            "SELECT sha256 FROM segments WHERE video_id = %s AND variante = %s AND numero = %s",
+            "SELECT sha256 FROM recus WHERE video_id = %s AND variante = %s AND numero = %s",
             (ligne["id"], variante, numero),
         ).fetchone()
         if existant is not None:
             if existant["sha256"] != entetes.sha256:
                 raise conflit(event)
             return repondre(event, cree=False)
-        ctx.stockage.ecrire_segment(node, video, variante, numero, corps)
-        recu = datetime.now(UTC)
+        chemin = ctx.depot.ecrire(node, video, variante, numero, corps)
         conn.execute(
-            "INSERT INTO segments (video_id, variante, numero, reprise, debut_s, duree_s,"
+            "INSERT INTO recus (video_id, variante, numero, reprise, debut_s, duree_s,"
             " octets, sha256, produit, recu) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
             (ligne["id"], variante, numero, entetes.reprise, entetes.debut_s, entetes.duree_s,
-             len(corps), entetes.sha256, instant(entetes.produit), recu),
+             len(corps), entetes.sha256, instant(entetes.produit), datetime.now(UTC)),
         )
-        ecrire_listes(conn, ctx.stockage, node, video, ligne)
-    return repondre(event, cree=True, produit=entetes.produit, octets=len(corps))
+        travail = enfiler_traitement(conn, event, numero, ligne["id"], str(chemin), entetes)
+    return repondre(event, cree=True, produit=entetes.produit, octets=len(corps),
+                    travail=travail)
 
 
 def inserer_sous_titres(conn: Connection, video_id: int, st: SousTitres,
@@ -243,7 +316,7 @@ def recevoir_sous_titres(ctx: Contexte, node: str, video: str, bloc: int,
 def recevoir_fin(ctx: Contexte, node: str, video: str, fin: Fin) -> JSONResponse:
     event = EventId(node, video)
     with exiger_reserve(ctx).connection() as conn, conn.transaction():
-        ligne = _verrouiller_video(conn, node, video)
+        ligne = verrouiller_video(conn, node, video)
         if ligne["fin_dernier_segment"] is not None:
             if (ligne["fin_dernier_segment"], ligne["fin_produit"]) != (
                 fin.dernier_segment, instant(fin.fin)
@@ -257,6 +330,10 @@ def recevoir_fin(ctx: Contexte, node: str, video: str, fin: Fin) -> JSONResponse
         )
         ligne["fin_dernier_segment"] = fin.dernier_segment
         ecrire_listes(conn, ctx.stockage, node, video, ligne)
+        if ligne["traitement"] == "cloud":
+            # Le dernier bloc audio, plus court, n'est déterminé qu'à la fin (mode Cloud-only).
+            enfiler(conn, TYPE_CLOUD_ONLY, event.key(), video_id=ligne["id"],
+                    donnees={"node": node, "video": video, "fin": True})
     return repondre(event, cree=True, fin=fin.fin, dernier_segment=fin.dernier_segment)
 
 
@@ -280,6 +357,17 @@ async def lire_corps(request: Request, maximum: int) -> bytes:
     return b"".join(morceaux)
 
 
+def lire_entetes(
+    sha256: Annotated[str, Header(alias="X-VidP-Sha256", pattern=r"^[0-9a-f]{64}$")],
+    duree_s: Annotated[float, Header(alias="X-VidP-Duree-S", gt=0)],
+    debut_s: Annotated[float, Header(alias="X-VidP-Debut-S", ge=0)],
+    reprise: Annotated[int, Header(alias="X-VidP-Reprise", ge=0)],
+    produit: Annotated[str, Header(alias="X-VidP-Produit", pattern=HORODATAGE)],
+) -> EntetesSegment:
+    """En-têtes communs à un segment, un morceau de l'original et un bloc audio (F4)."""
+    return EntetesSegment(sha256, duree_s, debut_s, reprise, produit)
+
+
 def reception_router(ctx: Contexte) -> APIRouter:
     router = APIRouter(prefix="/api/v1", tags=["réception (Edge → Cloud)"])
 
@@ -301,19 +389,33 @@ def reception_router(ctx: Contexte) -> APIRouter:
         request: Request,
         node: Ident,
         video: Ident,
-        variante: Literal["360p", "480p"],
+        variante: Literal["360p", "480p", "original"],
         numero: Annotated[int, PathParam(ge=0)],
-        sha256: Annotated[str, Header(alias="X-VidP-Sha256", pattern=r"^[0-9a-f]{64}$")],
-        duree_s: Annotated[float, Header(alias="X-VidP-Duree-S", gt=0)],
-        debut_s: Annotated[float, Header(alias="X-VidP-Debut-S", ge=0)],
-        reprise: Annotated[int, Header(alias="X-VidP-Reprise", ge=0)],
-        produit: Annotated[str, Header(alias="X-VidP-Produit", pattern=HORODATAGE)],
+        entetes: Annotated[EntetesSegment, Depends(lire_entetes)],
     ) -> JSONResponse:
-        """Corps : octets du segment MPEG-TS (`Content-Type: video/mp2t`)."""
+        """Corps : octets du segment MPEG-TS (`Content-Type: video/mp2t`).
+
+        `original` : morceau de l'original, accepté seulement en traitement `cloud` ; jamais
+        dans les listes HLS.
+        """
         corps = await lire_corps(request, ctx.max_segment_octets)
-        entetes = EntetesSegment(sha256, duree_s, debut_s, reprise, produit)
+        recevoir = recevoir_pour_traitement if variante == "original" else recevoir_segment
         return await run_in_threadpool(
-            recevoir_segment, ctx, node, video, variante, numero, corps, entetes
+            recevoir, ctx, node, video, variante, numero, corps, entetes
+        )
+
+    @router.put("/audio/{node}/{video}/{bloc}", status_code=201)
+    async def put_audio(
+        request: Request,
+        node: Ident,
+        video: Ident,
+        bloc: Annotated[int, PathParam(ge=0)],
+        entetes: Annotated[EntetesSegment, Depends(lire_entetes)],
+    ) -> JSONResponse:
+        """Corps : octets du bloc audio Opus (`Content-Type: audio/ogg`) ; mêmes en-têtes."""
+        corps = await lire_corps(request, ctx.max_segment_octets)
+        return await run_in_threadpool(
+            recevoir_pour_traitement, ctx, node, video, "opus", bloc, corps, entetes
         )
 
     return router

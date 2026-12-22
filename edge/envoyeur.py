@@ -6,8 +6,9 @@ le découpeur (vidéo, segments) et le transcripteur (sous-titres).
 Sortie : des PUT adressés par la clé vers l'API de réception du Cloud (F4, docs/INTERFACES.md).
 
 Règles du contrat :
-- ordre d'envoi : vidéo, puis sous-titres (les plus récents d'abord, D4), puis 360p, puis 480p
-  (D1) ; les éléments d'une vidéo attendent que sa vidéo soit confirmée (sinon 404) ;
+- ordre d'envoi : vidéo, puis sous-titres (les plus récents d'abord, D4), puis 360p, puis
+  audio Opus (#116, contrat de #20), puis 480p (D1) ; les éléments d'une vidéo attendent que
+  sa vidéo soit confirmée (sinon 404) ;
 - 200 ou 201 : confirmé, le descripteur est déplacé dans envoye/ (D3 : sortie du buffer après
   confirmation seulement) ;
 - 409 ou 422 : erreur journalisée, pas de nouvel essai ; comptée comme perte « refuse » ;
@@ -146,9 +147,9 @@ class Partage:
     _envois: deque[tuple[float, int, str]] = field(default_factory=deque)  # (instant, octets, flux)
 
     def flux(self, type_: str, produit: str | None, maintenant: float) -> str:
-        """Vidéo et sous-titres : hors partage ; segment ou morceau de l'original : direct ou
-        rattrapage selon son âge."""
-        if type_ not in ("segment", "original"):
+        """Vidéo et sous-titres : hors partage ; segment, bloc audio ou morceau de l'original :
+        direct ou rattrapage selon son âge."""
+        if type_ not in ("segment", "audio", "original"):
             return HORS_PARTAGE
         instant = _epoque(produit)
         if instant is not None and maintenant - instant > self.seuil_s:
@@ -200,6 +201,15 @@ def requete(d: Descripteur, racine: Path) -> Requete:
             d.type == "original" and d.variante == "original"):
         return Requete(f"/api/v1/segments/{node}/{video}/{d.variante}/{d.numero}", corps, {
             "Content-Type": "video/mp2t",
+            "X-VidP-Sha256": d.sha256,
+            "X-VidP-Duree-S": str(d.duree_s),
+            "X-VidP-Debut-S": str(d.debut_s),
+            "X-VidP-Reprise": str(d.reprise),
+            "X-VidP-Produit": d.produit,
+        })
+    if d.type == "audio" and d.variante == "opus":
+        return Requete(f"/api/v1/audio/{node}/{video}/{d.numero}", corps, {
+            "Content-Type": "audio/ogg",
             "X-VidP-Sha256": d.sha256,
             "X-VidP-Duree-S": str(d.duree_s),
             "X-VidP-Debut-S": str(d.debut_s),

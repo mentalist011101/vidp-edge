@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import shutil
 import subprocess
@@ -118,6 +119,24 @@ def test_version_finale_inscrite_et_lue_par_f5(client, conn, reserve, video_id,
     detail = client.get(f"/api/v1/videos/{NODE}/{VIDEO}").json()
     assert [(r["texte"], r["version"]) for r in detail["transcription"]] \
         == [("Bonjour à tous.", "finale"), ("Deuxième phrase.", "finale")]
+
+
+def test_bloc_recu_par_put_audio_puis_retranscrit(client, conn, reserve, video_id,
+                                                   travail: Path) -> None:
+    """Chaîne du contrat F4 : PUT /api/v1/audio/… met le travail en file, le worker le fait."""
+    corps = b"bloc-opus"
+    r = client.put(f"/api/v1/audio/{NODE}/{VIDEO}/3", content=corps, headers={
+        "Content-Type": "audio/ogg", "X-VidP-Sha256": hashlib.sha256(corps).hexdigest(),
+        "X-VidP-Duree-S": "30", "X-VidP-Debut-S": "90", "X-VidP-Reprise": "0",
+        "X-VidP-Produit": "2026-12-14T09:02:14.087Z"})
+    assert r.status_code == 201
+    moteur = FauxMoteur(PAROLE)
+    worker = Worker(reserve, {TYPE: Retranscription(reserve, moteur, travail)}, nom="w1",
+                    duree_limite_s=60)
+    assert worker.un_tour() is True
+    assert moteur.appels == [travail / NODE / VIDEO / "opus/blk_000003.opus"]
+    detail = client.get(f"/api/v1/videos/{NODE}/{VIDEO}").json()
+    assert {r["version"] for r in detail["transcription"]} == {"finale"}
 
 
 def test_idempotent_sans_relancer_le_modele(conn, reserve, video_id, travail_dir) -> None:

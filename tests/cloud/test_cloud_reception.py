@@ -296,18 +296,19 @@ def test_liste_hls_lisible_par_ffprobe(client: TestClient, media: Path,
 # --- Concurrence -------------------------------------------------------------------------
 
 
-def test_envois_simultanes_meme_cle(client: TestClient, base: str, media: Path) -> None:
+def test_envois_simultanes_meme_cle(client: TestClient, base: str, media: Path,
+                                    travail: Path) -> None:
     """Huit envois simultanés de la même clé, avec deux contenus : un seul est enregistré,
     le fichier sur disque est le sien, les autres reçoivent 200 (même contenu) ou 409."""
     from concurrent.futures import ThreadPoolExecutor
 
     from cloud.db import ouvrir_reserve
     from cloud.reception import Contexte, EntetesSegment, ErreurApi, recevoir_segment
-    from cloud.stockage import Stockage
+    from cloud.stockage import DepotTravail, Stockage
 
     put_video(client)
     reserve = ouvrir_reserve(base, 8)
-    ctx = Contexte(reserve, Stockage(media), 100_000)
+    ctx = Contexte(reserve, Stockage(media), 100_000, DepotTravail(travail))
     contenus = [b"contenu-A", b"contenu-B"] * 4
 
     def envoyer(corps: bytes) -> tuple[bytes, int]:
@@ -332,3 +333,115 @@ def test_envois_simultanes_meme_cle(client: TestClient, base: str, media: Path) 
             assert statut == 200
     assert compter(base, "segments") == 1
     assert (media / NODE / VIDEO / "360p/seg_000000.ts").read_bytes() == gagnant
+
+
+# --- Blocs audio et morceaux de l'original (contrat F4 du 2026-12-22) ---------------------
+
+
+def put_audio(client: TestClient, bloc: int, corps: bytes, **kw):
+    entetes_audio = entetes(corps, **kw) | {"Content-Type": "audio/ogg"}
+    return client.put(f"/api/v1/audio/{NODE}/{VIDEO}/{bloc}", content=corps,
+                      headers=entetes_audio)
+
+
+def travaux(base: str) -> list[tuple]:
+    with psycopg.connect(base) as conn:
+        return conn.execute("SELECT type, cle, donnees FROM travaux ORDER BY id").fetchall()
+
+
+def test_audio_stocke_hors_media_et_retranscription_en_file(
+    client: TestClient, base: str, media: Path, travail: Path
+) -> None:
+    put_video(client)
+    r = put_audio(client, 3, b"opus-3", debut_s=90.0, duree_s=30.0)
+    assert r.status_code == 201
+    assert r.json() == {"cle": f"{NODE}/{VIDEO}/3/opus", "statut": "cree"}
+    chemin = f"{NODE}/{VIDEO}/opus/blk_000003.opus"
+    assert (travail / chemin).read_bytes() == b"opus-3"
+    assert not list(media.rglob("*.opus"))  # jamais servi
+    [(type_, cle, donnees)] = travaux(base)
+    assert (type_, cle) == ("retranscription", f"{NODE}/{VIDEO}/3/opus")
+    assert donnees == {"node": NODE, "video": VIDEO, "bloc": 3, "reprise": 0,
+                       "debut_s": 90.0, "duree_s": 30.0, "chemin": chemin}
+    assert compter(base, "recus") == 1
+    assert compter(base, "segments") == 0
+
+
+def test_audio_rejoue_200_un_seul_travail(client: TestClient, base: str) -> None:
+    put_video(client)
+    assert put_audio(client, 3, b"opus-3").status_code == 201
+    second = put_audio(client, 3, b"opus-3")
+    assert second.status_code == 200
+    assert second.json()["statut"] == "deja_recu"
+    assert len(travaux(base)) == 1
+
+
+def test_audio_autre_contenu_409(client: TestClient, travail: Path) -> None:
+    put_video(client)
+    put_audio(client, 3, b"opus-3")
+    r = put_audio(client, 3, b"autre")
+    assert r.status_code == 409
+    assert (travail / NODE / VIDEO / "opus/blk_000003.opus").read_bytes() == b"opus-3"
+
+
+def test_audio_avant_la_video_404(client: TestClient, base: str) -> None:
+    r = put_audio(client, 3, b"opus-3")
+    assert r.status_code == 404
+    assert r.json()["erreur"] == "video_inconnue"
+    assert travaux(base) == []
+
+
+def test_audio_empreinte_incorrecte_422(client: TestClient, base: str) -> None:
+    put_video(client)
+    r = put_audio(client, 3, b"opus-3", sha="0" * 64)
+    assert r.status_code == 422
+    assert travaux(base) == []
+
+
+def test_original_refuse_en_traitement_edge(client: TestClient, base: str,
+                                           travail: Path) -> None:
+    put_video(client)
+    r = put_segment(client, 17, b"brut", variante="original")
+    assert r.status_code == 422
+    assert r.json()["erreur"] == "traitement_edge"
+    assert not travail.exists() or not list(travail.rglob("*.ts"))
+    assert travaux(base) == []
+
+
+def test_original_en_traitement_cloud_hors_hls_et_en_file(
+    client: TestClient, base: str, media: Path, travail: Path
+) -> None:
+    assert put_video(client, traitement="cloud").status_code == 201
+    r = put_segment(client, 17, b"brut-17", variante="original", debut_s=102.0, duree_s=6.0)
+    assert r.status_code == 201
+    assert r.json() == {"cle": f"{NODE}/{VIDEO}/17/original", "statut": "cree"}
+    chemin = f"{NODE}/{VIDEO}/original/orig_000017.ts"
+    assert (travail / chemin).read_bytes() == b"brut-17"
+    assert not (media / NODE / VIDEO / "original").exists()
+    assert "#EXTINF" not in liste(media, "360p")
+    [(type_, cle, donnees)] = travaux(base)
+    assert (type_, cle) == ("cloud-only", f"{NODE}/{VIDEO}/17/original")
+    assert donnees == {"node": NODE, "video": VIDEO, "numero": 17, "reprise": 0,
+                       "debut_s": 102.0, "duree_s": 6.0, "chemin": chemin}
+    assert put_segment(client, 17, b"brut-17", variante="original").status_code == 200
+    assert len(travaux(base)) == 1
+
+
+def test_traitement_enregistre(client: TestClient, base: str) -> None:
+    put_video(client, traitement="cloud")
+    with psycopg.connect(base) as conn:
+        assert conn.execute("SELECT traitement FROM videos").fetchone()[0] == "cloud"
+
+
+
+@pytest.mark.parametrize(("traitement", "attendus"), [
+    ("edge", []),
+    ("cloud", [("cloud-only", f"{NODE}/{VIDEO}/-/-")]),
+])
+def test_fin_met_en_file_les_derniers_blocs_en_cloud_only(
+    client: TestClient, base: str, traitement: str, attendus: list
+) -> None:
+    put_video(client, traitement=traitement)
+    fin = {"dernier_segment": 3, "fin": "2026-12-14T09:00:24.000Z"}
+    assert client.put(f"/api/v1/videos/{NODE}/{VIDEO}/fin", json=fin).status_code == 201
+    assert [(t, c) for t, c, _ in travaux(base)] == attendus
