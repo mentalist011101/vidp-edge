@@ -17,7 +17,7 @@ import socket
 import threading
 import time
 from collections.abc import Callable, Mapping
-from typing import Any
+from typing import Any, TypeVar
 
 import psycopg
 import uvicorn
@@ -41,10 +41,21 @@ from common.logs import setup_logging
 log = logging.getLogger("cloud.worker")
 
 Traitement = Callable[[Travail], dict[str, Any] | None]
+# Fabrique d'un traitement à partir de la configuration et de la réserve de connexions.
+Fabrique = Callable[[CloudSettings, ConnectionPool], Traitement]
+T = TypeVar("T")
 
-# Traitements connus, par type de travail. Vide tant que l'audio et le brut n'arrivent pas au
-# Cloud (extension du contrat F4 à venir) : retranscription, puis mode Cloud-only.
-TRAITEMENTS: dict[str, Traitement] = {}
+
+def _retranscription(settings: CloudSettings, reserve: ConnectionPool) -> Traitement:
+    from cloud.retranscription import MoteurWhisper, Retranscription
+
+    moteur = MoteurWhisper(settings.whisper_modele, dossier_modeles=settings.whisper_dossier,
+                           threads=settings.whisper_threads, faisceau=settings.whisper_faisceau)
+    return Retranscription(reserve, moteur, settings.travail_dir)
+
+
+# Traitements connus, par type de travail. Le mode Cloud-only viendra avec l'envoi du brut.
+TRAITEMENTS: dict[str, Fabrique] = {"retranscription": _retranscription}
 
 
 def _ident(travail: Travail) -> dict[str, Any]:
@@ -117,7 +128,7 @@ class Worker:
         log.info("worker arrêté", extra={"worker": self.nom})
 
 
-def choisir_traitements(types: str, connus: Mapping[str, Traitement]) -> dict[str, Traitement]:
+def choisir_traitements(types: str, connus: Mapping[str, T]) -> dict[str, T]:
     """Types demandés par la configuration ; un type inconnu arrête le démarrage."""
     demandes = [t.strip() for t in types.split(",") if t.strip()]
     inconnus = sorted(set(demandes) - set(connus))
@@ -138,13 +149,14 @@ def main() -> None:
     setup_logging("cloud-worker", settings.log_level)
     if not settings.database_url:
         raise SystemExit("CLOUD_DATABASE_URL est obligatoire pour un worker")
-    traitements = choisir_traitements(settings.worker_types, TRAITEMENTS)
-    if not traitements:
+    fabriques = choisir_traitements(settings.worker_types, TRAITEMENTS)
+    if not fabriques:
         log.warning("aucun type de travail configuré (CLOUD_WORKER_TYPES vide) : worker inactif")
     if settings.migrate_on_start:
         # Même verrou que l'API : sans risque si les deux démarrent ensemble.
         migrer_avec_attente(settings.database_url)
     reserve = ouvrir_reserve(settings.database_url, taille_max=2)
+    traitements = {t: fabrique(settings, reserve) for t, fabrique in fabriques.items()}
     worker = Worker(reserve, traitements, nom=settings.worker_name or socket.gethostname(),
                     duree_limite_s=settings.worker_duree_limite_s,
                     attente_vide_s=settings.worker_attente_s,

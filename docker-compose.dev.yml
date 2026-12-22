@@ -56,16 +56,18 @@ services:
       test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/readyz', timeout=2)"]
       <<: *readyz
 
-  # Worker du Cloud (D11, S3-1) : vide la file de travaux PostgreSQL, à part de l'API. Même
-  # image que le Cloud. Inactif tant que CLOUD_WORKER_TYPES est vide (aucun type de travail
-  # avant l'envoi de l'audio et du brut au Cloud). Plusieurs workers : --scale cloud-worker=2.
+  # Worker du Cloud (D11, S3-1) : vide la file de travaux PostgreSQL, à part de l'API. Image
+  # « worker » du Cloud : ffmpeg et modèle large-v3-turbo inclus (téléchargé à la construction).
+  # Les blocs audio n'arrivent pas encore au Cloud (route PUT /api/v1/audio/… à venir) : la file
+  # reste vide. Plusieurs workers : --scale cloud-worker=2.
   cloud-worker:
-    build: { context: ., dockerfile: cloud/Dockerfile }
+    build: { context: ., dockerfile: cloud/Dockerfile, target: worker }
     <<: *hardening
-    command: ["python", "-m", "cloud.worker"]
     environment:
       CLOUD_DATABASE_URL: postgresql://vidp@postgres:5432/vidp
-      CLOUD_WORKER_TYPES: ""
+      CLOUD_WORKER_TYPES: retranscription
+    volumes:
+      - cloud-travail:/data/travail   # blocs audio à retranscrire, jamais servis
     depends_on:
       postgres: { condition: service_healthy }
     healthcheck:
@@ -130,6 +132,7 @@ services:
 volumes:
   pgdata:
   cloud-media:
+  cloud-travail:
   edge-a-buffer:
   edge-b-buffer:
   edge-a-imports:

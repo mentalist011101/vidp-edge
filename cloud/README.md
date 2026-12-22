@@ -15,6 +15,7 @@ Décisions : D3, D5, D9, D11 ; contrat : [`docs/INTERFACES.md`](../docs/INTERFAC
 | `stockage.py` | Couche d'accès aux fichiers (`<media>/<node>/<video>/…`), écritures atomiques |
 | `travaux.py` | File de travaux dans PostgreSQL : `FOR UPDATE SKIP LOCKED`, durée limite, reprise après échec |
 | `worker.py` | Worker (`python -m cloud.worker`) : vide la file, à part de l'API ; `/healthz`, `/readyz` |
+| `retranscription.py` | Traitement `retranscription` : version finale des sous-titres d'un bloc audio (D7 révisé), idempotente |
 | `db.py` | Migrations numérotées et réserve de connexions PostgreSQL |
 | `migrations/NNNN_*.sql` | Schéma de la base, une migration par fichier, jamais modifiée une fois appliquée |
 
@@ -33,6 +34,10 @@ Décisions : D3, D5, D9, D11 ; contrat : [`docs/INTERFACES.md`](../docs/INTERFAC
 | `CLOUD_WORKER_DUREE_LIMITE_S` | `300` | Worker : au-delà, un travail pris est remis en file (worker tué ou bloqué) |
 | `CLOUD_WORKER_ATTENTE_S` | `2` | Worker : attente quand la file est vide |
 | `CLOUD_WORKER_REPRISE_BASE_S` / `_PLAFOND_S` | `30` / `600` | Worker : attente avant de reprendre un travail échoué, doublée à chaque prise |
+| `CLOUD_TRAVAIL_DIR` | `/data/travail` | Volume de travail des workers (blocs audio reçus), jamais servi |
+| `CLOUD_WHISPER_MODELE` | `large-v3-turbo` | Modèle de la retranscription (S0-1 ter ; pire cas : débat #58) |
+| `CLOUD_WHISPER_DOSSIER` | `/opt/whisper` | Modèles inclus dans l'image worker (`<dossier>/<modèle>/model.bin`) |
+| `CLOUD_WHISPER_THREADS` / `_FAISCEAU` | `0` / `5` | Fils de calcul (0 : choix de CTranslate2) ; taille du faisceau (D7) |
 
 ## Base de données
 
@@ -42,7 +47,17 @@ Schéma dans `migrations/` (SQL écrit à la main, psycopg, sans ORM : décision
 
 Table `travaux` (migration 0002). Un travail est identifié par `(type, cle)` : l'enfiler deux fois n'en crée qu'un. Un worker le prend avec `FOR UPDATE SKIP LOCKED` (les autres workers sautent la ligne verrouillée), avec une échéance. Il rend `fait` ou un échec ; un échec est réessayé après une attente qui double, puis passe en `echec` après `max_tentatives` prises. Un travail dont l'échéance passe (worker tué ou bloqué) est remis en file par le prochain worker qui regarde la file. Le nombre de prises sert de jeton : le résultat d'un worker qui a perdu son travail est ignoré.
 
-La file garantit « au moins une fois » : un traitement doit être idempotent (écrire par la clé). Les types de travaux (retranscription, mode Cloud-only) arrivent avec l'envoi de l'audio et du brut au Cloud.
+La file garantit « au moins une fois » : un traitement doit être idempotent (écrire par la clé).
+
+Types de travaux :
+
+| Type | Traitement | Clé |
+|---|---|---|
+| `retranscription` | Retranscrit un bloc audio du volume de travail avec large-v3-turbo (faisceau 5, langue fr/en, VAD) et inscrit la version `finale` des sous-titres ; ne refait rien si elle existe déjà | `edge-a/<video>/<bloc>/opus` |
+
+Le mode Cloud-only viendra avec l'envoi du brut au Cloud. Pour l'instant, aucun bloc audio n'arrive au Cloud : la route `PUT /api/v1/audio/…` du contrat F4 (variante `opus`) est la prochaine étape de S3-1. En attendant, la file reste vide.
+
+Deux images, depuis le même `Dockerfile` : l'API (par défaut) et le worker (`--target worker`), avec ffmpeg et le modèle inclus (D6, D12).
 
 ```bash
 docker compose -f docker-compose.dev.yml up --build --scale cloud-worker=2
