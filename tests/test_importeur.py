@@ -13,10 +13,11 @@ import threading
 from pathlib import Path
 
 import pytest
+from prometheus_client import REGISTRY
 
 from common.contrat import Descripteur, VideoMeta
 from edge.decoupeur import ConfigDecoupeur, Decoupeur, entree_ffmpeg
-from edge.importeur import FAIT, ConfigImporteur, Importeur, nom_video
+from edge.importeur import FAIT, ConfigImporteur, Importeur, jauge_buffer, nom_video
 
 pytestmark = pytest.mark.skipif(
     shutil.which("ffmpeg") is None, reason="ffmpeg absent (apt install ffmpeg)"
@@ -128,3 +129,76 @@ def test_fichier_illisible_laisse_de_cote(tmp_path: Path) -> None:
 def test_dossier_incomplet_ignore(tmp_path: Path) -> None:
     (tmp_path / "imports" / "acceptes" / "en-ecriture").mkdir(parents=True)
     assert importeur(tmp_path).a_decouper() == []
+
+
+def ecrire_jauge(buffer: Path, jauge: float) -> None:
+    """Ce qu'écrit l'envoyeur (edge/paliers.py, etat-buffer.json)."""
+    buffer.mkdir(parents=True, exist_ok=True)
+    (buffer / "etat-buffer.json").write_text(json.dumps({"palier": 0, "jauge": jauge}))
+
+
+def test_pause_des_imports_avec_hysteresis(tmp_path: Path) -> None:
+    imp = importeur(tmp_path)
+    buffer = tmp_path / "buffer"
+    assert jauge_buffer(buffer) == 0.0 and not imp.en_pause()  # pas encore d'état
+    pauses = REGISTRY.get_sample_value("vidp_edge_imports_pauses_total") or 0.0
+    attendu = [(0.45, False), (0.5, True), (0.4, True), (0.31, True), (0.3, False), (0.45, False)]
+    for jauge, pause in attendu:
+        ecrire_jauge(buffer, jauge)
+        assert imp.en_pause() is pause, jauge
+    assert REGISTRY.get_sample_value("vidp_edge_imports_pauses_total") - pauses == 1
+    (buffer / "etat-buffer.json").write_text("{tronqué")
+    assert jauge_buffer(buffer) == 0.0
+
+
+def test_seuils_incoherents_refuses(tmp_path: Path) -> None:
+    with pytest.raises(ValueError):
+        ConfigImporteur(imports=tmp_path, buffer=tmp_path, node="edge-a",
+                        pause_jauge=0.3, reprise_jauge=0.5)
+
+
+def test_buffer_plein_met_l_import_en_pause_puis_il_reprend_sans_trou(tmp_path: Path) -> None:
+    """D4 : la lecture du fichier s'arrête pendant que le buffer est plein, puis reprend à fin_s.
+
+    Buffer plein dès le départ : rien n'est produit ; allégé, la découpe commence ; plein de
+    nouveau en cours de fichier : ffmpeg est arrêté, sans échec compté ; allégé : reprise.
+    """
+    dossier = accepter(tmp_path / "imports", 18)
+    buffer = tmp_path / "buffer"
+    imp = Importeur(ConfigImporteur(imports=tmp_path / "imports", buffer=buffer, node="edge-a",
+                                    temps_reel=True, attente_s=0.1, scrutation_s=0.2,
+                                    essais_max=1))
+    ecrire_jauge(buffer, 0.9)
+    resultat: list[bool] = []
+    arret = threading.Event()
+    fil = threading.Thread(target=lambda: resultat.append(imp.decouper(dossier, arret)),
+                           daemon=True)
+    fil.start()
+    try:
+        _pause_puis_reprise(fil, buffer)
+    finally:
+        arret.set()  # un échec ne laisse pas ffmpeg tourner
+        fil.join(15)
+    assert resultat == [True] and (dossier / FAIT).exists()
+    segs = segments_480p(buffer)
+    assert [d.numero for d in segs] == list(range(len(segs)))
+    for precedent, suivant in zip(segs, segs[1:], strict=False):
+        assert suivant.debut_s == pytest.approx(precedent.debut_s + precedent.duree_s, abs=0.05)
+    assert segs[-1].debut_s + segs[-1].duree_s == pytest.approx(18, abs=0.1)
+    assert {d.reprise for d in segs} == {0, 1}
+
+
+def _pause_puis_reprise(fil: threading.Thread, buffer: Path) -> None:
+    fil.join(1.5)
+    assert fil.is_alive() and segments_480p(buffer) == []  # rien de produit
+    ecrire_jauge(buffer, 0.1)
+    fil.join(8)
+    ecrire_jauge(buffer, 0.9)  # en cours de fichier
+    fil.join(3)
+    arretes = len(segments_480p(buffer))
+    assert fil.is_alive() and 0 < arretes < 3
+    fil.join(2)
+    assert len(segments_480p(buffer)) == arretes  # en pause : plus rien de produit
+    ecrire_jauge(buffer, 0.1)
+    fil.join(60)
+    assert not fil.is_alive()
