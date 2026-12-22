@@ -31,6 +31,7 @@ Décisions : D1, D3, D4, D5, D7 (voir `docs/JOURNAL.md`). Contrat entre les bloc
 | `EDGE_PART_RATTRAPAGE` | `0.3` | part des octets donnée au rattrapage (S2-2) |
 | `EDGE_PLAFOND_ENVOI_MO` | `256` | jauge des paliers : octets en attente d'envoi (S2-3) |
 | `EDGE_PLAFOND_ORIGINAUX_MO` | `4096` | espace des morceaux de l'original (S2-3) |
+| `EDGE_TRAITEMENT` | `edge` | `cloud` : baseline Cloud-only, l'Edge ne garde que l'original et l'envoie (#117) |
 | `EDGE_AUDIO_OPUS` | `false` | `true` : l'audio des blocs est encodé en Opus et envoyé au Cloud (#116) ; désactivé tant que le Cloud n'a pas `PUT /api/v1/audio` (S3-1) |
 | `EDGE_POLITIQUE_RETARD_HAUT_S` / `_BAS_S` | `90` / `45` | retard de traitement : Edge débordé / de nouveau à l'aise (S3-2) |
 | `EDGE_POLITIQUE_AUTONOMIE_BASSE_S` / `_HAUTE_S` | `300` / `600` | autonomie du buffer : lien mauvais / de nouveau bon (S3-2) |
@@ -60,6 +61,20 @@ ls /tmp/buffer/a-envoyer /tmp/buffer/a-transcrire
 ```
 
 Tests : `pytest tests/test_decoupeur.py` (ignorés si ffmpeg est absent).
+
+## Traitement « cloud » : baseline Cloud-only (#117)
+
+`EDGE_TRAITEMENT=cloud` (contrat, section 7 ; décision de Luciano du 2026-12-22). L'Edge n'analyse rien, et le Cloud fait tout avec le même modèle final qu'en Edge-first (D7 : comparaison juste).
+
+- `video.json` porte `traitement` = `cloud`. Le traitement est fixé à la création de la vidéo : une vidéo reprise après un redémarrage garde le sien, même si la variable a changé.
+- Le découpeur lance un ffmpeg à une seule sortie : l'original, en morceaux d'environ 6 s, recopié sans réencodage (`-c copy`). Il n'y a ni 360p, ni 480p, ni WAV, donc le transcripteur n'a rien à faire. La mire n'a pas de flux encodé à recopier : elle est encodée une fois, comme le ferait une caméra (H.264, image clé toutes les 2 s, AAC).
+- Chaque descripteur `original` va dans `a-envoyer/` au lieu de `originaux/`. L'envoyeur l'envoie par l'appel des segments, `PUT /api/v1/segments/{node}/{video}/original/{n}`, avec les mêmes en-têtes, et le partage direct / rattrapage s'applique.
+- La fin de la vidéo (`fin_s` de `etat.json`) suit les morceaux de l'original : une reprise après une coupure reprend après le dernier morceau.
+
+Limites :
+- les paliers ne diffèrent pas les morceaux de l'original (le Cloud-only est la référence de comparaison, il n'a pas de dégradation) ;
+- le plafond des originaux (S2-3) ne s'applique pas : les morceaux envoyés restent sur le disque de l'Edge ;
+- les fichiers importés suivent encore le traitement « edge ».
 
 ## Ingestion des imports (S1-1)
 
@@ -242,3 +257,21 @@ Tests : `pytest tests/test_politique.py` (critère de fin de S3-2 : décisions s
 Tests : `pytest tests/test_envoyeur.py` (faux Cloud : 201, 200 au rejeu, 503 une fois sur trois).
 
 Image : `edge/Dockerfile` (ffmpeg de Debian inclus). Le modèle `small` de faster-whisper est **inclus dans l'image** (D6 ; D12 : pas d'Internet à la démo) : téléchargé à la construction depuis `Systran/faster-whisper-small`, à la révision mesurée par S0-1 (`536b066…`, arguments `WHISPER_*` du Dockerfile), dans `/opt/whisper/small`. À l'exécution, `HF_HUB_OFFLINE=1` interdit tout accès à Hugging Face : un modèle absent est une erreur, pas un téléchargement. L'image grossit de la taille du modèle (taille non mesurée ici).
+
+## Métriques (S4-1, partie A)
+
+`GET /metrics` rend les métriques au format texte de Prometheus (bibliothèque `prometheus-client`, D8). Définies dans `edge/metriques.py` :
+
+| Métrique | Type | Sens |
+|---|---|---|
+| `vidp_edge_elements_publies_total{type,variante,mode}` | compteur | descripteurs déposés par le découpeur (segment, audio, original) |
+| `vidp_edge_retard_publication_secondes{variante}` | histogramme | direct : publication d'un segment − fin de ses images dans la vidéo |
+| `vidp_edge_reprises_ffmpeg_total{mode}` | compteur | lancements de ffmpeg (une relance = une reprise) |
+| `vidp_edge_blocs_transcrits_total{resultat}` | compteur | blocs traités : `texte`, `sans_voix`, `abandonne` |
+| `vidp_edge_brouillons_abandonnes_total{cause}` | compteur | brouillons abandonnés (D7) : `budget` ou `retard` |
+| `vidp_edge_calcul_bloc_secondes` | histogramme | `calcul_s` de chaque bloc |
+| `vidp_edge_retard_transcription_secondes` | histogramme | sous-titres prêts − bloc audio prêt (attente et calcul) |
+| `vidp_edge_imports_total{resultat}` | compteur | fichiers importés : `accepte` ou raison de la quarantaine |
+| `vidp_edge_imports_decoupes_total` | compteur | imports découpés en entier |
+
+Aucun libellé par vidéo ni par segment, pour garder un nombre de séries borné ; l'identifiant de l'événement est dans les journaux. Les compteurs repartent de zéro au redémarrage du conteneur (comportement normal de Prometheus, que `rate()` absorbe). Pas encore fait : les métriques de l'envoyeur et du buffer (palier, jauge, pertes, latences d'envoi), et les horodatages transportés avec l'événement jusqu'au Cloud (changement de contrat).

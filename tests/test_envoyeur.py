@@ -7,6 +7,8 @@ dans envoye/ et rien n'est renvoyé après confirmation.
 
 from __future__ import annotations
 
+import json
+import shutil
 import threading
 import time
 from collections.abc import Iterator
@@ -15,6 +17,7 @@ from pathlib import Path
 import pytest
 
 from common.timeutil import utc_now
+from edge.decoupeur import ConfigDecoupeur, Decoupeur
 from edge.envoyeur import (
     DIRECT,
     HORS_PARTAGE,
@@ -25,7 +28,16 @@ from edge.envoyeur import (
     Reponse,
     backoff,
 )
-from tests.outils_envoi import NODE, VIDEO, FauxCloud, chemin, deposer, deposer_tout, faux_cloud
+from tests.outils_envoi import (
+    NODE,
+    VIDEO,
+    FauxCloud,
+    chemin,
+    deposer,
+    deposer_original,
+    deposer_tout,
+    faux_cloud,
+)
 
 
 @pytest.fixture
@@ -178,6 +190,43 @@ def test_entetes_et_corps_du_segment(tmp_path: Path, cloud: tuple[FauxCloud, str
     assert entetes["X-VidP-Reprise"] == "0"
     assert entetes["X-VidP-Produit"] == seg.produit
     assert etat.recus[chemin(seg)] == b"\x47" * 188 * 10
+
+
+def test_original_envoye_par_l_appel_des_segments(
+        tmp_path: Path, cloud: tuple[FauxCloud, str]) -> None:
+    """Traitement « cloud » (#117) : le morceau de l'original part comme un segment."""
+    etat, url = cloud
+    etat.panne_tous_les = 0
+    deposer(tmp_path, "video")
+    d = deposer_original(tmp_path, 3, 18.0, contenu=b"\x47" * 188)
+    (tmp_path / "originaux" / d.nom_fichier()).rename(tmp_path / "a-envoyer" / d.nom_fichier())
+    vider(envoyeur(tmp_path, url))
+    p = f"/api/v1/segments/{NODE}/{VIDEO}/original/3"
+    assert etat.codes(p) == [201] and etat.recus[p] == b"\x47" * 188
+    h = etat.entetes[p]
+    assert h["Content-Type"] == "video/mp2t" and h["X-VidP-Sha256"] == d.sha256
+    assert (float(h["X-VidP-Debut-S"]), float(h["X-VidP-Duree-S"])) == (18.0, 6.0)
+
+
+@pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg absent")
+def test_cloud_only_chaque_morceau_arrive_une_fois(
+        tmp_path: Path, cloud: tuple[FauxCloud, str]) -> None:
+    """Critère de fin de #117 : en traitement « cloud », la vidéo annonce `traitement` = cloud
+    et chaque morceau de l'original arrive au Cloud une fois, malgré les 503."""
+    etat, url = cloud
+    d = Decoupeur(ConfigDecoupeur(node=NODE, flux="cam1", titre="Cam", source="mire:20",
+                                  racine=tmp_path, temps_reel=False, traitement="cloud"))
+    assert d.executer_reprise() == 0
+    vider(envoyeur(tmp_path, url))
+    assert not list((tmp_path / "a-envoyer").glob("*.json"))
+    video = d.video.video
+    [corps] = [c for p, c in etat.recus.items() if p == f"/api/v1/videos/{NODE}/{video}"]
+    assert json.loads(corps)["traitement"] == "cloud"
+    morceaux = sorted(p for p in etat.recus if "/original/" in p)
+    assert len(morceaux) == len(list((tmp_path / "videos" / video / "original").glob("*.ts")))
+    assert all(etat.codes(p).count(201) == 1 for p in morceaux)
+    assert not [p for p in etat.recus if "/360p/" in p or "/480p/" in p or "/audio/" in p]
+
 
 
 def test_entetes_et_corps_de_l_audio(tmp_path: Path, cloud: tuple[FauxCloud, str]) -> None:
