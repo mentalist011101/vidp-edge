@@ -199,6 +199,22 @@ def recevoir_segment(ctx: Contexte, node: str, video: str, variante: str, numero
     return repondre(event, cree=True, produit=entetes.produit, octets=len(corps))
 
 
+def inserer_sous_titres(conn: Connection, video_id: int, st: SousTitres,
+                        empreinte: str) -> bool:
+    """Inscrit les sous-titres d'un bloc ; False si cette version du bloc existe déjà."""
+    insere = conn.execute(
+        "INSERT INTO sous_titres (video_id, bloc, version, reprise, debut_s, duree_s, modele,"
+        " voix, langue, proba_langue, incertain, calcul_s, repliques, empreinte, produit,"
+        " recu) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)"
+        " ON CONFLICT (video_id, bloc, version) DO NOTHING RETURNING bloc",
+        (video_id, st.bloc, st.version, st.reprise, st.debut_s, st.duree_s, st.modele,
+         st.voix, st.langue, st.proba_langue, st.incertain, st.calcul_s,
+         Jsonb([s.model_dump() for s in st.segments]), empreinte, instant(st.produit),
+         datetime.now(UTC)),
+    ).fetchone()
+    return insere is not None
+
+
 def recevoir_sous_titres(ctx: Contexte, node: str, video: str, bloc: int,
                          st: SousTitres) -> JSONResponse:
     event = EventId(node, video, bloc, "st")
@@ -211,17 +227,8 @@ def recevoir_sous_titres(ctx: Contexte, node: str, video: str, bloc: int,
         ).fetchone()
         if video_id is None:
             raise ErreurApi(404, "video_inconnue", f"{node}/{video} : video.json pas encore reçu")
-        insere = conn.execute(
-            "INSERT INTO sous_titres (video_id, bloc, version, reprise, debut_s, duree_s, modele,"
-            " voix, langue, proba_langue, incertain, calcul_s, repliques, empreinte, produit,"
-            " recu) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)"
-            " ON CONFLICT (video_id, bloc, version) DO NOTHING RETURNING bloc",
-            (video_id["id"], bloc, st.version, st.reprise, st.debut_s, st.duree_s, st.modele,
-             st.voix, st.langue, st.proba_langue, st.incertain, st.calcul_s,
-             Jsonb([s.model_dump() for s in st.segments]), empreinte, instant(st.produit),
-             datetime.now(UTC)),
-        ).fetchone()
-        if insere is None:
+        insere = inserer_sous_titres(conn, video_id["id"], st, empreinte)
+        if not insere:
             existante = conn.execute(
                 "SELECT empreinte FROM sous_titres"
                 " WHERE video_id = %s AND bloc = %s AND version = %s",
