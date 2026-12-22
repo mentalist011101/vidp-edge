@@ -1,0 +1,181 @@
+/* Thème de VidP-Edge, repris du portfolio de Luciano (référence de style) : fond « papier »,
+   encre, accents rouille et braise ; titres Archivo, texte Inter, étiquettes JetBrains Mono,
+   accroches Newsreader. Polices incluses dans l'application (D12 : pas d'Internet à la démo). */
+@import 'tailwindcss';
+@import '@fontsource-variable/archivo';
+@import '@fontsource-variable/inter';
+@import '@fontsource-variable/jetbrains-mono';
+@import '@fontsource/newsreader/400-italic.css';
+
+@theme {
+  --color-paper: #f7f3ea;
+  --color-paper-alt: #efe9dc;
+  --color-card: #fffdf8;
+  --color-ink: #16181d;
+  --color-ink-soft: #5c6069;
+  --color-ink-faint: #8a8d95;
+  --color-rust: #b4400f;
+  --color-ember: #e0661c;
+  --color-night: #151c2e;
+  --color-sun: #f2ce1b;
+  --color-kraft: #c9a87c;
+  --color-kraft-deep: #8c6a3f;
+  --color-rule: #16181d24;
+  --color-rule-strong: #16181d52;
+
+  --font-sans: 'Inter Variable', 'Inter', system-ui, sans-serif;
+  --font-display: 'Archivo Variable', 'Archivo', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, monospace;
+  --font-editorial: 'Newsreader', Georgia, serif;
+
+  --radius-card: 3px;
+  --radius-btn: 6px;
+  /* Boutons : ombre dure ; cartes : ombres douces, comme le portfolio. */
+  --shadow-hard: 3px 3px 0 #16181d3d;
+  --shadow-hard-sm: 1px 1px 0 #16181d3d;
+  --shadow-card: 0 1px 1px #16181d0d, 0 10px 24px -14px #16181d59;
+  --shadow-lift: 0 2px 3px #16181d0f, 0 22px 40px -20px #16181d73;
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+
+  --animate-reveal: reveal 0.45s var(--ease-out-soft) both;
+  --animate-pouls: pouls 1.6s ease-in-out infinite;
+  --animate-flux: flux 1.1s linear infinite;
+
+  @keyframes reveal {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  /* Pointillés qui avancent : données qui circulent de l'Edge vers le Cloud. */
+  @keyframes flux {
+    to {
+      stroke-dashoffset: -12;
+    }
+  }
+  @keyframes pouls {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.35;
+    }
+  }
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+  body {
+    background-color: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    text-rendering: optimizeLegibility;
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+  ::selection {
+    background-color: var(--color-sun);
+    color: var(--color-ink);
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-rust);
+    outline-offset: 3px;
+    border-radius: 2px;
+  }
+}
+
+@layer components {
+  /* Largeur commune des pages. */
+  .shell {
+    width: 100%;
+    max-width: 78rem;
+    margin-inline: auto;
+    padding-inline: 1.25rem;
+  }
+  @media (min-width: 640px) {
+    .shell {
+      padding-inline: 2rem;
+    }
+  }
+  /* Petite étiquette en capitales, à chasse fixe. */
+  .label-mono {
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    font-weight: 500;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+  }
+  /* Textures du portfolio : grain du papier, papier quadrillé, grille de nuit. */
+  .paper-grain {
+    background-image:
+      radial-gradient(#16181d0d 1px, transparent 1px), radial-gradient(#16181d09 1px, transparent 1px);
+    background-position:
+      0 0,
+      11px 13px;
+    background-size:
+      22px 22px,
+      37px 37px;
+  }
+  .grid-paper {
+    background-image:
+      linear-gradient(to right, #16181d0e 1px, transparent 1px),
+      linear-gradient(to bottom, #16181d0e 1px, transparent 1px);
+    background-size: 26px 26px;
+  }
+  .night-grid {
+    background-image:
+      linear-gradient(90deg, #ffffff0b 1px, #0000 1px), linear-gradient(#ffffff0b 1px, #0000 1px);
+    background-size: 34px 34px;
+  }
+  /* Bout de ruban adhésif posé sur une carte. */
+  .ruban {
+    position: absolute;
+    height: 1.5rem;
+    width: 5rem;
+    rotate: -3deg;
+    background: #d6c7a88c;
+    box-shadow: 0 1px 2px #16181d1f;
+    mask-image: linear-gradient(90deg, transparent 0, #000 6px, #000 calc(100% - 6px), transparent 100%);
+    pointer-events: none;
+  }
+  /* Accroche en italique au-dessus d'un titre. */
+  .eyebrow {
+    font-family: var(--font-editorial);
+    font-size: 1.0625rem;
+    font-style: italic;
+    color: var(--color-ink-soft);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Hachures des segments 360p placés dans la liste 480p (bascule). */
+.rayures {
+  background-image: repeating-linear-gradient(
+    135deg,
+    #ffffff00 0 3px,
+    #ffffff59 3px 5px
+  );
+}
