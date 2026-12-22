@@ -1,6 +1,6 @@
 # cloud/
 
-Services du Cloud : API de réception des Edge (FastAPI, mTLS via Nginx en S5), PostgreSQL (métadonnées, idempotence, file de travaux en S3), listes HLS, API de lecture pour le front React (F5), workers (S3).
+Services du Cloud : API de réception des Edge (FastAPI, mTLS via Nginx en S5), PostgreSQL (métadonnées, idempotence, file de travaux), listes HLS, API de lecture pour le front React (F5), workers qui vident la file (S3).
 
 Décisions : D3, D5, D9, D11 ; contrat : [`docs/INTERFACES.md`](../docs/INTERFACES.md), sections 7 à 9.
 
@@ -13,6 +13,8 @@ Décisions : D3, D5, D9, D11 ; contrat : [`docs/INTERFACES.md`](../docs/INTERFAC
 | `reception.py` | F4 : `PUT` idempotents (vidéo, segments, sous-titres, fin), codes du contrat |
 | `hls.py` | F6 : listes par variante (EVENT, suite continue, discontinuités, fin) et liste maîtresse |
 | `stockage.py` | Couche d'accès aux fichiers (`<media>/<node>/<video>/…`), écritures atomiques |
+| `travaux.py` | File de travaux dans PostgreSQL : `FOR UPDATE SKIP LOCKED`, durée limite, reprise après échec |
+| `worker.py` | Worker (`python -m cloud.worker`) : vide la file, à part de l'API ; `/healthz`, `/readyz` |
 | `db.py` | Migrations numérotées et réserve de connexions PostgreSQL |
 | `migrations/NNNN_*.sql` | Schéma de la base, une migration par fichier, jamais modifiée une fois appliquée |
 
@@ -26,10 +28,25 @@ Décisions : D3, D5, D9, D11 ; contrat : [`docs/INTERFACES.md`](../docs/INTERFAC
 | `CLOUD_MAX_SEGMENT_OCTETS` | `20000000` | Taille maximale d'un segment reçu (422 `trop_gros` au-delà) |
 | `CLOUD_CORS_ORIGINS` | vide | Origines autorisées depuis un navigateur, séparées par des virgules (dev : `http://localhost:5173`) |
 | `CLOUD_DB_POOL_MAX` | `8` | Connexions PostgreSQL ouvertes au plus |
+| `CLOUD_WORKER_TYPES` | vide | Worker : types de travaux traités, séparés par des virgules ; vide : inactif ; type inconnu : arrêt au démarrage |
+| `CLOUD_WORKER_NAME` | nom de la machine | Worker : nom dans la file et les journaux |
+| `CLOUD_WORKER_DUREE_LIMITE_S` | `300` | Worker : au-delà, un travail pris est remis en file (worker tué ou bloqué) |
+| `CLOUD_WORKER_ATTENTE_S` | `2` | Worker : attente quand la file est vide |
+| `CLOUD_WORKER_REPRISE_BASE_S` / `_PLAFOND_S` | `30` / `600` | Worker : attente avant de reprendre un travail échoué, doublée à chaque prise |
 
 ## Base de données
 
-Schéma dans `migrations/` (SQL écrit à la main, psycopg, sans ORM : décision du 2026-12-15). Pour changer le schéma, ajouter `migrations/0002_description.sql` ; `python -m cloud` l'applique au démarrage, dans une transaction, sous un verrou PostgreSQL.
+Schéma dans `migrations/` (SQL écrit à la main, psycopg, sans ORM : décision du 2026-12-15). Pour changer le schéma, ajouter `migrations/NNNN_description.sql` (numéro suivant) ; `python -m cloud` et `python -m cloud.worker` l'appliquent au démarrage, dans une transaction, sous un verrou PostgreSQL.
+
+## File de travaux et workers
+
+Table `travaux` (migration 0002). Un travail est identifié par `(type, cle)` : l'enfiler deux fois n'en crée qu'un. Un worker le prend avec `FOR UPDATE SKIP LOCKED` (les autres workers sautent la ligne verrouillée), avec une échéance. Il rend `fait` ou un échec ; un échec est réessayé après une attente qui double, puis passe en `echec` après `max_tentatives` prises. Un travail dont l'échéance passe (worker tué ou bloqué) est remis en file par le prochain worker qui regarde la file. Le nombre de prises sert de jeton : le résultat d'un worker qui a perdu son travail est ignoré.
+
+La file garantit « au moins une fois » : un traitement doit être idempotent (écrire par la clé). Les types de travaux (retranscription, mode Cloud-only) arrivent avec l'envoi de l'audio et du brut au Cloud.
+
+```bash
+docker compose -f docker-compose.dev.yml up --build --scale cloud-worker=2
+```
 
 ## Tests
 

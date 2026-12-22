@@ -24,6 +24,20 @@ class CloudSettings(BaseSettings):
     # en développement, le serveur du front : http://localhost:5173. Vide en déploiement : le
     # front est servi par Nginx sur la même origine que l'API (INTERFACES.md, section 8).
     cors_origins: str = ""
+    # Worker (python -m cloud.worker, D11) : types de travaux traités, séparés par des virgules ;
+    # vide : worker inactif.
+    worker_types: str = ""
+    # Nom dans la file et les journaux ; vide : nom de la machine (du pod en Kubernetes).
+    worker_name: str = ""
+    # Durée limite d'un travail pris : au-delà, il est remis en file (worker tué ou bloqué).
+    # Doit dépasser le plus long traitement attendu (retranscription d'un bloc : ≈ 52 s mesurées
+    # sur 2 vCPU, S0-1 ter).
+    worker_duree_limite_s: float = 300.0
+    # Attente quand la file est vide, avant de regarder à nouveau.
+    worker_attente_s: float = 2.0
+    # Attente avant de reprendre un travail échoué : base doublée à chaque prise, plafonnée.
+    worker_reprise_base_s: float = 30.0
+    worker_reprise_plafond_s: float = 600.0
     http_host: str = "0.0.0.0"  # noqa: S104  (écoute dans le conteneur)
     http_port: int = 8000
     log_level: str = "INFO"
