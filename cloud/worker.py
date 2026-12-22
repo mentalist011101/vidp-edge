@@ -54,8 +54,18 @@ def _retranscription(settings: CloudSettings, reserve: ConnectionPool) -> Traite
     return Retranscription(reserve, moteur, settings.travail_dir)
 
 
-# Traitements connus, par type de travail. Le mode Cloud-only viendra avec l'envoi du brut.
-TRAITEMENTS: dict[str, Fabrique] = {"retranscription": _retranscription}
+def _cloud_only(settings: CloudSettings, reserve: ConnectionPool) -> Traitement:
+    from cloud.cloud_only import CloudOnly
+    from cloud.stockage import DepotTravail, Stockage
+
+    return CloudOnly(reserve, Stockage(settings.media_dir), DepotTravail(settings.travail_dir))
+
+
+# Traitements connus, par type de travail (contrat F4, section 7).
+TRAITEMENTS: dict[str, Fabrique] = {
+    "retranscription": _retranscription,
+    "cloud-only": _cloud_only,
+}
 
 
 def _ident(travail: Travail) -> dict[str, Any]:

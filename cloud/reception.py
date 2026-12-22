@@ -121,7 +121,7 @@ def exiger_reserve(ctx: Contexte) -> ConnectionPool:
     return ctx.reserve
 
 
-def _verrouiller_video(conn: Connection, node: str, video: str) -> dict[str, Any]:
+def verrouiller_video(conn: Connection, node: str, video: str) -> dict[str, Any]:
     ligne = conn.execute(
         "SELECT id, segment_s, variantes, traitement, fin_dernier_segment, fin_produit"
         " FROM videos WHERE node = %s AND video = %s FOR UPDATE",
@@ -187,27 +187,40 @@ def recevoir_segment(ctx: Contexte, node: str, video: str, variante: str, numero
     if hashlib.sha256(corps).hexdigest() != entetes.sha256:
         raise ErreurApi(422, "empreinte_incorrecte", "X-VidP-Sha256 ne correspond pas au corps")
     with exiger_reserve(ctx).connection() as conn, conn.transaction():
-        ligne = _verrouiller_video(conn, node, video)
+        ligne = verrouiller_video(conn, node, video)
         if variante not in ligne["variantes"]:
             raise ErreurApi(422, "variante_non_declaree", f"{variante} absente de video.json")
-        existant = conn.execute(
-            "SELECT sha256 FROM segments WHERE video_id = %s AND variante = %s AND numero = %s",
-            (ligne["id"], variante, numero),
-        ).fetchone()
+        existant = sha_segment(conn, ligne["id"], variante, numero)
         if existant is not None:
-            if existant["sha256"] != entetes.sha256:
+            if existant != entetes.sha256:
                 raise conflit(event)
             return repondre(event, cree=False)
-        ctx.stockage.ecrire_segment(node, video, variante, numero, corps)
-        recu = datetime.now(UTC)
-        conn.execute(
-            "INSERT INTO segments (video_id, variante, numero, reprise, debut_s, duree_s,"
-            " octets, sha256, produit, recu) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
-            (ligne["id"], variante, numero, entetes.reprise, entetes.debut_s, entetes.duree_s,
-             len(corps), entetes.sha256, instant(entetes.produit), recu),
-        )
-        ecrire_listes(conn, ctx.stockage, node, video, ligne)
+        publier_segment(conn, ctx.stockage, ligne, node, video, variante, numero, corps, entetes)
     return repondre(event, cree=True, produit=entetes.produit, octets=len(corps))
+
+
+def sha_segment(conn: Connection, video_id: int, variante: str, numero: int) -> str | None:
+    """Empreinte du segment déjà publié, ou None."""
+    existant = conn.execute(
+        "SELECT sha256 FROM segments WHERE video_id = %s AND variante = %s AND numero = %s",
+        (video_id, variante, numero),
+    ).fetchone()
+    return None if existant is None else existant["sha256"]
+
+
+def publier_segment(conn: Connection, stockage: Stockage, ligne: dict[str, Any], node: str,
+                    video: str, variante: str, numero: int, corps: bytes,
+                    entetes: EntetesSegment) -> None:
+    """Fichier, ligne de `segments`, listes HLS (F6). La vidéo doit être verrouillée
+    (`verrouiller_video`) ; sert à la réception et au mode Cloud-only."""
+    stockage.ecrire_segment(node, video, variante, numero, corps)
+    conn.execute(
+        "INSERT INTO segments (video_id, variante, numero, reprise, debut_s, duree_s,"
+        " octets, sha256, produit, recu) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+        (ligne["id"], variante, numero, entetes.reprise, entetes.debut_s, entetes.duree_s,
+         len(corps), entetes.sha256, instant(entetes.produit), datetime.now(UTC)),
+    )
+    ecrire_listes(conn, stockage, node, video, ligne)
 
 
 def enfiler_traitement(conn: Connection, event: EventId, numero: int, video_id: int,
@@ -235,7 +248,7 @@ def recevoir_pour_traitement(ctx: Contexte, node: str, video: str, variante: str
     if hashlib.sha256(corps).hexdigest() != entetes.sha256:
         raise ErreurApi(422, "empreinte_incorrecte", "X-VidP-Sha256 ne correspond pas au corps")
     with exiger_reserve(ctx).connection() as conn, conn.transaction():
-        ligne = _verrouiller_video(conn, node, video)
+        ligne = verrouiller_video(conn, node, video)
         if variante == "original" and ligne["traitement"] != "cloud":
             raise ErreurApi(422, "traitement_edge",
                             "morceau de l'original pour une vidéo en traitement edge")
@@ -303,7 +316,7 @@ def recevoir_sous_titres(ctx: Contexte, node: str, video: str, bloc: int,
 def recevoir_fin(ctx: Contexte, node: str, video: str, fin: Fin) -> JSONResponse:
     event = EventId(node, video)
     with exiger_reserve(ctx).connection() as conn, conn.transaction():
-        ligne = _verrouiller_video(conn, node, video)
+        ligne = verrouiller_video(conn, node, video)
         if ligne["fin_dernier_segment"] is not None:
             if (ligne["fin_dernier_segment"], ligne["fin_produit"]) != (
                 fin.dernier_segment, instant(fin.fin)
@@ -317,6 +330,10 @@ def recevoir_fin(ctx: Contexte, node: str, video: str, fin: Fin) -> JSONResponse
         )
         ligne["fin_dernier_segment"] = fin.dernier_segment
         ecrire_listes(conn, ctx.stockage, node, video, ligne)
+        if ligne["traitement"] == "cloud":
+            # Le dernier bloc audio, plus court, n'est déterminé qu'à la fin (mode Cloud-only).
+            enfiler(conn, TYPE_CLOUD_ONLY, event.key(), video_id=ligne["id"],
+                    donnees={"node": node, "video": video, "fin": True})
     return repondre(event, cree=True, fin=fin.fin, dernier_segment=fin.dernier_segment)
 
 

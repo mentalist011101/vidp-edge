@@ -15,6 +15,7 @@ Décisions : D3, D5, D9, D11 ; contrat : [`docs/INTERFACES.md`](../docs/INTERFAC
 | `stockage.py` | Couche d'accès aux fichiers : `<media>/<node>/<video>/…` (publié) et volume de travail (`DepotTravail`, jamais servi), écritures atomiques |
 | `travaux.py` | File de travaux dans PostgreSQL : `FOR UPDATE SKIP LOCKED`, durée limite, reprise après échec |
 | `worker.py` | Worker (`python -m cloud.worker`) : vide la file, à part de l'API ; `/healthz`, `/readyz` |
+| `cloud_only.py` | Traitement `cloud-only` : transcode chaque morceau de l'original en 360p et 480p, prépare les blocs audio de 30 s comme sur l'Edge |
 | `retranscription.py` | Traitement `retranscription` : version finale des sous-titres d'un bloc audio (D7 révisé), idempotente |
 | `db.py` | Migrations numérotées et réserve de connexions PostgreSQL |
 | `migrations/NNNN_*.sql` | Schéma de la base, une migration par fichier, jamais modifiée une fois appliquée |
@@ -55,9 +56,11 @@ Types de travaux :
 |---|---|---|
 | `retranscription` | Retranscrit un bloc audio du volume de travail avec large-v3-turbo (faisceau 5, langue fr/en, VAD) et inscrit la version `finale` des sous-titres ; ne refait rien si elle existe déjà | `edge-a/<video>/<bloc>/opus` |
 
-| `cloud-only` | Pas encore de traitement (S3-1, suite) : le travail est mis en file à la réception d'un morceau de l'original, en traitement `cloud` | `edge-a/<video>/<n>/original` |
+| `cloud-only` | Transcode le morceau *n* de l'original en segments 360p et 480p numérotés *n* (réglages du découpeur de l'Edge) et les publie ; puis extrait en WAV et met en file pour la `retranscription` chaque bloc audio de 30 s déterminé (voir plus bas) | `edge-a/<video>/<n>/original` ; `edge-a/<video>/-/-` pour celui mis en file par `PUT …/fin` (derniers blocs seulement) |
 
 Éléments reçus pour traitement (contrat F4 du 2026-12-22) : un bloc Opus (`PUT /api/v1/audio/{node}/{video}/{bloc}`) ou un morceau de l'original d'une vidéo en traitement `cloud` (`PUT /api/v1/segments/…/original/{n}`) est écrit dans le volume de travail (`<travail>/<node>/<video>/opus/blk_000003.opus`, `…/original/orig_000017.ts`), inscrit dans la table `recus` (migration 0003), et son travail est mis en file dans la même transaction. Il n'entre jamais dans `segments` ni dans les listes HLS. Un morceau de l'original pour une vidéo en traitement `edge` reçoit 422 `traitement_edge`.
+
+**Blocs audio en mode Cloud-only** (décision de Luciano du 2026-12-22) : découpés comme sur l'Edge (INTERFACES.md, section 3), de 30 s (`bloc_audio_s`), alignés sur le début de chaque reprise, plus courts en fin de reprise, numérotés à la suite. Un bloc n'est préparé que si tous les morceaux depuis le numéro 0 jusqu'à sa fin sont arrivés : un morceau en retard retarde les blocs suivants, sans rien perdre. Le dernier bloc, plus court, l'est à la réception de `PUT …/fin`. Fichiers : `<travail>/<node>/<video>/blocs/blk_000003.wav`.
 
 Deux images, depuis le même `Dockerfile` : l'API (par défaut) et le worker (`--target worker`), avec ffmpeg et le modèle inclus (D6, D12).
 
