@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "type": "audio",
+  "cle": "edge-a/cam1-20261214-090000/3/opus",
+  "node": "edge-a",
+  "video": "cam1-20261214-090000",
+  "numero": 3,
+  "variante": "opus",
+  "reprise": 0,
+  "fichier": "videos/cam1-20261214-090000/audio/blk_000003.opus",
+  "octets": 91240,
+  "sha256": "4b7e1d9a3c6f0e2b8d5a7c1f9e3b6d0a2c8f5e7b1d4a9c6e0f3b8d2a5c7e1f9b",
+  "debut_s": 90.0,
+  "duree_s": 30.0,
+  "produit": "2026-12-14T09:02:14.087Z"
+}
