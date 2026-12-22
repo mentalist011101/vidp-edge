@@ -75,8 +75,9 @@ RAISONS = (FICHIER_ABSENT, EMPREINTE, REFUSE, DESCRIPTEUR_ABSENT, DESCRIPTEUR_IL
 DEFINITIFS = ("confirme", "refuse", "perdu")
 TOLERANCE_S = 0.05  # écart admis entre bornes de morceaux et de segments (arrondis au ms)
 
-# Ordre d'envoi (contrat de #20) : vidéo, sous-titres, 360p, audio Opus, 480p.
-_PRIORITE = {"video": 0, "st": 1, "360p": 2, "opus": 3, "480p": 4}
+# Ordre d'envoi (contrat de #20) : vidéo, sous-titres, 360p, audio Opus, 480p. L'original n'est
+# envoyé qu'en traitement « cloud » (#117), où il est la seule donnée : rang du 360p.
+_PRIORITE = {"video": 0, "st": 1, "360p": 2, "original": 2, "opus": 3, "480p": 4}
 _PRIORITE_INCONNUE = 99
 
 _SCHEMA = """

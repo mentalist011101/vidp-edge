@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Literal
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -31,6 +32,9 @@ class EdgeSettings(BaseSettings):
     # EDGE_SOURCE_URL : flux de la caméra (rtsp://camera:8554/cam1), un fichier vidéo, ou
     # « mire » (image et son de test générés par ffmpeg). Vide : le découpeur ne démarre pas.
     source_url: str | None = None
+    # EDGE_TRAITEMENT (contrat, section 7) : « edge » (Edge-first) ou « cloud » (baseline
+    # Cloud-only : l'Edge ne garde que l'original et l'envoie ; le Cloud transcode et transcrit).
+    traitement: Literal["edge", "cloud"] = "edge"
     flux: str = "cam1"  # EDGE_FLUX : nom du flux, début de l'identifiant des vidéos
     titre: str = "Caméra 1"  # EDGE_TITRE : titre affiché des vidéos du flux
     # EDGE_IMPORTS_DIR : dossier des fichiers importés (entree/, acceptes/, quarantaine/), sur
