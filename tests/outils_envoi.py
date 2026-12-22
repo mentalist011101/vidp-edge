@@ -175,6 +175,9 @@ def deposer(racine: Path, type_: str, numero: int | None = None,
                              duree_s=30.0, version="brouillon", modele="small", voix=False,
                              langue=None, segments=[], produit="2026-12-14T09:02:13.880Z",
                              calcul_s=1.0).model_dump_json(by_alias=True).encode()
+    elif type_ == "audio":  # bloc audio en Opus (#116), 30 s
+        fichier = dossier / "audio" / f"blk_{numero:06d}.opus"
+        contenu = contenu or f"opus-{numero}".encode()
     else:
         fichier = dossier / variante / f"seg_{numero:06d}.ts"
         contenu = contenu or f"{variante}-{numero}".encode()
@@ -184,8 +187,9 @@ def deposer(racine: Path, type_: str, numero: int | None = None,
         numero=numero, variante=variante,
         reprise=None if type_ == "video" else 0, fichier=fichier.as_posix(),
         octets=len(contenu), sha256=sha256(racine / fichier),
-        debut_s=None if type_ == "video" else 6.0 * numero,
-        duree_s=None if type_ == "video" else 6.0, produit=produit,
+        debut_s=None if type_ == "video" else (30.0 if type_ == "audio" else 6.0) * numero,
+        duree_s=None if type_ == "video" else 30.0 if type_ == "audio" else 6.0,
+        produit=produit,
     )
     ecrire_json(racine / "a-envoyer" / d.nom_fichier(), d)
     return d
@@ -220,6 +224,8 @@ def chemin(d: Descripteur) -> str:
         return f"/api/v1/videos/{NODE}/{VIDEO}"
     if d.type == "st":
         return f"/api/v1/sous-titres/{NODE}/{VIDEO}/{d.numero}"
+    if d.type == "audio":
+        return f"/api/v1/audio/{NODE}/{VIDEO}/{d.numero}"
     return f"/api/v1/segments/{NODE}/{VIDEO}/{d.variante}/{d.numero}"
 
 

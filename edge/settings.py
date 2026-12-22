@@ -39,6 +39,10 @@ class EdgeSettings(BaseSettings):
     # EDGE_IMPORT_TEMPS_REEL : fichiers importés découpés à vitesse réelle (charge d'une caméra de
     # plus) ; false : aussi vite que le CPU le permet, au détriment du direct.
     import_temps_reel: bool = True
+    # Audio des blocs en Opus pour la retranscription au Cloud (#116, contrat de #20).
+    # EDGE_AUDIO_OPUS=true l'active ; désactivé par défaut tant que le Cloud n'a pas son point
+    # d'API (S3-1, agent C) : l'envoyeur réessaierait sans fin un 404.
+    audio_opus: bool = False
     # Transcripteur (S1-3). EDGE_TRANSCRIPTEUR=false le désactive (Edge sans Whisper).
     transcripteur: bool = True
     whisper_modele: str = "small"  # EDGE_WHISPER_MODELE : modèle faster-whisper (D7)
