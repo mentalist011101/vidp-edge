@@ -1,0 +1,130 @@
+/* Thème de VidP-Edge, repris du portfolio de Luciano (référence de style) : fond « papier »,
+   encre, accents rouille et braise ; titres Archivo, texte Inter, étiquettes JetBrains Mono,
+   accroches Newsreader. Polices incluses dans l'application (D12 : pas d'Internet à la démo). */
+@import 'tailwindcss';
+@import '@fontsource-variable/archivo';
+@import '@fontsource-variable/inter';
+@import '@fontsource-variable/jetbrains-mono';
+@import '@fontsource/newsreader/400-italic.css';
+
+@theme {
+  --color-paper: #f7f3ea;
+  --color-paper-alt: #efe9dc;
+  --color-card: #fffdf8;
+  --color-ink: #16181d;
+  --color-ink-soft: #5c6069;
+  --color-ink-faint: #8a8d95;
+  --color-rust: #b4400f;
+  --color-ember: #e0661c;
+  --color-night: #151c2e;
+  --color-sun: #f2ce1b;
+  --color-kraft: #c9a87c;
+  --color-kraft-deep: #8c6a3f;
+  --color-rule: #16181d24;
+  --color-rule-strong: #16181d52;
+
+  --font-sans: 'Inter Variable', 'Inter', system-ui, sans-serif;
+  --font-display: 'Archivo Variable', 'Archivo', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, monospace;
+  --font-editorial: 'Newsreader', Georgia, serif;
+
+  --radius-card: 3px;
+  --radius-btn: 6px;
+  --shadow-hard: 3px 3px 0 #16181d3d;
+  --shadow-hard-sm: 1px 1px 0 #16181d3d;
+  --shadow-lift: 5px 5px 0 #16181d3d;
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+
+  --animate-reveal: reveal 0.45s var(--ease-out-soft) both;
+  --animate-pouls: pouls 1.6s ease-in-out infinite;
+
+  @keyframes reveal {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes pouls {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.35;
+    }
+  }
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+  body {
+    background-color: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    text-rendering: optimizeLegibility;
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+  ::selection {
+    background-color: var(--color-sun);
+    color: var(--color-ink);
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-rust);
+    outline-offset: 3px;
+    border-radius: 2px;
+  }
+}
+
+@layer components {
+  /* Largeur commune des pages. */
+  .shell {
+    width: 100%;
+    max-width: 78rem;
+    margin-inline: auto;
+    padding-inline: 1.25rem;
+  }
+  @media (min-width: 640px) {
+    .shell {
+      padding-inline: 2rem;
+    }
+  }
+  /* Petite étiquette en capitales, à chasse fixe. */
+  .label-mono {
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    font-weight: 500;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+  }
+  /* Accroche en italique au-dessus d'un titre. */
+  .eyebrow {
+    font-family: var(--font-editorial);
+    font-size: 1.0625rem;
+    font-style: italic;
+    color: var(--color-ink-soft);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -1,0 +1,37 @@
+# Front React (B6) : types, style, tests et compilation. Ne tourne que si front/ (ou les
+# exemples de l'API F5 qu'il lit dans ses tests) change.
+name: Front
+
+on:
+  pull_request:
+    branches: [main]
+    paths: ["front/**", "common/exemples/**", ".github/workflows/front.yml"]
+  push:
+    branches: [main]
+    paths: ["front/**", "common/exemples/**", ".github/workflows/front.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  front:
+    name: Front (types, style, tests, compilation)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: front
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: front/package-lock.json
+      - name: Installer les dépendances verrouillées
+        run: npm ci
+      - name: Types et style (tsc, ESLint)
+        run: npm run lint
+      - name: Tests (Vitest)
+        run: npm test
+      - name: Compilation (dist/)
+        run: npm run build
