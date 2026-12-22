@@ -28,6 +28,10 @@ class EdgeSettings(BaseSettings):
     # EDGE_IMPORTS_DIR : dossier des fichiers importés (entree/, acceptes/, quarantaine/), sur
     # son propre volume, hors du buffer plafonné (D4). Vide : l'ingestion ne démarre pas.
     imports_dir: Path | None = None
+    # Audio des blocs en Opus pour la retranscription au Cloud (#116, contrat de #20).
+    # EDGE_AUDIO_OPUS=true l'active ; désactivé par défaut tant que le Cloud n'a pas son point
+    # d'API (S3-1, agent C) : l'envoyeur réessaierait sans fin un 404.
+    audio_opus: bool = False
     # Transcripteur (S1-3). EDGE_TRANSCRIPTEUR=false le désactive (Edge sans Whisper).
     transcripteur: bool = True
     whisper_modele: str = "small"  # EDGE_WHISPER_MODELE : modèle faster-whisper (D7)

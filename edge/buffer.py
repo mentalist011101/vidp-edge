@@ -58,7 +58,7 @@ ORIGINAUX = "originaux"
 # le découpeur avant de commencer une vidéo, et par un humain.
 ETAT_BUFFER = "etat-buffer.json"
 BASE = "buffer.sqlite3"
-VERSION_SCHEMA = 2  # 2 (S2-3) : état « differe », bornes des segments, table originaux
+VERSION_SCHEMA = 3  # 2 (S2-3) : état « differe », bornes, originaux ; 3 (#116) : audio Opus
 
 # Raisons de perte : chacune a son compteur « pertes.<raison> ».
 FICHIER_ABSENT = "fichier_absent"
@@ -75,7 +75,8 @@ RAISONS = (FICHIER_ABSENT, EMPREINTE, REFUSE, DESCRIPTEUR_ABSENT, DESCRIPTEUR_IL
 DEFINITIFS = ("confirme", "refuse", "perdu")
 TOLERANCE_S = 0.05  # écart admis entre bornes de morceaux et de segments (arrondis au ms)
 
-_PRIORITE = {"video": 0, "st": 1, "360p": 2, "480p": 3}
+# Ordre d'envoi (contrat de #20) : vidéo, sous-titres, 360p, audio Opus, 480p.
+_PRIORITE = {"video": 0, "st": 1, "360p": 2, "opus": 3, "480p": 4}
 _PRIORITE_INCONNUE = 99
 
 _SCHEMA = """
@@ -89,7 +90,7 @@ CREATE TABLE IF NOT EXISTS elements (
     fichier         TEXT,                       -- chemin relatif à la racine du buffer
     octets          INTEGER,
     sha256          TEXT,
-    priorite        INTEGER NOT NULL,           -- 0 vidéo, 1 sous-titres, 2 360p, 3 480p
+    priorite        INTEGER NOT NULL,           -- 0 vidéo, 1 st, 2 360p, 3 opus, 4 480p
     ordre           INTEGER NOT NULL,           -- tri dans la priorité (sous-titres : −numéro)
     flux            TEXT NOT NULL DEFAULT 'direct' CHECK (flux IN ('direct', 'rattrapage')),
     etat            TEXT NOT NULL
@@ -129,7 +130,7 @@ CREATE TABLE IF NOT EXISTS compteurs (
 
 
 def priorite(d: Descripteur) -> tuple[int, int]:
-    """Priorité et ordre d'envoi : vidéo, sous-titres (récents d'abord), 360p, 480p."""
+    """Priorité et ordre d'envoi : vidéo, sous-titres (récents d'abord), 360p, audio, 480p."""
     if d.type == "video":
         return _PRIORITE["video"], 0
     numero = d.numero or 0
@@ -164,10 +165,12 @@ class Buffer:
         self._db.execute("PRAGMA journal_mode=WAL")
         self._db.execute("PRAGMA synchronous=FULL")
         version = self._db.execute("PRAGMA user_version").fetchone()[0]
-        if version not in (0, 1, VERSION_SCHEMA):
+        if version not in (0, 1, 2, VERSION_SCHEMA):
             raise RuntimeError(f"schéma du buffer inconnu : version {version}")
         if version == 1:
             self._migrer_1_vers_2()
+        if version in (1, 2):
+            self._migrer_2_vers_3()
         self._db.executescript(_SCHEMA)
         self._db.execute(f"PRAGMA user_version={VERSION_SCHEMA}")
         self._connus: set[str] = {
@@ -176,6 +179,12 @@ class Buffer:
         self._originaux_connus: set[str] = {
             r[0] for r in self._db.execute("SELECT descripteur FROM originaux")
         }
+
+    def _migrer_2_vers_3(self) -> None:
+        """L'audio Opus s'insère entre le 360p et le 480p : le 480p passe de 3 à 4."""
+        with self._transaction():
+            self._db.execute("UPDATE elements SET priorite = 4 WHERE variante = '480p'")
+            self._db.execute("PRAGMA user_version=3")
 
     def _migrer_1_vers_2(self) -> None:
         """Schéma 1 (S2-1) → 2 (S2-3) : SQLite ne modifie pas une contrainte CHECK ; la table
@@ -384,12 +393,13 @@ class Buffer:
         return lignes if lignes and position >= fin_s - TOLERANCE_S else None
 
     def a_differer(self, variantes: tuple[str, ...], exclus: set[str]) -> list[sqlite3.Row]:
-        """Segments en attente de ces variantes, hors envois en cours ; et segments déjà
-        différés dont le fichier est encore là (leur original est peut-être arrivé depuis)."""
+        """Segments et blocs audio en attente de ces variantes, hors envois en cours ; et ceux
+        déjà différés dont le fichier est encore là (leur original est peut-être arrivé depuis)."""
         if not variantes:
             return []
         lignes = self._db.execute(
-            "SELECT * FROM elements WHERE type = 'segment' AND etat IN ('en_attente', 'differe')"
+            "SELECT * FROM elements WHERE type IN ('segment', 'audio')"
+            " AND etat IN ('en_attente', 'differe')"
             " ORDER BY video, numero").fetchall()
         return [r for r in lignes if r["variante"] in variantes and r["descripteur"] not in exclus
                 and (r["etat"] == "en_attente" or (self.racine / r["fichier"]).is_file())]
@@ -543,6 +553,8 @@ class Buffer:
                                                                 r["descripteur"]))
                 return True
             chemin.unlink()  # fichier à moitié refait : le rattrapage le refera
+        if r["type"] != "segment":
+            return False  # l'audio ne se refait pas depuis l'original : son fichier est gardé
         return (r["debut_s"] is not None and r["duree_s"] is not None
                 and self.morceaux(r["video"], r["debut_s"], r["debut_s"] + r["duree_s"])
                 is not None)

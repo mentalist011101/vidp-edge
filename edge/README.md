@@ -30,6 +30,7 @@ Décisions : D1, D3, D4, D5, D7 (voir `docs/JOURNAL.md`). Contrat entre les bloc
 | `EDGE_PART_RATTRAPAGE` | `0.3` | part des octets donnée au rattrapage (S2-2) |
 | `EDGE_PLAFOND_ENVOI_MO` | `256` | jauge des paliers : octets en attente d'envoi (S2-3) |
 | `EDGE_PLAFOND_ORIGINAUX_MO` | `4096` | espace des morceaux de l'original (S2-3) |
+| `EDGE_AUDIO_OPUS` | `false` | `true` : l'audio des blocs est encodé en Opus et envoyé au Cloud (#116) ; désactivé tant que le Cloud n'a pas `PUT /api/v1/audio` (S3-1) |
 | `EDGE_TRANSCRIPTEUR` | `true` | `false` : transcripteur arrêté |
 | `EDGE_WHISPER_MODELE` | `small` | modèle faster-whisper (D7) |
 | `EDGE_WHISPER_DOSSIER` | `/opt/whisper` dans l'image | dossier des modèles ; `small` y est inclus (`<dossier>/small/model.bin`). Hors de l'image, le modèle y est téléchargé au premier usage |
@@ -101,6 +102,20 @@ Après un arrêt, un bloc dont le descripteur `st` existe déjà (dans `a-envoye
 
 Tests : `pytest tests/test_transcripteur.py`. Ils utilisent un faux moteur, sauf pour la détection de voix sur un bloc silencieux ; le modèle `small` n'y est pas téléchargé.
 
+## Audio des blocs en Opus (#116)
+
+`audio.py` (bloc `audio`, activé par `EDGE_AUDIO_OPUS=true`). Le Cloud retranscrit tous les blocs avec son modèle final (D7 révisé) ; il reçoit pour cela l'audio de chaque bloc, en Opus dans un conteneur Ogg, 24 kbit/s, mono, au lieu du WAV de 16 kHz (≈ 256 kbit/s). Contrat de l'agent D sur #20, validé par Luciano le 2026-12-22.
+
+- Entrée : les descripteurs WAV (`audio`, variante `audio`) de `a-transcrire/` et de `transcrit/`, lus sans être déplacés. Le bloc ne dépend donc pas du transcripteur : l'audio part aussi quand le brouillon est abandonné, quand le transcripteur est désactivé, ou quand le flux est déporté (S3-2).
+- Sortie : `videos/<video>/audio/blk_NNNNNN.opus` (ffmpeg écrit un `.tmp`, renommé ensuite, D4), puis un descripteur `audio`, variante `opus` (clé `<node>/<video>/<bloc>/opus`), déposé dans `a-envoyer/`.
+- Envoi : `PUT /api/v1/audio/{node}/{video}/{bloc}`, `Content-Type: audio/ogg`, avec les en-têtes de F4. Ordre : vidéo → sous-titres → 360p → audio → 480p. Les blocs audio sont partagés entre direct et rattrapage, comme les segments.
+- Paliers : dès le palier 1, l'audio est différé avec le 480p ; le brouillon reste alors le sous-titre (dégradation déclarée). Son fichier est toujours gardé, puisqu'il ne se refait pas depuis l'original.
+- Reprise : un bloc dont le descripteur `opus` existe déjà (`a-envoyer/` ou `envoye/`) n'est pas réencodé ; un `.tmp` laissé par un arrêt est réécrit. Un bloc raté (WAV absent, ffmpeg en erreur) est journalisé et ignoré jusqu'au redémarrage.
+
+Coût en CPU de l'encodage : non mesuré.
+
+Tests : `pytest tests/test_audio.py` (ffmpeg réel : flux Opus mono, conteneur Ogg, durée du bloc).
+
 ## Envoyeur
 
 Parcourt `a-envoyer/` et envoie chaque élément au Cloud par un `PUT` adressé par sa clé (`docs/INTERFACES.md`, section 7) : la vidéo (`video.json`), puis les sous-titres (les plus récents d'abord), puis les segments 360p, puis 480p. Les éléments d'une vidéo attendent que la vidéo soit confirmée, sinon le Cloud répondrait 404.
@@ -143,7 +158,7 @@ départ, à mesurer (S6). La colonne `flux` de la base note le flux de chaque é
 
 ## Buffer (S2-1)
 
-`buffer.py` : les fichiers font foi pour le contenu (descripteurs et données, écrits par les producteurs en `.tmp` puis renommés), la base `buffer.sqlite3` (à la racine du volume) pour l'état. L'envoyeur est le seul à écrire dans la base : il y inscrit chaque nouveau descripteur, puis suit l'élément (`en_attente`, `differe` depuis S2-3, `confirme`, `refuse`, `perdu`, essais, prochain essai). Schéma version 2 depuis S2-3 (une base en version 1 est migrée à l'ouverture). Journal WAL et `synchronous=FULL`.
+`buffer.py` : les fichiers font foi pour le contenu (descripteurs et données, écrits par les producteurs en `.tmp` puis renommés), la base `buffer.sqlite3` (à la racine du volume) pour l'état. L'envoyeur est le seul à écrire dans la base : il y inscrit chaque nouveau descripteur, puis suit l'élément (`en_attente`, `differe` depuis S2-3, `confirme`, `refuse`, `perdu`, essais, prochain essai). Schéma version 3 depuis #116 : l'audio Opus prend la priorité 3, le 480p passe à 4. Une base en version 1 ou 2 est migrée à l'ouverture. Journal WAL et `synchronous=FULL`.
 
 Au démarrage, avant les autres blocs, la vérification remet fichiers et base en accord : descripteur `.tmp` complet publié (incomplet : compté perdu), élément confirmé encore dans `a-envoyer/` déplacé sans nouvel envoi, fichier absent ou empreinte fausse comptés perdus, descripteurs non inscrits inscrits.
 
@@ -166,8 +181,8 @@ Tests : `pytest tests/test_buffer.py` (dont arrêts brutaux par `kill -9` à cha
 | Palier | Entrée | Sortie | Ce qui part |
 |---|---|---|---|
 | 0 | — | — | tout |
-| 1 | jauge ≥ 50 % | jauge < 30 % | vidéo, sous-titres, 360p (le 480p est différé) |
-| 2 | jauge ≥ 80 % | jauge < 60 % | vidéo et sous-titres seulement (360p et 480p différés) |
+| 1 | jauge ≥ 50 % | jauge < 30 % | vidéo, sous-titres, 360p (le 480p et l'audio Opus sont différés) |
+| 2 | jauge ≥ 80 % | jauge < 60 % | vidéo et sous-titres seulement (360p, 480p et audio différés) |
 
 Le palier monte aussitôt. Il ne redescend qu'après au moins 60 s dans le palier, et sous le seuil de sortie (hystérésis : on n'oscille pas autour d'un seuil). Les segments en cours d'envoi ne sont jamais différés.
 

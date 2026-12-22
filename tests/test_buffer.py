@@ -46,10 +46,12 @@ def test_priorite() -> None:
                            fichier="x", octets=0, sha256="0" * 64,
                            produit="2026-12-14T09:01:48.412Z")
     elements = [d("segment", 0, "480p"), d("st", 1, "st"), d("segment", 1, "360p"),
-                d("st", 4, "st"), d("video"), d("segment", 0, "360p")]
+                d("audio", 1, "opus"), d("st", 4, "st"), d("video"), d("segment", 0, "360p"),
+                d("audio", 0, "opus")]
     assert [(x.type, x.numero, x.variante) for x in sorted(elements, key=priorite)] == [
         ("video", None, None), ("st", 4, "st"), ("st", 1, "st"),
-        ("segment", 0, "360p"), ("segment", 1, "360p"), ("segment", 0, "480p"),
+        ("segment", 0, "360p"), ("segment", 1, "360p"), ("audio", 0, "opus"),
+        ("audio", 1, "opus"), ("segment", 0, "480p"),
     ]
 
 
@@ -57,7 +59,7 @@ def test_reglages_de_durabilite(tmp_path: Path) -> None:
     b = Buffer(tmp_path)
     assert b._db.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
     assert b._db.execute("PRAGMA synchronous").fetchone()[0] == 2  # FULL
-    assert b._db.execute("PRAGMA user_version").fetchone()[0] == VERSION_SCHEMA == 2
+    assert b._db.execute("PRAGMA user_version").fetchone()[0] == VERSION_SCHEMA == 3
 
 
 def test_inscription_une_seule_fois_et_ordre(tmp_path: Path) -> None:
