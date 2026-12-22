@@ -242,3 +242,21 @@ Tests : `pytest tests/test_politique.py` (critère de fin de S3-2 : décisions s
 Tests : `pytest tests/test_envoyeur.py` (faux Cloud : 201, 200 au rejeu, 503 une fois sur trois).
 
 Image : `edge/Dockerfile` (ffmpeg de Debian inclus). Le modèle `small` de faster-whisper est **inclus dans l'image** (D6 ; D12 : pas d'Internet à la démo) : téléchargé à la construction depuis `Systran/faster-whisper-small`, à la révision mesurée par S0-1 (`536b066…`, arguments `WHISPER_*` du Dockerfile), dans `/opt/whisper/small`. À l'exécution, `HF_HUB_OFFLINE=1` interdit tout accès à Hugging Face : un modèle absent est une erreur, pas un téléchargement. L'image grossit de la taille du modèle (taille non mesurée ici).
+
+## Métriques (S4-1, partie A)
+
+`GET /metrics` rend les métriques au format texte de Prometheus (bibliothèque `prometheus-client`, D8). Définies dans `edge/metriques.py` :
+
+| Métrique | Type | Sens |
+|---|---|---|
+| `vidp_edge_elements_publies_total{type,variante,mode}` | compteur | descripteurs déposés par le découpeur (segment, audio, original) |
+| `vidp_edge_retard_publication_secondes{variante}` | histogramme | direct : publication d'un segment − fin de ses images dans la vidéo |
+| `vidp_edge_reprises_ffmpeg_total{mode}` | compteur | lancements de ffmpeg (une relance = une reprise) |
+| `vidp_edge_blocs_transcrits_total{resultat}` | compteur | blocs traités : `texte`, `sans_voix`, `abandonne` |
+| `vidp_edge_brouillons_abandonnes_total{cause}` | compteur | brouillons abandonnés (D7) : `budget` ou `retard` |
+| `vidp_edge_calcul_bloc_secondes` | histogramme | `calcul_s` de chaque bloc |
+| `vidp_edge_retard_transcription_secondes` | histogramme | sous-titres prêts − bloc audio prêt (attente et calcul) |
+| `vidp_edge_imports_total{resultat}` | compteur | fichiers importés : `accepte` ou raison de la quarantaine |
+| `vidp_edge_imports_decoupes_total` | compteur | imports découpés en entier |
+
+Aucun libellé par vidéo ni par segment, pour garder un nombre de séries borné ; l'identifiant de l'événement est dans les journaux. Les compteurs repartent de zéro au redémarrage du conteneur (comportement normal de Prometheus, que `rate()` absorbe). Pas encore fait : les métriques de l'envoyeur et du buffer (palier, jauge, pertes, latences d'envoi), et les horodatages transportés avec l'événement jusqu'au Cloud (changement de contrat).

@@ -38,6 +38,7 @@ from pathlib import Path
 
 from common.fichiers import ecrire_json, sha256
 from common.timeutil import utc_now
+from edge import metriques
 
 log = logging.getLogger("edge.ingestion")
 
@@ -379,7 +380,8 @@ class Ingestion:
         """Traite les fichiers prêts ; renvoie leur nombre."""
         prets = self.fichiers_prets()
         for fichier in prets:
-            self.traiter(fichier)
+            resultat, _ = self.traiter(fichier)
+            metriques.imports.labels("accepte" if resultat == "acceptes" else resultat).inc()
         return len(prets)
 
     def executer(self, arret: threading.Event) -> None:
