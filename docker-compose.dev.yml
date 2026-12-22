@@ -193,6 +193,20 @@ services:
       - /sys:/sys:ro
       - /var/lib/docker/:/var/lib/docker:ro
 
+  # Exporteur eBPF (S4-2 b) : octets par destination, retransmissions TCP, aller-retour.
+  # Conteneur dédié et privilégié (D9 : eBPF isolé). En développement, les conteneurs ont chacun
+  # leur carte eth0 : compter « eth0 » compte chaque paquet une fois, à la sortie de son émetteur.
+  ebpf-exporter:
+    build: { context: ., dockerfile: observability/ebpf/Dockerfile }
+    profiles: [observation]
+    privileged: true
+    environment:
+      EBPF_INTERFACES: eth0
+      EBPF_NOEUDS: edge-a,edge-b,cloud,cloud-worker,postgres,camera,prometheus
+    volumes:
+      - /sys/kernel/tracing:/sys/kernel/tracing:ro
+      - /sys/kernel/btf:/sys/kernel/btf:ro
+
   # Journaux (S4-3, D8) : Fluent Bit lit les journaux de tous les conteneurs de la machine et les
   # envoie à Loki, avec un buffer sur disque pour les coupures. En développement, tout tourne sur
   # une machine : un seul Fluent Bit. Sur les VM, un par machine (Ansible, S5-4).
