@@ -30,13 +30,16 @@
 
   --radius-card: 3px;
   --radius-btn: 6px;
+  /* Boutons : ombre dure ; cartes : ombres douces, comme le portfolio. */
   --shadow-hard: 3px 3px 0 #16181d3d;
   --shadow-hard-sm: 1px 1px 0 #16181d3d;
-  --shadow-lift: 5px 5px 0 #16181d3d;
+  --shadow-card: 0 1px 1px #16181d0d, 0 10px 24px -14px #16181d59;
+  --shadow-lift: 0 2px 3px #16181d0f, 0 22px 40px -20px #16181d73;
   --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
 
   --animate-reveal: reveal 0.45s var(--ease-out-soft) both;
   --animate-pouls: pouls 1.6s ease-in-out infinite;
+  --animate-flux: flux 1.1s linear infinite;
 
   @keyframes reveal {
     from {
@@ -46,6 +49,12 @@
     to {
       opacity: 1;
       transform: none;
+    }
+  }
+  /* Pointillés qui avancent : données qui circulent de l'Edge vers le Cloud. */
+  @keyframes flux {
+    to {
+      stroke-dashoffset: -12;
     }
   }
   @keyframes pouls {
@@ -110,6 +119,39 @@
     letter-spacing: 0.16em;
     text-transform: uppercase;
   }
+  /* Textures du portfolio : grain du papier, papier quadrillé, grille de nuit. */
+  .paper-grain {
+    background-image:
+      radial-gradient(#16181d0d 1px, transparent 1px), radial-gradient(#16181d09 1px, transparent 1px);
+    background-position:
+      0 0,
+      11px 13px;
+    background-size:
+      22px 22px,
+      37px 37px;
+  }
+  .grid-paper {
+    background-image:
+      linear-gradient(to right, #16181d0e 1px, transparent 1px),
+      linear-gradient(to bottom, #16181d0e 1px, transparent 1px);
+    background-size: 26px 26px;
+  }
+  .night-grid {
+    background-image:
+      linear-gradient(90deg, #ffffff0b 1px, #0000 1px), linear-gradient(#ffffff0b 1px, #0000 1px);
+    background-size: 34px 34px;
+  }
+  /* Bout de ruban adhésif posé sur une carte. */
+  .ruban {
+    position: absolute;
+    height: 1.5rem;
+    width: 5rem;
+    rotate: -3deg;
+    background: #d6c7a88c;
+    box-shadow: 0 1px 2px #16181d1f;
+    mask-image: linear-gradient(90deg, transparent 0, #000 6px, #000 calc(100% - 6px), transparent 100%);
+    pointer-events: none;
+  }
   /* Accroche en italique au-dessus d'un titre. */
   .eyebrow {
     font-family: var(--font-editorial);
@@ -127,4 +169,13 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* Hachures des segments 360p placés dans la liste 480p (bascule). */
+.rayures {
+  background-image: repeating-linear-gradient(
+    135deg,
+    #ffffff00 0 3px,
+    #ffffff59 3px 5px
+  );
 }

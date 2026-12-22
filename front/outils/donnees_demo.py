@@ -9,6 +9,8 @@ finales du Cloud). Les dates sont calculées depuis maintenant, pour des retards
     uv run python front/outils/donnees_demo.py                  # Cloud sur http://localhost:8001
     uv run python front/outils/donnees_demo.py --cloud http://localhost:8000
 
+Avec `--continu 30`, le premier direct reçoit un segment de plus toutes les 6 s pendant 3 min.
+
 Rejouable : un envoi déjà reçu rend 200 ; relancer plus tard crée de nouvelles vidéos (le nom
 porte la date de début).
 """
@@ -20,6 +22,7 @@ import hashlib
 import json
 import subprocess
 import tempfile
+import time
 import urllib.error
 import urllib.request
 from datetime import UTC, datetime, timedelta
@@ -75,12 +78,28 @@ class Cloud:
         return self.put(chemin, json.dumps(objet).encode(), {"Content-Type": "application/json"})
 
 
+def envoyer_segment(cloud: Cloud, segments: dict[str, list[bytes]], *, node: str, video: str,
+                    debut: datetime, variante: str, n: int, reprise: int = 0) -> None:
+    """Un segment comme l'envoyeur de l'Edge : empreinte, durée, position, reprise, production."""
+    corps = segments[variante][n % len(segments[variante])]
+    cloud.put(f"segments/{node}/{video}/{variante}/{n}", corps, {
+        "Content-Type": "video/mp2t",
+        "X-VidP-Sha256": hashlib.sha256(corps).hexdigest(),
+        "X-VidP-Duree-S": str(SEGMENT_S), "X-VidP-Debut-S": str(n * SEGMENT_S),
+        "X-VidP-Reprise": str(reprise),
+        "X-VidP-Produit": iso(debut + timedelta(seconds=(n + 1) * SEGMENT_S)),
+    })
+
+
 def envoyer_video(cloud: Cloud, segments: dict[str, list[bytes]], *, node: str, flux: str,
                   titre: str, debut: datetime, nombre: int, fini: bool,
                   repliques: list[tuple[float, float, str, str]], langue: str,
-                  finales_jusqu_a: int) -> str:
+                  finales_jusqu_a: int, sans_480p: frozenset[int] = frozenset(),
+                  coupure_a: int | None = None) -> str:
     """Une vidéo : métadonnées, `nombre` segments 360p puis 480p, sous-titres, fin éventuelle.
-    `repliques` : (début, fin, texte, langue) ; blocs < `finales_jusqu_a` en version finale."""
+    `repliques` : (début, fin, texte, langue) ; blocs < `finales_jusqu_a` en version finale.
+    `sans_480p` : segments dont le 480p n'arrive pas (le Cloud bascule sur le 360p) ;
+    `coupure_a` : la caméra redémarre à ce segment (nouvelle reprise)."""
     video = f"{flux}-{debut:%Y%m%d-%H%M%S}"
     cloud.put_json(f"videos/{node}/{video}", {
         "schema": 1, "node": node, "video": video, "titre": titre, "mode": "direct",
@@ -88,15 +107,12 @@ def envoyer_video(cloud: Cloud, segments: dict[str, list[bytes]], *, node: str, 
         "variantes": ["360p", "480p"], "audio": True,
     })
     for n in range(nombre):
+        reprise = 1 if coupure_a is not None and n >= coupure_a else 0
         for variante in ("360p", "480p"):
-            corps = segments[variante][n]
-            cloud.put(f"segments/{node}/{video}/{variante}/{n}", corps, {
-                "Content-Type": "video/mp2t",
-                "X-VidP-Sha256": hashlib.sha256(corps).hexdigest(),
-                "X-VidP-Duree-S": str(SEGMENT_S), "X-VidP-Debut-S": str(n * SEGMENT_S),
-                "X-VidP-Reprise": "0",
-                "X-VidP-Produit": iso(debut + timedelta(seconds=(n + 1) * SEGMENT_S)),
-            })
+            if variante == "480p" and n in sans_480p:
+                continue
+            envoyer_segment(cloud, segments, node=node, video=video, debut=debut,
+                            variante=variante, n=n, reprise=reprise)
     blocs: dict[int, list[tuple[float, float, str, str]]] = {}
     for r in repliques:
         blocs.setdefault(int(r[0] // BLOC_S), []).append(r)
@@ -155,27 +171,40 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--cloud", default="http://localhost:8001",
                         help="adresse du Cloud (défaut : Compose de dev)")
+    parser.add_argument("--continu", type=int, default=0, metavar="N",
+                        help="continuer le premier direct : N segments de plus, un toutes les 6 s")
     args = parser.parse_args()
     cloud = Cloud(args.cloud)
-    t = maintenant()
     with tempfile.TemporaryDirectory() as dossier:
-        segments = fabriquer_segments(Path(dossier), 10)
+        segments = fabriquer_segments(Path(dossier), 10 + args.continu)
+    t = maintenant()  # après ffmpeg, pour des retards réalistes
     ids = [
         # Direct à jour : 60 s reçues, retard d'environ 8 s.
         envoyer_video(cloud, segments, node="edge-a", flux="cam1", titre="Caméra 1 · Hall d'entrée",
                       debut=t - timedelta(seconds=68), nombre=10, fini=False, repliques=HALL,
-                      langue="fr", finales_jusqu_a=1),
-        # Direct en retard (coupure du WAN) : 30 s reçues sur 20 min.
+                      langue="fr", finales_jusqu_a=1, coupure_a=7),
+        # Direct en retard (WAN dégradé) : 48 s reçues sur 20 min, des 480p manquants (le
+        # Cloud publie le 360p à leur place), les deux derniers 480p encore attendus.
         envoyer_video(cloud, segments, node="edge-b", flux="cam2", titre="Caméra 2 · Amphithéâtre",
-                      debut=t - timedelta(minutes=20), nombre=5, fini=False, repliques=AMPHI,
-                      langue="fr", finales_jusqu_a=0),
+                      debut=t - timedelta(minutes=20), nombre=8, fini=False, repliques=AMPHI,
+                      langue="fr", finales_jusqu_a=0, sans_480p=frozenset({3, 5, 6, 7})),
         # Vidéo traitée : fin reçue, sous-titres finaux.
         envoyer_video(cloud, segments, node="edge-a", flux="conf", titre="Conférence d'ouverture",
                       debut=t - timedelta(hours=3), nombre=10, fini=True, repliques=CONFERENCE,
                       langue="en", finales_jusqu_a=2),
     ]
     for i in ids:
-        print(f"{args.cloud}/api/v1/videos/{i}")
+        print(f"{args.cloud}/api/v1/videos/{i}", flush=True)
+    # Le premier direct continue : un segment de plus toutes les 6 s, le 480p 2 s après le 360p.
+    node, video = ids[0].split("/")
+    debut = t - timedelta(seconds=68)
+    for n in range(10, 10 + args.continu):
+        time.sleep(SEGMENT_S - 2)
+        envoyer_segment(cloud, segments, node=node, video=video, debut=debut, variante="360p",
+                        n=n, reprise=1)
+        time.sleep(2)
+        envoyer_segment(cloud, segments, node=node, video=video, debut=debut, variante="480p",
+                        n=n, reprise=1)
 
 
 if __name__ == "__main__":

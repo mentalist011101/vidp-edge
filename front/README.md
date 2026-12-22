@@ -2,8 +2,15 @@
 
 Application React qui lit l'API de lecture du Cloud (F5) et ses listes HLS (F6), décrites dans [`docs/INTERFACES.md`](../docs/INTERFACES.md), sections 8 et 9.
 
-- `/` : liste des vidéos (directs d'abord), avec état, début, durée, retard du Cloud et langue.
-- `/videos/{node}/{video}` : lecteur HLS (hls.js), transcription à côté, export SRT et WebVTT.
+- `/` : liste des vidéos.
+  - Carte « le pipeline, maintenant » : un lien animé par site Edge vers le Cloud, coloré selon le retard.
+  - Statistiques : vidéos, directs, retard maximal, durée archivée.
+  - Filtre par site ; sections « En direct » (courbe du retard de chaque flux) et « Vidéos traitées ».
+- `/videos/{node}/{video}` : lecture d'une vidéo.
+  - Lecteur HLS (hls.js) ; transcription à côté, avec recherche, version (brouillon de l'Edge ou finale du Cloud) et export SRT ou WebVTT.
+  - Frise des segments reçus : 480p publié, 360p à sa place (bascule), 480p attendu, coupures de la caméra ; un clic place la lecture.
+  - Courbe du retard du Cloud ; parcours en cinq étapes, de la caméra à la page.
+- Tout vient de l'API F5 et des listes HLS F6 déjà publiées pour le lecteur (`maitre.m3u8`, puis `360p/index.m3u8` et `480p/index.m3u8` pour la frise). Les courbes du retard sont tracées dans le navigateur à partir des réponses reçues depuis l'ouverture de la page : l'API ne donne que la valeur courante.
 - Liste et détail sont rechargés toutes les 5 s (F5) : le retard et la transcription évoluent en direct. Pendant une coupure, la page garde la dernière réponse et le dit.
 - Une vidéo en cours se lit depuis le début ; « Aller au direct » rejoint le bord du direct.
 
@@ -38,8 +45,10 @@ docker compose -f docker-compose.dev.yml up -d --build postgres cloud
 ```
 
 ```bash
-uv run python front/outils/donnees_demo.py
+uv run python front/outils/donnees_demo.py --continu 60
 ```
+
+Avec `--continu 60`, le premier direct reçoit un segment de plus toutes les 6 s pendant 6 min. Le deuxième direct montre une bascule (480p manquants remplacés par le 360p) ; le premier, une coupure de la caméra.
 
 Puis le serveur de développement, sur <http://localhost:5173> :
 
@@ -72,6 +81,10 @@ En déploiement, Nginx sert `dist/` sous `/`, l'API sous `/api/v1` et les vidéo
 | `src/api.ts` | Types et client de l'API F5 |
 | `src/interrogation.ts` | Rechargement toutes les 5 s, en pause quand l'onglet est caché |
 | `src/format.ts` | Mise en forme (durée, retard, dates), réplique en cours, tri |
+| `src/frise.ts` | Lecture des listes HLS (F6) et frise des segments |
+| `src/series.ts` | Courbes : valeurs mesurées à chaque réponse de l'API |
+| `src/recherche.tsx` | Recherche dans la transcription (sans accents ni capitales) |
+| `src/sites.ts` | Regroupement des vidéos par site Edge |
 | `src/routes.tsx` | Routes ; page de lecture chargée à part |
 | `src/pages/` | Liste, lecture, page introuvable |
 | `src/composants/` | Mise en page, lecteur, transcription, pastilles, états |
