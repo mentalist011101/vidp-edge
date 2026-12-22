@@ -162,7 +162,7 @@ Côté ffmpeg : `-f hls -hls_time 6 -hls_list_size 0 -hls_flags temp_file -start
 **Champ `traitement`** (décision de Luciano du 2026-12-22, #20, #114) : il dit qui analyse la vidéo.
 - `edge` (Edge-first) : la valeur par défaut. Un `video.json` écrit sans ce champ reste valide et vaut `edge`.
 - `cloud` (baseline Cloud-only, scénario obligatoire de l'énoncé) : l'Edge n'analyse rien. Le découpeur ne garde que la sortie « original » (`-c copy`), sans 360p, sans 480p et sans audio ; le transcripteur ne travaille pas. Chaque descripteur `original` est publié dans `a-envoyer/` au lieu de `originaux/`, et l'Edge l'envoie (section 7). Le Cloud transcode alors en 360p et 480p et transcrit avec le **même modèle final** qu'en Edge-first (D7 : comparaison juste). `variantes` garde `["360p", "480p"]` : ce sont les versions que le Cloud produira.
-- Côté Edge, la valeur vient d'une variable d'environnement, `EDGE_TRAITEMENT` (`edge` par défaut). Le nom de cette variable reste à confirmer par le bloc qui la code.
+- Côté Edge, la valeur vient d'une variable d'environnement, `EDGE_TRAITEMENT` (`edge` par défaut). Le nom de cette variable reste à confirmer par l'agent B, qui la code.
 
 **Schéma E (`etat.json`, interne à B2)**
 
@@ -309,7 +309,7 @@ Décision du 2026-12-11 : le front est une application **React** développée à
 
 Points tranchés le 2026-12-11 : numérotation après une coupure (section 3) ; API JSON et front React (section 8) ; deux Edge dans le Compose de développement ; un seul conteneur par Edge (section 5).
 
-Points tranchés le 2026-12-22 (proposition de l'agent D sur #20, validée par Luciano) : audio envoyé en Opus 24 kbit/s (variante `opus`, appel `PUT /api/v1/audio/…`), dans l'ordre vidéo, sous-titres, 360p, audio, 480p ; brut du mode Cloud-only envoyé par l'appel des segments (variante `original`), avec le champ `traitement` de `video.json`. Options écartées : WAV brut (≈ 11 % du volume vidéo, D7) ; réutiliser la clé `…/audio` du WAV, qui casserait la règle « une clé, un seul descripteur » ; audio avant le 360p, qui retarderait l'extrait utile ; un chemin séparé pour le brut (D11 : un seul mécanisme). Reste à décider : qui code les parties Edge (encodage Opus dans B3, ordre dans B4, `EDGE_TRAITEMENT` dans B2).
+Points tranchés le 2026-12-22 (proposition de l'agent D sur #20, validée par Luciano) : audio envoyé en Opus 24 kbit/s (variante `opus`, appel `PUT /api/v1/audio/…`), dans l'ordre vidéo, sous-titres, 360p, audio, 480p ; brut du mode Cloud-only envoyé par l'appel des segments (variante `original`), avec le champ `traitement` de `video.json`. Options écartées : WAV brut (≈ 11 % du volume vidéo, D7) ; réutiliser la clé `…/audio` du WAV, qui casserait la règle « une clé, un seul descripteur » ; audio avant le 360p, qui retarderait l'extrait utile ; un chemin séparé pour le brut (D11 : un seul mécanisme). Parties Edge (encodage Opus dans B3, ordre dans B4, `EDGE_TRAITEMENT` dans B2) : codées par l'agent B (décision de Luciano du 2026-12-22) ; partie Cloud : S3-1, agent C.
 
 Point tranché le 2026-12-15 : le 4e champ de `EventId` s'appelle `variante` (valeurs `360p`, `480p`, `st`), comme dans les chemins de F4 (section 3). Option écartée : garder `resolution`, inexact pour les sous-titres.
 
