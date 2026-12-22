@@ -27,6 +27,10 @@ la date de modification du dossier envoye/ (l'envoyeur y range chaque élément 
 confirmation récente (démarrage, flux arrêté) : lien jugé coupé, donc le bloc est terminé ; c'est
 le choix prudent, il ne coûte que du temps de calcul.
 
+Déport (S3-2, #132) : quand la politique a déporté le flux du bloc (politique.json, lu par
+`flux_deporte`), Whisper n'est pas lancé ; comme pour le garde-fou ci-dessous, la VAD seule dit si
+le bloc part comme un brouillon abandonné, que le Cloud transcrit depuis l'audio Opus.
+
 Garde-fou de D7 : un bloc en attente depuis plus de `retard_max_s` n'est pas transcrit du tout ;
 s'il contient de la parole, il part comme un brouillon abandonné. Désactivé par défaut : son
 seuil relève de D5 et doit être fixé par la mesure.
@@ -56,6 +60,7 @@ from common.contrat import Descripteur, SegmentTexte, SousTitres
 from common.fichiers import ecrire_json, sha256
 from common.ids import EventId
 from common.timeutil import utc_now
+from edge.politique import flux_deporte
 
 log = logging.getLogger("edge.transcripteur")
 
@@ -348,10 +353,10 @@ class Transcripteur:
         instant = datetime.fromisoformat(produit.replace("Z", "+00:00"))
         return time.time() - instant.timestamp()
 
-    def _sauter(self, wav: Path, retard_s: float) -> Resultat:
-        """Garde-fou : pas de Whisper ; seule la VAD dit s'il faut transcrire au Cloud."""
+    def _sauter(self, wav: Path, retard_s: float, abandon: str = "retard") -> Resultat:
+        """Garde-fou ou déport : pas de Whisper ; seule la VAD dit s'il faut transcrire au Cloud."""
         parole = parole_s(lire_wav(wav))
-        diagnostic = {"parole_s": parole, "abandon": "retard", "retard_s": round(retard_s, 1)}
+        diagnostic = {"parole_s": parole, "abandon": abandon, "retard_s": round(retard_s, 1)}
         if not parole:
             return Resultat(voix=False, diagnostic=diagnostic)
         return Resultat(voix=True, abandonne=True, diagnostic=diagnostic)
@@ -376,6 +381,8 @@ class Transcripteur:
         retard_s = self._retard_s(audio.produit)
         if self.cfg.retard_max_s is not None and retard_s > self.cfg.retard_max_s:
             resultat = self._sauter(wav, retard_s)
+        elif flux_deporte(self.cfg.racine, audio.video):
+            resultat = self._sauter(wav, retard_s, "deport")
         else:
             def abandonner() -> bool:
                 return (time.perf_counter() - debut > self.cfg.budget_s

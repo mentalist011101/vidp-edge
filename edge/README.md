@@ -223,7 +223,7 @@ Tests : `pytest tests/test_paliers.py` (avec ffmpeg : réencodage réel, et crit
 | Edge | Lien | Décision | Effet aujourd'hui |
 |---|---|---|---|
 | à l'aise | bon ou mauvais | `edge` | tout sur l'Edge ; si le lien est mauvais, les paliers (S2-3) s'en chargent |
-| débordé | bon | `deport` | **décidé et publié, pas appliqué** : envoyer les blocs bruts au Cloud attend S3-1 |
+| débordé | bon | `deport` | le transcripteur ne lance plus Whisper pour ce flux (#132) ; le Cloud transcrit ses blocs depuis l'audio Opus. **Seulement si `EDGE_AUDIO_OPUS=true`** ; sinon décidé et publié, sans effet |
 | débordé | mauvais | `degrade` | paliers, retard assumé (limite déclarée) |
 
 Signaux, tous lus sur place (D5 : on ne sonde pas le lien) :
@@ -231,9 +231,11 @@ Signaux, tous lus sur place (D5 : on ne sonde pas le lien) :
 - **retard de traitement** : âge du plus ancien bloc audio qui attend le transcripteur dans `a-transcrire/` ;
 - **confiance de Whisper** : `logprob` moyen des 4 derniers blocs transcrits de la vidéo en cours ; un bloc est « douteux » sous −1 (seuil de rejet par défaut de faster-whisper). Il est signalé sans action : le Cloud retranscrit déjà tous les blocs (D7 révisé).
 
+**Déport** (#132) : pour un flux déporté, le transcripteur ne lance pas Whisper. Il lit la décision dans `politique.json` à chaque bloc. La VAD seule dit si le bloc contient de la parole ; s'il en contient, il part comme un brouillon abandonné (`voix` = true, aucun segment), comme avec le budget de D7, et le Cloud le transcrit à partir de son audio Opus. Le retard du flux redescend donc vite, et la politique le rend à l'Edge après la durée minimale. Sans audio Opus (`EDGE_AUDIO_OPUS=false`), le Cloud n'aurait rien à transcrire : la décision `deport` reste publiée, avec `applique` = false, et Whisper continue.
+
 **Stabilité** : deux seuils par signal (hystérésis), et une décision tient au moins `EDGE_POLITIQUE_DUREE_MIN_S`.
 
-**Visibilité** : chaque changement est journalisé (`décision de politique`, avec la raison, l'action et les signaux), et l'état de chaque flux est écrit dans `politique.json` à la racine du volume (décision, action, raison, nombre de changements, signaux, `maj` en UTC).
+**Visibilité** : chaque changement est journalisé (`décision de politique`, avec la raison, l'action et les signaux), et l'état de chaque flux est écrit dans `politique.json` à la racine du volume (décision, `applique`, action, raison, nombre de changements, signaux, `maj` en UTC).
 
 Les seuils sont des valeurs de départ, à fixer par la mesure (D5, S6).
 
