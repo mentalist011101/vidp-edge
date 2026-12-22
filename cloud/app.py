@@ -56,7 +56,8 @@ def compter_refus(request: Request, code: str) -> None:
 def create_app(settings: CloudSettings) -> FastAPI:
     ctx = Contexte(reserve=None, stockage=Stockage(settings.media_dir),
                    max_segment_octets=settings.max_segment_octets,
-                   depot=DepotTravail(settings.travail_dir))
+                   depot=DepotTravail(settings.travail_dir),
+                   avance_substitution=settings.hls_avance_substitution)
 
     @asynccontextmanager
     async def cycle_de_vie(_: FastAPI) -> AsyncIterator[None]:

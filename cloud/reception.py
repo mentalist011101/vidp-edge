@@ -34,7 +34,19 @@ from psycopg_pool import ConnectionPool
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.concurrency import run_in_threadpool
 
-from cloud.hls import SegmentHls, VarianteHls, debit_crete, liste_maitresse, liste_variante
+from cloud.hls import (
+    LISTE_COMPLETE,
+    PRINCIPALE,
+    REPLI,
+    SegmentHls,
+    VarianteHls,
+    debit_crete,
+    entrees_avec_repli,
+    liste_complete_vod,
+    liste_maitresse,
+    liste_variante,
+    texte_liste,
+)
 from cloud.metriques import observer_reception
 from cloud.stockage import DepotTravail, Stockage
 from cloud.travaux import enfiler
@@ -89,6 +101,9 @@ class Contexte:
     stockage: Stockage
     max_segment_octets: int
     depot: DepotTravail
+    # Avance du 360p (en segments) à partir de laquelle un 480p en retard est remplacé par le
+    # 360p dans la liste 480p (S3-3) ; 0 : jamais.
+    avance_substitution: int = 2
 
 
 def instant(texte: str) -> datetime:
@@ -139,24 +154,64 @@ def verrouiller_video(conn: Connection, node: str, video: str) -> dict[str, Any]
     return ligne
 
 
+def lire_segments_hls(conn: Connection, video_id: int, variante: str) -> list[SegmentHls]:
+    return [
+        SegmentHls(r["numero"], r["reprise"], r["duree_s"], r["octets"])
+        for r in conn.execute(
+            "SELECT numero, reprise, duree_s, octets FROM segments"
+            " WHERE video_id = %s AND variante = %s",
+            (video_id, variante),
+        )
+    ]
+
+
+def liste_principale(conn: Connection, stockage: Stockage, node: str, video: str,
+                     ligne: dict[str, Any], segments: list[SegmentHls], avance: int) -> str:
+    """Écrit la liste 480p, 360p substitués compris (S3-3) ; renvoie le nom de la liste à
+    mettre dans la liste maîtresse : `complet.m3u8` si tout le 480p est arrivé après une
+    substitution, sinon `index.m3u8`."""
+    deja = {r["numero"] for r in conn.execute(
+        "SELECT numero FROM substitutions WHERE video_id = %s", (ligne["id"],))}
+    repli = lire_segments_hls(conn, ligne["id"], REPLI)
+    entrees, nouveaux = entrees_avec_repli(segments, repli, deja_substitues=deja, avance=avance)
+    maintenant = datetime.now(UTC)
+    for numero in nouveaux:
+        conn.execute(
+            "INSERT INTO substitutions (video_id, numero, publie) VALUES (%s, %s, %s)",
+            (ligne["id"], numero, maintenant),
+        )
+        log.info("substitution", extra={**EventId(node, video, numero, PRINCIPALE).log_fields(),
+                                        "remplace_par": REPLI})
+    fin = ligne["fin_dernier_segment"]
+    stockage.ecrire_liste_variante(node, video, PRINCIPALE, texte_liste(
+        entrees, nominale_s=ligne["segment_s"], dernier_segment=fin))
+    if not (deja or nouveaux):
+        return "index.m3u8"
+    complet = liste_complete_vod(segments, nominale_s=ligne["segment_s"], dernier_segment=fin)
+    if complet is None:
+        return "index.m3u8"
+    stockage.ecrire_liste_variante(node, video, PRINCIPALE, complet, nom=LISTE_COMPLETE)
+    return LISTE_COMPLETE
+
+
 def ecrire_listes(conn: Connection, stockage: Stockage, node: str, video: str,
-                  ligne: dict[str, Any]) -> None:
-    """Réécrit la liste de chaque variante et la liste maîtresse depuis la base."""
+                  ligne: dict[str, Any], avance: int = 2) -> None:
+    """Réécrit la liste de chaque variante et la liste maîtresse depuis la base.
+
+    La liste 480p emprunte le 360p là où le 480p est en retard, si la vidéo déclare les deux
+    variantes (S0-3, S3-3)."""
     variantes = []
     for variante in ligne["variantes"]:
-        segments = [
-            SegmentHls(r["numero"], r["reprise"], r["duree_s"], r["octets"])
-            for r in conn.execute(
-                "SELECT numero, reprise, duree_s, octets FROM segments"
-                " WHERE video_id = %s AND variante = %s",
-                (ligne["id"], variante),
-            )
-        ]
-        texte = liste_variante(segments, nominale_s=ligne["segment_s"],
-                               dernier_segment=ligne["fin_dernier_segment"])
-        stockage.ecrire_liste_variante(node, video, variante, texte)
+        segments = lire_segments_hls(conn, ligne["id"], variante)
+        nom = "index.m3u8"
+        if variante == PRINCIPALE and REPLI in ligne["variantes"]:
+            nom = liste_principale(conn, stockage, node, video, ligne, segments, avance)
+        else:
+            texte = liste_variante(segments, nominale_s=ligne["segment_s"],
+                                   dernier_segment=ligne["fin_dernier_segment"])
+            stockage.ecrire_liste_variante(node, video, variante, texte)
         debit = debit_crete(segments) or DEBIT_NOMINAL[variante]
-        variantes.append(VarianteHls(variante, debit))
+        variantes.append(VarianteHls(variante, debit, nom))
     stockage.ecrire_liste_maitresse(node, video, liste_maitresse(variantes))
 
 
@@ -184,7 +239,7 @@ def recevoir_video(ctx: Contexte, node: str, video: str, meta: VideoMeta) -> JSO
                 raise conflit(event)
             return repondre(event, cree=False, genre="video")
         # Listes vides dès la création : l'adresse de la vidéo existe avant le premier segment.
-        ecrire_listes(conn, ctx.stockage, node, video, ligne)
+        ecrire_listes(conn, ctx.stockage, node, video, ligne, ctx.avance_substitution)
     return repondre(event, cree=True, genre="video", debut=meta.debut)
 
 
@@ -202,7 +257,8 @@ def recevoir_segment(ctx: Contexte, node: str, video: str, variante: str, numero
             if existant != entetes.sha256:
                 raise conflit(event)
             return repondre(event, cree=False)
-        publier_segment(conn, ctx.stockage, ligne, node, video, variante, numero, corps, entetes)
+        publier_segment(conn, ctx.stockage, ligne, node, video, variante, numero, corps, entetes,
+                        avance=ctx.avance_substitution)
     return repondre(event, cree=True, produit=entetes.produit, octets=len(corps))
 
 
@@ -217,7 +273,7 @@ def sha_segment(conn: Connection, video_id: int, variante: str, numero: int) -> 
 
 def publier_segment(conn: Connection, stockage: Stockage, ligne: dict[str, Any], node: str,
                     video: str, variante: str, numero: int, corps: bytes,
-                    entetes: EntetesSegment) -> None:
+                    entetes: EntetesSegment, *, avance: int = 2) -> None:
     """Fichier, ligne de `segments`, listes HLS (F6). La vidéo doit être verrouillée
     (`verrouiller_video`) ; sert à la réception et au mode Cloud-only."""
     stockage.ecrire_segment(node, video, variante, numero, corps)
@@ -227,7 +283,7 @@ def publier_segment(conn: Connection, stockage: Stockage, ligne: dict[str, Any],
         (ligne["id"], variante, numero, entetes.reprise, entetes.debut_s, entetes.duree_s,
          len(corps), entetes.sha256, instant(entetes.produit), datetime.now(UTC)),
     )
-    ecrire_listes(conn, stockage, node, video, ligne)
+    ecrire_listes(conn, stockage, node, video, ligne, avance)
 
 
 def enfiler_traitement(conn: Connection, event: EventId, numero: int, video_id: int,
@@ -336,7 +392,7 @@ def recevoir_fin(ctx: Contexte, node: str, video: str, fin: Fin) -> JSONResponse
             (fin.dernier_segment, instant(fin.fin), datetime.now(UTC), ligne["id"]),
         )
         ligne["fin_dernier_segment"] = fin.dernier_segment
-        ecrire_listes(conn, ctx.stockage, node, video, ligne)
+        ecrire_listes(conn, ctx.stockage, node, video, ligne, ctx.avance_substitution)
         if ligne["traitement"] == "cloud":
             # Le dernier bloc audio, plus court, n'est déterminé qu'à la fin (mode Cloud-only).
             enfiler(conn, TYPE_CLOUD_ONLY, event.key(), video_id=ligne["id"],
