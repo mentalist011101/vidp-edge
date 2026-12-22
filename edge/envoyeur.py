@@ -65,6 +65,7 @@ from urllib.parse import quote, urlsplit
 from pydantic import ValidationError
 
 from common.contrat import Descripteur
+from edge import metriques
 from edge.buffer import (
     A_ENVOYER,
     DESCRIPTEUR_ABSENT,
@@ -82,6 +83,7 @@ log = logging.getLogger("edge.envoyeur")
 
 CONFIRME = frozenset({200, 201})
 REFUSE_HTTP = frozenset({409, 422})  # le Cloud ne changera pas d'avis : ne pas réessayer
+ISSUES = {201: "confirme", 200: "deja_recu", 409: "refuse", 422: "refuse"}  # métriques (#143)
 
 
 @dataclass(frozen=True)
@@ -312,6 +314,7 @@ class Envoyeur:
         self.partage = Partage(cfg.part_rattrapage, cfg.fenetre_partage_s, cfg.seuil_rattrapage_s)
         self.gestion = Gestion(self.buffer, cfg.paliers)
         self.politique = Politique(cfg.racine, cfg.politique)
+        self._mesure = float("-inf")  # instant (monotonic) des dernières jauges (S4-1)
 
     def a_envoyer(self) -> list[str]:
         """Inscrit les nouveaux descripteurs ; renvoie ceux à envoyer maintenant, dans l'ordre."""
@@ -379,12 +382,15 @@ class Envoyeur:
         """Enregistre le résultat d'un envoi ; renvoie le descripteur s'il est confirmé."""
         if isinstance(resultat, Perdu):
             self.buffer.perdre(nom, resultat.raison, resultat.erreur)
+            self._mesure = float("-inf")  # pertes changées : jauges au prochain tour
             log.error("élément perdu", extra={"event": cle_du_nom(nom),
                                               "raison": resultat.raison,
                                               "erreur": resultat.erreur})
             return None
         champs = resultat.descripteur.event_id().log_fields()
+        variante = resultat.descripteur.variante or resultat.descripteur.type
         if isinstance(resultat, Injoignable):
+            metriques.envois.labels(variante, "reseau").inc()
             self._echec_lien()
             # L'élément n'y est pour rien : il repart dès que le lien rouvre.
             self.buffer.reporter(nom, resultat.erreur, 0.0)
@@ -400,7 +406,10 @@ class Envoyeur:
         details = {**champs, "http": code, "octets": resultat.octets,
                    "duree_ms": resultat.duree_ms}
         texte = resultat.corps[:500].decode(errors="replace")
+        metriques.duree_requete.observe(resultat.duree_ms / 1000)
+        metriques.envois.labels(variante, ISSUES.get(code, "erreur_cloud")).inc()
         if code in CONFIRME:
+            self._mesurer_confirme(nom, resultat, variante)
             self.buffer.confirmer(nom)
             self._echecs_http.pop(nom, None)
             log.info("élément confirmé", extra={**details, "statut": _statut(resultat.corps)})
@@ -419,6 +428,32 @@ class Envoyeur:
                     extra={**details, "reponse": texte, "echecs": echecs,
                            "nouvel_essai_dans_s": round(delai, 2)})
         return None
+
+    def _mesurer_confirme(self, nom: str, resultat: Reponse, variante: str) -> None:
+        """Octets et séjour sur l'Edge d'un élément confirmé (S4-1, #143)."""
+        d = resultat.descripteur
+        ligne = self.buffer.ligne(nom)
+        flux = (ligne["flux"] if ligne is not None and d.type in ("segment", "audio", "original")
+                else HORS_PARTAGE)
+        metriques.octets_confirmes.labels(variante, flux).inc(resultat.octets)
+        produit = _epoque(d.produit)
+        if produit is not None:
+            metriques.sejour_edge.labels(variante).observe(max(0.0, time.time() - produit))
+
+    def mesurer(self, forcer: bool = False) -> None:
+        """Jauges du buffer, du palier et du lien (S4-1, #143), au plus une fois par période."""
+        maintenant = time.monotonic()
+        if not forcer and maintenant - self._mesure < self.cfg.paliers.periode_s:
+            return
+        self._mesure = maintenant
+        n, octets = self.buffer.backlog()
+        metriques.attente_elements.set(n)
+        metriques.attente_octets.set(octets)
+        metriques.palier.set(self.gestion.paliers.palier)
+        metriques.lien_coupe.set(1 if self.lien_coupe else 0)
+        metriques.originaux_octets.set(self.buffer.octets_originaux())
+        for raison, valeur in self.buffer.pertes().items():
+            metriques.pertes.labels(raison).set(valeur)
 
     def _echec_lien(self) -> None:
         self._echecs_lien += 1
@@ -446,6 +481,7 @@ class Envoyeur:
         while True:
             self.gestion.tour(set(en_cours.values()))
             self._politique()
+            self.mesurer()
             places = self._places(len(en_cours))
             if places:
                 for nom in self.choisir(places, tentes):

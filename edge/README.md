@@ -279,4 +279,23 @@ Image : `edge/Dockerfile` (ffmpeg de Debian inclus). Le modèle `small` de faste
 | `vidp_edge_imports_decoupes_total` | compteur | imports découpés en entier |
 | `vidp_edge_imports_pauses_total` | compteur | pauses des imports, buffer trop plein (D4) |
 
-Aucun libellé par vidéo ni par segment, pour garder un nombre de séries borné ; l'identifiant de l'événement est dans les journaux. Les compteurs repartent de zéro au redémarrage du conteneur (comportement normal de Prometheus, que `rate()` absorbe). Pas encore fait : les métriques de l'envoyeur et du buffer (palier, jauge, pertes, latences d'envoi), et les horodatages transportés avec l'événement jusqu'au Cloud (changement de contrat).
+Aucun libellé par vidéo ni par segment, pour garder un nombre de séries borné ; l'identifiant de l'événement est dans les journaux. Les compteurs repartent de zéro au redémarrage du conteneur (comportement normal de Prometheus, que `rate()` absorbe). Pas encore fait : les horodatages transportés avec l'événement jusqu'au Cloud (changement de contrat).
+
+### Partie B (#143) : envoyeur, buffer, paliers, politique, audio
+
+| Métrique | Type | Sens |
+|---|---|---|
+| `vidp_edge_envois_total{variante, issue}` | compteur | réponses aux envois : `confirme` (201), `deja_recu` (200), `refuse` (409, 422), `erreur_cloud` (autre code, nouvel essai), `reseau` (Cloud injoignable) |
+| `vidp_edge_octets_confirmes_total{variante, flux}` | compteur | octets confirmés, par part du débit : `direct`, `rattrapage` (S2-2) ; `hors_partage` pour la vidéo et les sous-titres |
+| `vidp_edge_sejour_secondes{variante}` | histogramme | **étape « attente et envoi »** : confirmation du Cloud − `produit` du descripteur ; une coupure s'y voit (seuils jusqu'à 1 h) |
+| `vidp_edge_duree_requete_secondes` | histogramme | durée d'un PUT qui a reçu une réponse |
+| `vidp_edge_attente_elements`, `vidp_edge_attente_octets` | jauges | backlog du protocole : éléments et octets en attente d'envoi (jauge des paliers) |
+| `vidp_edge_palier` | jauge | palier actif (0, 1, 2) |
+| `vidp_edge_lien_coupe` | jauge | 1 quand l'envoyeur voit le Cloud injoignable |
+| `vidp_edge_originaux_octets` | jauge | espace des morceaux de l'original |
+| `vidp_edge_pertes{raison}` | jauge | pertes cumulées par raison, **lues dans les compteurs du buffer** (S2-1) : contrairement à un compteur Prometheus, elles survivent à un redémarrage, comme la définition des pertes du protocole |
+| `vidp_edge_decision{flux, decision}` | jauge | décision de la politique (S3-2) : 1 pour la décision en cours, 0 pour les autres |
+| `vidp_edge_changements_decision_total{flux, decision}` | compteur | changements de décision |
+| `vidp_edge_blocs_opus_total{resultat}` | compteur | blocs audio encodés en Opus (`encode`) ou en échec (`echec`) |
+
+Les jauges sont mises à jour par le fil de l'envoyeur au plus une fois par période des paliers (5 s). Le libellé `flux` de la politique est le nom de la caméra : une valeur par caméra, donc un nombre de séries borné.

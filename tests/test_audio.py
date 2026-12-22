@@ -120,8 +120,16 @@ def test_wav_absent_journalise_les_autres_continuent(
     bloc_wav(tmp_path, 1, duree_s=2)
     (tmp_path / "a-transcrire" / "abime.json").write_text("{")
     e = EncodeurAudio(ConfigAudio(racine=tmp_path))
+    from prometheus_client import REGISTRY
+
+    def compte(resultat: str) -> float:  # métriques S4-1 b (#143)
+        return REGISTRY.get_sample_value("vidp_edge_blocs_opus_total",
+                                         {"resultat": resultat}) or 0.0
+
+    avant = compte("encode"), compte("echec")
     with caplog.at_level(logging.ERROR, logger="edge.audio"):
         assert e.passe() == 1
+    assert (compte("encode") - avant[0], compte("echec") - avant[1]) == (1, 1)
     assert any(r.message == "bloc audio non encodé" and r.segment == 0 for r in caplog.records)
     assert e.passe() == 0  # le bloc raté n'est pas retenté avant le redémarrage
 

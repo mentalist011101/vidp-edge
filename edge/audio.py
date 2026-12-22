@@ -33,6 +33,7 @@ from common.contrat import Descripteur
 from common.fichiers import ecrire_json, sha256
 from common.ids import EventId
 from common.timeutil import utc_now
+from edge import metriques
 
 log = logging.getLogger("edge.audio")
 
@@ -131,7 +132,9 @@ class EncodeurAudio:
             try:
                 self.encoder(wav)
                 faits += 1
+                metriques.blocs_opus.labels("encode").inc()
             except (OSError, ValueError) as erreur:
+                metriques.blocs_opus.labels("echec").inc()
                 self._en_echec.add(wav.cle)
                 log.error("bloc audio non encodé", extra={
                     **wav.event_id().log_fields(), "erreur": str(erreur)})

@@ -475,3 +475,68 @@ def test_envoi_partage_direct_et_rattrapage(tmp_path: Path) -> None:
         sous_ordre = [c.split("/")[-2:] for c, x in zip(ordre, flux, strict=True) if x == f]
         assert sous_ordre == sorted(sous_ordre, key=lambda v: (v[0], int(v[1])))
     assert marques == ["direct"] * 10 + ["rattrapage"] * 10  # flux noté dans la base
+
+
+# --- Métriques (S4-1 b, #143) ---------------------------------------------------------------
+
+
+def valeur(nom: str, **libelles: str) -> float:
+    from prometheus_client import REGISTRY
+
+    return REGISTRY.get_sample_value(nom, libelles) or 0.0
+
+
+def test_metriques_des_envois(tmp_path: Path, cloud: tuple[FauxCloud, str]) -> None:
+    """Chaque réponse est comptée par issue ; octets et séjour sur l'Edge des confirmés."""
+    etat, url = cloud
+    noms = ("confirme", "deja_recu", "erreur_cloud", "reseau")
+    avant = {i: valeur("vidp_edge_envois_total", variante="480p", issue=i) for i in noms}
+    def octets_480p() -> float:  # direct ou rattrapage selon l'âge du produit des descripteurs
+        return sum(valeur("vidp_edge_octets_confirmes_total", variante="480p", flux=f)
+                   for f in ("direct", "rattrapage"))
+
+    octets = octets_480p()
+    sejours = valeur("vidp_edge_sejour_secondes_count", variante="480p")
+    requetes = valeur("vidp_edge_duree_requete_secondes_count")
+    tous = deposer_tout(tmp_path)
+    vider(envoyeur(tmp_path, url))
+    seg480 = [d for d in tous if d.variante == "480p"]
+    pannes_480 = sum(c in (404, 503) for d in seg480 for c in etat.codes(chemin(d)))
+    assert valeur("vidp_edge_envois_total", variante="480p", issue="confirme") \
+        - avant["confirme"] == len(seg480)
+    assert valeur("vidp_edge_envois_total", variante="480p", issue="erreur_cloud") \
+        - avant["erreur_cloud"] == pannes_480 > 0
+    assert octets_480p() - octets == sum(d.octets for d in seg480)
+    assert valeur("vidp_edge_sejour_secondes_count", variante="480p") - sejours == len(seg480)
+    assert valeur("vidp_edge_duree_requete_secondes_count") - requetes == sum(
+        len(etat.codes(chemin(d))) for d in tous)
+    # Élément que le Cloud a déjà (réponse perdue avant la confirmation) : « déjà reçu ».
+    etat.panne_tous_les = 0
+    d = deposer(tmp_path, "segment", 9, "480p")
+    etat.imposes[chemin(d)] = 200
+    vider(envoyeur(tmp_path, url))
+    assert etat.codes(chemin(d)) == [200]
+    assert valeur("vidp_edge_envois_total", variante="480p", issue="deja_recu") \
+        - avant["deja_recu"] == 1
+
+
+def test_metriques_lien_coupe_et_jauges(tmp_path: Path) -> None:
+    """Cloud injoignable : envoi compté « reseau », lien coupé, backlog et pertes en jauge."""
+    reseau = valeur("vidp_edge_envois_total", variante="video", issue="reseau")
+    d = deposer(tmp_path, "video")
+    e = envoyeur(tmp_path, "http://127.0.0.1:9", lien_base_s=60.0)
+    e.passe()
+    assert valeur("vidp_edge_envois_total", variante="video", issue="reseau") - reseau == 1
+    e.mesurer(forcer=True)
+    assert valeur("vidp_edge_lien_coupe") == 1
+    assert valeur("vidp_edge_attente_elements") == 1
+    assert valeur("vidp_edge_attente_octets") == d.octets
+    assert valeur("vidp_edge_palier") == 0
+    assert valeur("vidp_edge_pertes", raison="fichier_absent") == 0
+    # Une perte (fichier disparu) apparaît dans la jauge, lue dans les compteurs du buffer.
+    seg = deposer(tmp_path, "segment", 1, "480p")
+    (tmp_path / seg.fichier).unlink()
+    e2 = envoyeur(tmp_path, "http://127.0.0.1:9")
+    e2.appliquer(seg.nom_fichier(), e2.traiter(seg.nom_fichier()))
+    e2.mesurer(forcer=True)
+    assert valeur("vidp_edge_pertes", raison="fichier_absent") == 1

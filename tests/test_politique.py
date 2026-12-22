@@ -138,6 +138,25 @@ def test_deport_applique_seulement_avec_l_audio_opus(tmp_path: Path, possible: b
     assert flux_deporte(tmp_path / "absent", VIDEO) is False
 
 
+def test_decision_et_changements_en_metriques(tmp_path: Path) -> None:
+    """S4-1 b (#143) : décision courante par flux (1 ou 0) et changements comptés."""
+    from prometheus_client import REGISTRY
+
+    def v(nom: str, flux: str, decision: str) -> float:
+        return REGISTRY.get_sample_value(nom, {"flux": flux, "decision": decision}) or 0.0
+
+    video = "cam7-20261222-090000"  # flux propre au test : le registre est partagé
+    changements = v("vidp_edge_changements_decision_total", "cam7", "deport")
+    attente_whisper(tmp_path, video, 0, T0 - 120)
+    p = Politique(tmp_path, ConfigPolitique(duree_min_s=0, periode_s=0), maintenant=0)
+    p.tour(0, 1000, 0, False, maintenant=1, maintenant_utc=T0)
+    assert [v("vidp_edge_decision", "cam7", d) for d in ("edge", "deport", "degrade")] == \
+        [0, 1, 0]
+    assert v("vidp_edge_changements_decision_total", "cam7", "deport") - changements == 1
+    p.tour(0, 1000, 0, False, maintenant=2, maintenant_utc=T0)  # même décision : pas compté
+    assert v("vidp_edge_changements_decision_total", "cam7", "deport") - changements == 1
+
+
 def test_hysteresis_et_duree_minimale(tmp_path: Path) -> None:
     p = Politique(tmp_path, RAPIDE, maintenant=0)
 
