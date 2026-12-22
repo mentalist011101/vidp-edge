@@ -48,6 +48,7 @@ from pathlib import Path
 
 from common.fichiers import ecrire_json
 from common.timeutil import utc_now
+from edge import metriques
 
 log = logging.getLogger("edge.politique")
 
@@ -246,6 +247,9 @@ class Politique:
                 **confiances.get(flux, {}),
             }
             self._decider(flux, etat, maintenant)
+        for flux, etat in self.flux.items():
+            for d in DECISIONS:
+                metriques.decision.labels(flux, d).set(1 if etat.decision == d else 0)
         self._ecrire()
         return {f: e.decision for f, e in self.flux.items()}
 
@@ -258,6 +262,7 @@ class Politique:
                   "Edge débordé, lien bon" if self.lien_bon else "Edge débordé, lien mauvais")
         etat.decision, etat.depuis, etat.raison = cible, maintenant, raison
         etat.changements += 1
+        metriques.changements_decision.labels(flux, cible).inc()
         log.warning("décision de politique", extra={
             "flux": flux, "decision": cible, "avant": avant, "raison": raison,
             "action": self.action(cible), **etat.signaux})

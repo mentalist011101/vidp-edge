@@ -1,7 +1,7 @@
 """Métriques applicatives de l'Edge (S4-1, D8), exposées sur /metrics au format Prometheus.
 
-Partie A (#129) : découpeur, transcripteur, ingestion et importeur. Les métriques de l'envoyeur
-et du buffer (palier, jauge, pertes, latences d'envoi) relèvent de leur lot.
+Partie A (#129) : découpeur, transcripteur, ingestion et importeur.
+Partie B (#143) : envoyeur, buffer, paliers, politique et audio Opus (section en fin de fichier).
 
 Les blocs tournent dans le même processus que l'API (edge/blocs.py) : un seul registre, celui
 de prometheus_client par défaut. Les durées sont en secondes ; un histogramme donne le nombre
@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from prometheus_client import Counter, Histogram
+from prometheus_client import Counter, Gauge, Histogram
 
 # Seuils des histogrammes : autour des grandeurs du contrat (segment de 6 s, bloc de 30 s,
 # budget de 15 s de D7), sans prétention de mesure.
@@ -48,6 +48,49 @@ imports = Counter(
 imports_decoupes = Counter("vidp_edge_imports_decoupes", "Fichiers importés découpés en entier")
 imports_pauses = Counter(
     "vidp_edge_imports_pauses", "Pauses des imports, buffer trop plein (D4 : lecture ralentie)")
+
+
+# --- Partie B (#143) : envoyeur, buffer, paliers, politique, audio ----------------------------
+# Étape « attente et envoi » d'un élément sur l'Edge : de sa production (`produit` du
+# descripteur) à la confirmation du Cloud. Coupure comprise : les seuils vont jusqu'à 1 h.
+_SEJOUR_S = (1, 2, 5, 10, 20, 30, 60, 120, 300, 600, 1800, 3600)
+_REQUETE_S = (0.01, 0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10)
+
+envois = Counter(
+    "vidp_edge_envois",
+    "Réponses aux envois par variante : confirme (201), deja_recu (200), refuse (409, 422), "
+    "erreur_cloud (autre code, nouvel essai), reseau (Cloud injoignable)", ["variante", "issue"])
+octets_confirmes = Counter(
+    "vidp_edge_octets_confirmes", "Octets confirmés par le Cloud, par variante et par part du "
+    "débit (direct, rattrapage ; hors_partage pour la vidéo et les sous-titres)",
+    ["variante", "flux"])
+sejour_edge = Histogram(
+    "vidp_edge_sejour_secondes",
+    "Confirmation du Cloud − production sur l'Edge (attente dans le buffer et envoi)",
+    ["variante"], buckets=_SEJOUR_S)
+duree_requete = Histogram(
+    "vidp_edge_duree_requete_secondes", "Durée d'un PUT vers le Cloud qui a reçu une réponse",
+    buckets=_REQUETE_S)
+attente_elements = Gauge(
+    "vidp_edge_attente_elements", "Éléments en attente d'envoi (backlog du protocole)")
+attente_octets = Gauge(
+    "vidp_edge_attente_octets", "Octets en attente d'envoi (jauge des paliers, S2-3)")
+palier = Gauge("vidp_edge_palier", "Palier de dégradation actif (0, 1 ou 2 ; S2-3)")
+lien_coupe = Gauge("vidp_edge_lien_coupe", "1 si l'envoyeur voit le Cloud injoignable")
+originaux_octets = Gauge(
+    "vidp_edge_originaux_octets", "Espace occupé par les morceaux de l'original (S2-3)")
+pertes = Gauge(
+    "vidp_edge_pertes", "Pertes cumulées par raison, lues dans les compteurs du buffer (S2-1) : "
+    "elles survivent à un redémarrage", ["raison"])
+decision = Gauge(
+    "vidp_edge_decision", "Décision de la politique par flux (S3-2) : 1 pour la décision en "
+    "cours, 0 pour les autres", ["flux", "decision"])
+changements_decision = Counter(
+    "vidp_edge_changements_decision", "Changements de décision de la politique, par flux et par "
+    "nouvelle décision", ["flux", "decision"])
+blocs_opus = Counter(
+    "vidp_edge_blocs_opus", "Blocs audio encodés en Opus (encode) ou en échec (echec)",
+    ["resultat"])
 
 
 def instant(horodatage: str) -> float:
