@@ -19,6 +19,9 @@ scrape_configs:
   - job_name: cadvisor
     static_configs:
       - targets: ["cadvisor:8080"]
+  - job_name: ebpf   # octets par destination, retransmissions, aller-retour (S4-2 b)
+    static_configs:
+      - targets: ["ebpf-exporter:9435"]
 
 remote_write:
   - url: http://prometheus:9090/api/v1/write
