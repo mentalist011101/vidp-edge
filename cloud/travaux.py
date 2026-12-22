@@ -44,6 +44,8 @@ class Travail:
     max_tentatives: int
     echeance: datetime
     worker: str
+    # Temps passé disponible dans la file avant cette prise (métrique d'attente, D8).
+    attente_s: float = 0.0
 
 
 def enfiler(conn: Connection, type_: str, cle: str, *, donnees: dict[str, Any] | None = None,
@@ -71,7 +73,8 @@ UPDATE travaux t
            FOR UPDATE SKIP LOCKED) choisi
  WHERE t.id = choisi.id
 RETURNING t.id, t.type, t.cle, t.video_id, t.donnees, t.tentatives, t.max_tentatives,
-          t.echeance, t.worker
+          t.echeance, t.worker,
+          greatest(extract(epoch FROM t.pris - t.disponible), 0)::float8 AS attente_s
 """
 
 
@@ -152,7 +155,7 @@ def attente_apres_echec(tentatives: int, *, base_s: float = 30.0,
 
 
 def compter(conn: Connection) -> dict[tuple[str, str], int]:
-    """Nombre de travaux par (type, état), pour les journaux et plus tard les métriques (S4)."""
+    """Nombre de travaux par (type, état), pour les journaux et les métriques (D8)."""
     lignes = conn.execute(
         "SELECT type, etat, count(*) AS n FROM travaux GROUP BY type, etat"
     ).fetchall()

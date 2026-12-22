@@ -26,6 +26,7 @@ from psycopg_pool import ConnectionPool
 
 from cloud.app import database_ready
 from cloud.db import migrer_avec_attente, ouvrir_reserve
+from cloud.metriques import ATTENTE, DUREE, metriques_router
 from cloud.settings import CloudSettings
 from cloud.travaux import (
     Travail,
@@ -101,6 +102,7 @@ class Worker:
         if travail is None:
             return False
         log.info("travail pris", extra=_ident(travail))
+        ATTENTE.labels(travail.type).observe(travail.attente_s)
         debut = time.monotonic()
         try:
             resultat = self.traitements[travail.type](travail)
@@ -109,12 +111,15 @@ class Worker:
                                           plafond_s=self.reprise_plafond_s)
             with self.reserve.connection() as conn:
                 etat = echouer(conn, travail, f"{type(exc).__name__}: {exc}", attente_s=attente)
+            DUREE.labels(travail.type, "echec").observe(time.monotonic() - debut)
             log.warning("travail échoué", exc_info=True, extra={
                 **_ident(travail), "etat": etat, "attente_s": attente,
                 "duree_s": round(time.monotonic() - debut, 3)})
             return True
         with self.reserve.connection() as conn:
             accepte = terminer(conn, travail, resultat)
+        DUREE.labels(travail.type, "fait" if accepte else "ignore").observe(
+            time.monotonic() - debut)
         if accepte:
             log.info("travail fait", extra={
                 **_ident(travail), "duree_s": round(time.monotonic() - debut, 3)})
@@ -151,6 +156,7 @@ def choisir_traitements(types: str, connus: Mapping[str, T]) -> dict[str, T]:
 def create_health_app(settings: CloudSettings) -> FastAPI:
     app = FastAPI(title="VidP-Edge — worker Cloud", docs_url=None, redoc_url=None)
     app.include_router(health_router(lambda: database_ready(settings)))
+    app.include_router(metriques_router())  # durées des traitements de ce worker (D8)
     return app
 
 

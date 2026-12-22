@@ -19,6 +19,7 @@ edge = [
 cloud = [
     "psycopg[binary,pool]>=3.2",
     "faster-whisper>=1.1",  # retranscription au Cloud (D7 révisé, S3-1) : large-v3-turbo, int8
+    "prometheus-client>=0.21",  # métriques de l'API et du worker (D8, S4-1)
 ]
 
 # Outils de développement : installés en local et en CI, jamais dans les images.

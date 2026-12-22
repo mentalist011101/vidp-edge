@@ -1143,6 +1143,7 @@ dependencies = [
 [package.optional-dependencies]
 cloud = [
     { name = "faster-whisper" },
+    { name = "prometheus-client" },
     { name = "psycopg", extra = ["binary", "pool"] },
 ]
 edge = [
@@ -1162,6 +1163,7 @@ requires-dist = [
     { name = "fastapi", specifier = ">=0.115" },
     { name = "faster-whisper", marker = "extra == 'cloud'", specifier = ">=1.1" },
     { name = "faster-whisper", marker = "extra == 'edge'", specifier = ">=1.1" },
+    { name = "prometheus-client", marker = "extra == 'cloud'", specifier = ">=0.21" },
     { name = "prometheus-client", marker = "extra == 'edge'", specifier = ">=0.20" },
     { name = "psycopg", extras = ["binary", "pool"], marker = "extra == 'cloud'", specifier = ">=3.2" },
     { name = "pydantic-settings", specifier = ">=2.6" },

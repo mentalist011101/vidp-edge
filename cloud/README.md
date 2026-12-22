@@ -13,6 +13,7 @@ Décisions : D3, D5, D9, D11 ; contrat : [`docs/INTERFACES.md`](../docs/INTERFAC
 | `reception.py` | F4 : `PUT` idempotents (vidéo, segments, sous-titres, fin, blocs audio Opus, morceaux de l'original), codes du contrat ; met en file le travail d'un élément reçu pour traitement |
 | `hls.py` | F6 : listes par variante (EVENT, suite continue, discontinuités, fin) et liste maîtresse |
 | `stockage.py` | Couche d'accès aux fichiers : `<media>/<node>/<video>/…` (publié) et volume de travail (`DepotTravail`, jamais servi), écritures atomiques |
+| `metriques.py` | Métriques Prometheus (D8, S4-1) : réception, file de travaux, durées des traitements ; `GET /metrics` |
 | `travaux.py` | File de travaux dans PostgreSQL : `FOR UPDATE SKIP LOCKED`, durée limite, reprise après échec |
 | `worker.py` | Worker (`python -m cloud.worker`) : vide la file, à part de l'API ; `/healthz`, `/readyz` |
 | `cloud_only.py` | Traitement `cloud-only` : transcode chaque morceau de l'original en 360p et 480p, prépare les blocs audio de 30 s comme sur l'Edge |
@@ -39,6 +40,21 @@ Décisions : D3, D5, D9, D11 ; contrat : [`docs/INTERFACES.md`](../docs/INTERFAC
 | `CLOUD_WHISPER_MODELE` | `large-v3-turbo` | Modèle de la retranscription (S0-1 ter ; pire cas : débat #58) |
 | `CLOUD_WHISPER_DOSSIER` | `/opt/whisper` | Modèles inclus dans l'image worker (`<dossier>/<modèle>/model.bin`) |
 | `CLOUD_WHISPER_THREADS` / `_FAISCEAU` | `0` / `5` | Fils de calcul (0 : choix de CTranslate2) ; taille du faisceau (D7) |
+
+## Métriques (D8, S4-1)
+
+`GET /metrics` sur l'API (port 8000) et sur le port de santé de chaque worker, au format de Prometheus. Une mesure par étape du parcours d'un élément au Cloud :
+
+| Métrique | Type | Étiquettes | Ce qu'elle mesure | Exposée par |
+|---|---|---|---|---|
+| `vidp_cloud_recus_total` | compteur | `variante`, `issue` | Envois reçus (F4) : `cree`, `deja_recu`, ou le code d'erreur du contrat (`conflit`, `video_inconnue`, `invalide`…) | API |
+| `vidp_cloud_octets_recus_total` | compteur | `variante` | Octets acceptés (première réception) | API |
+| `vidp_cloud_reception_delai_secondes` | histogramme | `variante` | `produit` (horloge de l'Edge) → réception (horloge du Cloud) ; dépend de la synchronisation des horloges | API |
+| `vidp_cloud_travaux` | jauge | `type`, `etat` | Travaux dans la file, lus dans PostgreSQL à chaque collecte (visibles même sans worker) | API |
+| `vidp_cloud_travail_attente_secondes` | histogramme | `type` | Disponible dans la file → pris par un worker | worker |
+| `vidp_cloud_travail_duree_secondes` | histogramme | `type`, `issue` | Pris → fini (`fait`, `echec`, `ignore`) | worker |
+
+`variante` vaut `360p`, `480p`, `original`, `opus`, `st`, `video` ou `fin`. La réception et la mise en file se font dans la même transaction : aucune durée entre les deux. La collecte par Prometheus (mode agent, Grafana) relève de S4-2 et S4-5.
 
 ## Base de données
 

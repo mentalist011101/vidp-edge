@@ -35,6 +35,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from starlette.concurrency import run_in_threadpool
 
 from cloud.hls import SegmentHls, VarianteHls, debit_crete, liste_maitresse, liste_variante
+from cloud.metriques import observer_reception
 from cloud.stockage import DepotTravail, Stockage
 from cloud.travaux import enfiler
 from common.contrat import HORODATAGE, IDENT, SousTitres, VideoMeta
@@ -102,8 +103,14 @@ def empreinte_json(modele: BaseModel) -> str:
     return hashlib.sha256(texte.encode()).hexdigest()
 
 
-def repondre(event: EventId, cree: bool, **journal: Any) -> JSONResponse:
+def repondre(event: EventId, cree: bool, *, genre: str | None = None,
+             **journal: Any) -> JSONResponse:
+    """Réponse 201 ou 200 du contrat ; journal et métriques (D8). `genre` : variante des
+    métriques pour un envoi dont la clé n'en a pas (`video`, `fin`)."""
     statut = "cree" if cree else "deja_recu"
+    produit = journal.get("produit")
+    observer_reception(event.variante or genre or "autre", statut, octets=journal.get("octets"),
+                       produit=instant(produit) if produit else None, recu=datetime.now(UTC))
     log.info("reçu" if cree else "déjà reçu",
              extra={**event.log_fields(), "statut": statut, **journal})
     return JSONResponse({"cle": event.key(), "statut": statut}, status_code=201 if cree else 200)
@@ -175,10 +182,10 @@ def recevoir_video(ctx: Contexte, node: str, video: str, meta: VideoMeta) -> JSO
             ).fetchone()
             if existante["empreinte"] != empreinte:
                 raise conflit(event)
-            return repondre(event, cree=False)
+            return repondre(event, cree=False, genre="video")
         # Listes vides dès la création : l'adresse de la vidéo existe avant le premier segment.
         ecrire_listes(conn, ctx.stockage, node, video, ligne)
-    return repondre(event, cree=True, debut=meta.debut)
+    return repondre(event, cree=True, genre="video", debut=meta.debut)
 
 
 def recevoir_segment(ctx: Contexte, node: str, video: str, variante: str, numero: int,
@@ -322,7 +329,7 @@ def recevoir_fin(ctx: Contexte, node: str, video: str, fin: Fin) -> JSONResponse
                 fin.dernier_segment, instant(fin.fin)
             ):
                 raise conflit(event)
-            return repondre(event, cree=False)
+            return repondre(event, cree=False, genre="fin")
         conn.execute(
             "UPDATE videos SET fin_dernier_segment = %s, fin_produit = %s, fin_recu = %s"
             " WHERE id = %s",
@@ -334,7 +341,7 @@ def recevoir_fin(ctx: Contexte, node: str, video: str, fin: Fin) -> JSONResponse
             # Le dernier bloc audio, plus court, n'est déterminé qu'à la fin (mode Cloud-only).
             enfiler(conn, TYPE_CLOUD_ONLY, event.key(), video_id=ligne["id"],
                     donnees={"node": node, "video": video, "fin": True})
-    return repondre(event, cree=True, fin=fin.fin, dernier_segment=fin.dernier_segment)
+    return repondre(event, cree=True, genre="fin", fin=fin.fin, dernier_segment=fin.dernier_segment)
 
 
 async def lire_corps(request: Request, maximum: int) -> bytes:
