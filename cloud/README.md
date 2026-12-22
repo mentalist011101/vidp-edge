@@ -107,13 +107,13 @@ uv run python -m cloud.verifier_droits    # projet Compose « vidp-edge » par d
 
 La CI « Droits des conteneurs du Cloud » (`.github/workflows/droits-cloud.yml`) fait la même chose sur chaque PR qui touche les images ou le Compose. Elle charge aussi le modèle dans le worker durci et écrit le tableau dans le résumé de l'exécution. Un contrôle statique (`tests/cloud/test_cloud_verifier_droits.py`) échoue si un service du Cloud perd son durcissement dans `docker-compose.dev.yml`.
 
-Résultat :
+Résultat de la CI du 2026-12-22 sur la PR #139 ([exécution 51078955800](https://github.com/mentalist011101/vidp-edge/actions/runs/51078955800)), images construites depuis le dépôt et modèle chargé dans le worker durci :
 
 | Service | uid (utilisateur) | Racine en lecture seule | Capacités | no-new-privileges | Processus max | En écriture | Résultat |
 |---|---|---|---|---|---|---|---|
 | `postgres` | 70 (postgres) | oui | aucune | oui | 256 | `/var/lib/postgresql/data`, `/tmp (tmpfs)`, `/var/run/postgresql (tmpfs)` | conforme |
-
-(`postgres` mesuré localement le 2026-12-22 ; l'API et le worker seront ajoutés depuis le résultat de la CI.)
+| `cloud` | 10001 (10001) | oui | aucune | oui | 256 | `/data/media`, `/data/travail`, `/tmp (tmpfs)` | conforme |
+| `cloud-worker` | 10001 (10001) | oui | aucune | oui | 256 | `/data/media`, `/data/travail`, `/tmp (tmpfs)` | conforme |
 
 ## Tests
 
