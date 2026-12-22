@@ -1,10 +1,11 @@
-"""Application HTTP de l'Edge : pour l'instant, seulement les points de santé."""
+"""Application HTTP de l'Edge : points de santé et métriques (/metrics)."""
 
 from __future__ import annotations
 
 import os
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Response
+from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 
 from common.health import Readiness, health_router
 from edge.settings import EdgeSettings
@@ -23,4 +24,9 @@ def buffer_ready(settings: EdgeSettings) -> Readiness:
 def create_app(settings: EdgeSettings) -> FastAPI:
     app = FastAPI(title="VidP-Edge — Edge", docs_url=None, redoc_url=None)
     app.include_router(health_router(lambda: buffer_ready(settings)))
+
+    @app.get("/metrics", include_in_schema=False)
+    def metrics() -> Response:
+        """Métriques au format texte de Prometheus (S4-1, edge/metriques.py)."""
+        return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)
     return app

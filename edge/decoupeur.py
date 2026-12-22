@@ -44,6 +44,7 @@ from common.contrat import IDENT, Descripteur, EtatDecoupeur, Reprise, VideoMeta
 from common.fichiers import ecrire_json, sha256
 from common.ids import EventId
 from common.timeutil import format_utc, utc_now
+from edge import metriques
 from edge.buffer import nouvelles_videos_refusees
 
 log = logging.getLogger("edge.decoupeur")
@@ -345,13 +346,20 @@ class Decoupeur:
             return numero, False
         if not fichier.exists():  # déjà traité et supprimé par le buffer (D4), descripteur compris
             return numero, False
+        produit = utc_now()
         self._deposer(Descripteur(
             type=type_, cle=cle, node=self.cfg.node, video=self.video.video, numero=numero,
             variante=variante, reprise=reprise.reprise,
             fichier=fichier.relative_to(self.cfg.racine).as_posix(),
             octets=fichier.stat().st_size, sha256=sha256(fichier),
-            debut_s=round(debut_s, 3), duree_s=round(duree_s, 3), produit=utc_now(),
+            debut_s=round(debut_s, 3), duree_s=round(duree_s, 3), produit=produit,
         ), file)
+        metriques.elements_publies.labels(type_, variante, self.video.mode).inc()
+        if type_ == "segment" and self.video.mode == "direct":
+            # Fin des images du segment, à l'horloge de la vidéo (debut + decalage des reprises).
+            fin = metriques.instant(self.video.debut) + debut_s + duree_s
+            metriques.retard_publication.labels(variante).observe(
+                max(0.0, metriques.instant(produit) - fin))
         return numero, True
 
     def scruter(self, reprise: Reprise) -> int:
@@ -453,6 +461,7 @@ class Decoupeur:
         for ancienne in self.etat.reprises:  # éléments terminés juste avant un arrêt brutal
             self.scruter(ancienne)
         reprise = self._nouvelle_reprise()
+        metriques.reprises_ffmpeg.labels(self.video.mode).inc()
         # Dossier de l'original, créé à chaque reprise : une vidéo commencée avant la 4e sortie
         # (état repris après une mise à jour) ne l'a pas encore.
         (self.dossier / "original").mkdir(exist_ok=True)
