@@ -1,0 +1,21 @@
+{
+  "passage": 2,
+  "etat_retranscription": "complete",
+  "cpu_hote": "AMD EPYC 7763 64-Core Processor",
+  "noyau": "7.0.0-1020-azure",
+  "commit": "ef145dec3d8cfeba8815f467718fcd2712e3f944",
+  "versions": {
+    "k3d": "k3d version v5.8.3\nk3s version v1.31.5-k3s1 (default)",
+    "docker": "28.0.4",
+    "kubectl": "Client Version: v1.37.3\nKustomize Version: v5.8.1"
+  },
+  "images": {
+    "vidp-s3-0-cloud:mesure": "sha256:b458dd46535adc2fc56cb0dd2fcaa3359b0dec7c0b61bd6e81c174c4c255b57c",
+    "vidp-s3-0-retranscription:mesure": "sha256:8986dcd221aa30b4dec90e27d30a56e56d617fd3818843c3bc658dc25866787f",
+    "postgres:17.12-alpine": "sha256:14ade0acda6af2a51c3d6710bc2b8a16f12e58eb147907ec754ae7c332cb8178",
+    "nginx:1.27-alpine": "sha256:6769dc3a703c719c1d2756bda113659be28ae16cf0da58dd5fd823d6b9a050ea"
+  },
+  "k3s_image": "rancher/k3s:v1.35.11-k3s1",
+  "limite_memoire": "4g",
+  "cpus": 2
+}

@@ -1,0 +1,136 @@
+NAMESPACE     LAST SEEN   TYPE      REASON                           OBJECT                                         MESSAGE
+kube-system   10m         Normal    Scheduled                        pod/helm-install-traefik-crd-ctpr2             Successfully assigned kube-system/helm-install-traefik-crd-ctpr2 to k3d-s3-0-server-0
+vidp          9m36s       Normal    Scheduled                        pod/nginx-68bbfd7c44-rq5pz                     Successfully assigned vidp/nginx-68bbfd7c44-rq5pz to k3d-s3-0-server-0
+kube-system   10m         Normal    Scheduled                        pod/coredns-5cb5d68b4b-qctpk                   Successfully assigned kube-system/coredns-5cb5d68b4b-qctpk to k3d-s3-0-server-0
+vidp          3m30s       Normal    Scheduled                        pod/retranscription-7vhh8                      Successfully assigned vidp/retranscription-7vhh8 to k3d-s3-0-server-0
+vidp          9m38s       Normal    Scheduled                        pod/postgres-7b684f6b48-wltxt                  Successfully assigned vidp/postgres-7b684f6b48-wltxt to k3d-s3-0-server-0
+kube-system   10m         Normal    Scheduled                        pod/metrics-server-64559d4cb6-v5k46            Successfully assigned kube-system/metrics-server-64559d4cb6-v5k46 to k3d-s3-0-server-0
+kube-system   10m         Normal    Scheduled                        pod/helm-install-traefik-84gqm                 Successfully assigned kube-system/helm-install-traefik-84gqm to k3d-s3-0-server-0
+vidp          9m36s       Normal    Scheduled                        pod/cloud-65d96d66c6-crvzn                     Successfully assigned vidp/cloud-65d96d66c6-crvzn to k3d-s3-0-server-0
+default       10m         Normal    Starting                         node/k3d-s3-0-server-0                         
+kube-system   10m         Normal    Scheduled                        pod/local-path-provisioner-68868f474b-cgzvb    Successfully assigned kube-system/local-path-provisioner-68868f474b-cgzvb to k3d-s3-0-server-0
+kube-system   10m         Normal    Scheduled                        pod/svclb-traefik-04cb14b5-vd58b               Successfully assigned kube-system/svclb-traefik-04cb14b5-vd58b to k3d-s3-0-server-0
+kube-system   10m         Normal    Scheduled                        pod/traefik-6d644869b7-pccgx                   Successfully assigned kube-system/traefik-6d644869b7-pccgx to k3d-s3-0-server-0
+default       10m         Normal    CertificateExpirationOK          node/k3d-s3-0-server-0                         Node and Certificate Authority certificates managed by k3s are OK
+default       10m         Normal    Starting                         node/k3d-s3-0-server-0                         Starting kubelet.
+default       10m         Normal    NodeReady                        node/k3d-s3-0-server-0                         Node k3d-s3-0-server-0 status is now: NodeReady
+default       10m         Normal    NodeAllocatableEnforced          node/k3d-s3-0-server-0                         Updated Node Allocatable limit across pods
+default       10m         Normal    NodeHasSufficientPID             node/k3d-s3-0-server-0                         Node k3d-s3-0-server-0 status is now: NodeHasSufficientPID
+default       10m         Normal    NodeHasNoDiskPressure            node/k3d-s3-0-server-0                         Node k3d-s3-0-server-0 status is now: NodeHasNoDiskPressure
+default       10m         Normal    NodeHasSufficientMemory          node/k3d-s3-0-server-0                         Node k3d-s3-0-server-0 status is now: NodeHasSufficientMemory
+default       10m         Warning   InvalidDiskCapacity              node/k3d-s3-0-server-0                         invalid capacity 0 on image filesystem
+default       10m         Normal    NodePasswordValidationComplete   node/k3d-s3-0-server-0                         Deferred node password secret validation complete
+kube-system   10m         Normal    AppliedManifest                  addon/local-storage                            Applied manifest at "/var/lib/rancher/k3s/server/manifests/local-storage.yaml"
+kube-system   10m         Normal    AppliedManifest                  addon/coredns                                  Applied manifest at "/var/lib/rancher/k3s/server/manifests/coredns.yaml"
+kube-system   10m         Normal    ApplyingManifest                 addon/aggregated-metrics-reader                Applying manifest at "/var/lib/rancher/k3s/server/manifests/metrics-server/aggregated-metrics-reader.yaml"
+kube-system   10m         Normal    ApplyingManifest                 addon/local-storage                            Applying manifest at "/var/lib/rancher/k3s/server/manifests/local-storage.yaml"
+kube-system   10m         Normal    ApplyingManifest                 addon/ccm                                      Applying manifest at "/var/lib/rancher/k3s/server/manifests/ccm.yaml"
+kube-system   10m         Normal    AppliedManifest                  addon/ccm                                      Applied manifest at "/var/lib/rancher/k3s/server/manifests/ccm.yaml"
+kube-system   10m         Normal    ApplyingManifest                 addon/coredns                                  Applying manifest at "/var/lib/rancher/k3s/server/manifests/coredns.yaml"
+kube-system   10m         Normal    AppliedManifest                  addon/aggregated-metrics-reader                Applied manifest at "/var/lib/rancher/k3s/server/manifests/metrics-server/aggregated-metrics-reader.yaml"
+default       10m         Normal    RegisteredNode                   node/k3d-s3-0-server-0                         Node k3d-s3-0-server-0 event: Registered Node k3d-s3-0-server-0 in Controller
+kube-system   10m         Normal    ApplyingManifest                 addon/runtimes                                 Applying manifest at "/var/lib/rancher/k3s/server/manifests/runtimes.yaml"
+kube-system   10m         Normal    AppliedManifest                  addon/rolebindings                             Applied manifest at "/var/lib/rancher/k3s/server/manifests/rolebindings.yaml"
+kube-system   10m         Normal    ApplyingManifest                 addon/rolebindings                             Applying manifest at "/var/lib/rancher/k3s/server/manifests/rolebindings.yaml"
+kube-system   10m         Normal    AppliedManifest                  addon/resource-reader                          Applied manifest at "/var/lib/rancher/k3s/server/manifests/metrics-server/resource-reader.yaml"
+kube-system   10m         Normal    ApplyingManifest                 addon/resource-reader                          Applying manifest at "/var/lib/rancher/k3s/server/manifests/metrics-server/resource-reader.yaml"
+kube-system   10m         Normal    AppliedManifest                  addon/auth-reader                              Applied manifest at "/var/lib/rancher/k3s/server/manifests/metrics-server/auth-reader.yaml"
+kube-system   10m         Normal    ApplyingManifest                 addon/auth-reader                              Applying manifest at "/var/lib/rancher/k3s/server/manifests/metrics-server/auth-reader.yaml"
+kube-system   10m         Normal    AppliedManifest                  addon/auth-delegator                           Applied manifest at "/var/lib/rancher/k3s/server/manifests/metrics-server/auth-delegator.yaml"
+kube-system   10m         Normal    AppliedManifest                  addon/metrics-server-service                   Applied manifest at "/var/lib/rancher/k3s/server/manifests/metrics-server/metrics-server-service.yaml"
+kube-system   10m         Normal    ApplyingManifest                 addon/metrics-server-service                   Applying manifest at "/var/lib/rancher/k3s/server/manifests/metrics-server/metrics-server-service.yaml"
+kube-system   10m         Normal    ApplyingManifest                 addon/auth-delegator                           Applying manifest at "/var/lib/rancher/k3s/server/manifests/metrics-server/auth-delegator.yaml"
+kube-system   10m         Normal    AppliedManifest                  addon/metrics-server-deployment                Applied manifest at "/var/lib/rancher/k3s/server/manifests/metrics-server/metrics-server-deployment.yaml"
+kube-system   10m         Normal    ApplyJob                         helmchart/traefik                              Applying HelmChart from https://%{KUBERNETES_API}%/static/charts/traefik-40.1.8+up40.1.0.tgz using Job kube-system/helm-install-traefik
+kube-system   10m         Normal    Suspended                        job/helm-install-traefik-crd                   Job suspended
+kube-system   10m         Normal    ApplyingManifest                 addon/metrics-server-deployment                Applying manifest at "/var/lib/rancher/k3s/server/manifests/metrics-server/metrics-server-deployment.yaml"
+default       10m         Normal    Synced                           node/k3d-s3-0-server-0                         Node synced successfully
+kube-system   10m         Normal    AppliedManifest                  addon/traefik                                  Applied manifest at "/var/lib/rancher/k3s/server/manifests/traefik.yaml"
+kube-system   10m         Normal    Suspended                        job/helm-install-traefik                       Job suspended
+kube-system   10m         Normal    ApplyJob                         helmchart/traefik-crd                          Applying HelmChart from https://%{KUBERNETES_API}%/static/charts/traefik-crd-40.1.8+up40.1.0.tgz using Job kube-system/helm-install-traefik-crd
+kube-system   10m         Normal    AppliedManifest                  addon/metrics-apiservice                       Applied manifest at "/var/lib/rancher/k3s/server/manifests/metrics-server/metrics-apiservice.yaml"
+kube-system   10m         Normal    ApplyingManifest                 addon/traefik                                  Applying manifest at "/var/lib/rancher/k3s/server/manifests/traefik.yaml"
+kube-system   10m         Normal    ApplyingManifest                 addon/metrics-apiservice                       Applying manifest at "/var/lib/rancher/k3s/server/manifests/metrics-server/metrics-apiservice.yaml"
+kube-system   10m         Normal    AppliedManifest                  addon/runtimes                                 Applied manifest at "/var/lib/rancher/k3s/server/manifests/runtimes.yaml"
+kube-system   10m         Normal    SuccessfulCreate                 job/helm-install-traefik-crd                   Created pod: helm-install-traefik-crd-ctpr2
+kube-system   10m         Normal    ScalingReplicaSet                deployment/coredns                             Scaled up replica set coredns-5cb5d68b4b from 0 to 1
+kube-system   10m         Normal    ScalingReplicaSet                deployment/metrics-server                      Scaled up replica set metrics-server-64559d4cb6 from 0 to 1
+kube-system   10m         Normal    Resumed                          job/helm-install-traefik                       Job resumed
+kube-system   10m         Normal    SuccessfulCreate                 replicaset/local-path-provisioner-68868f474b   Created pod: local-path-provisioner-68868f474b-cgzvb
+kube-system   10m         Normal    ScalingReplicaSet                deployment/local-path-provisioner              Scaled up replica set local-path-provisioner-68868f474b from 0 to 1
+kube-system   10m         Normal    SuccessfulCreate                 replicaset/coredns-5cb5d68b4b                  Created pod: coredns-5cb5d68b4b-qctpk
+kube-system   10m         Normal    ResumeJob                        helmchart/traefik                              Resumed synced Job kube-system/helm-install-traefik
+kube-system   10m         Normal    SuccessfulCreate                 job/helm-install-traefik                       Created pod: helm-install-traefik-84gqm
+kube-system   10m         Normal    SuccessfulCreate                 replicaset/metrics-server-64559d4cb6           Created pod: metrics-server-64559d4cb6-v5k46
+kube-system   10m         Normal    Resumed                          job/helm-install-traefik-crd                   Job resumed
+kube-system   10m         Normal    ResumeJob                        helmchart/traefik-crd                          Resumed synced Job kube-system/helm-install-traefik-crd
+kube-system   10m         Warning   FailedMount                      pod/local-path-provisioner-68868f474b-cgzvb    MountVolume.SetUp failed for volume "config-volume" : failed to sync configmap cache: timed out waiting for the condition
+kube-system   10m         Warning   FailedCreatePodSandBox           pod/helm-install-traefik-crd-ctpr2             Failed to create pod sandbox: rpc error: code = Unknown desc = failed to setup network for sandbox "87bca3489ae7284d3d8bda04375882db94ef8566315e4748b8959dbbc5193349": plugin type="flannel" failed (add): failed to load flannel 'subnet.env' file: open /run/flannel/subnet.env: no such file or directory. Check the flannel pod log for this node.
+kube-system   10m         Warning   FailedCreatePodSandBox           pod/coredns-5cb5d68b4b-qctpk                   Failed to create pod sandbox: rpc error: code = Unknown desc = failed to setup network for sandbox "9d069051afd78e5a3d837aa58fd4657f5fb8b8907a4b779477656ae139bb7969": plugin type="flannel" failed (add): failed to load flannel 'subnet.env' file: open /run/flannel/subnet.env: no such file or directory. Check the flannel pod log for this node.
+kube-system   10m         Warning   FailedCreatePodSandBox           pod/metrics-server-64559d4cb6-v5k46            Failed to create pod sandbox: rpc error: code = Unknown desc = failed to setup network for sandbox "9db2baef3d377a658e904a5c8de3c667919c1b2ed8911c448af8cf915a2e19e2": plugin type="flannel" failed (add): failed to load flannel 'subnet.env' file: open /run/flannel/subnet.env: no such file or directory. Check the flannel pod log for this node.
+kube-system   10m         Warning   FailedCreatePodSandBox           pod/helm-install-traefik-84gqm                 Failed to create pod sandbox: rpc error: code = Unknown desc = failed to setup network for sandbox "b0db54cc73a36bb8a8875e3e1fdf984181928fdda33c00fb0976a130f96fa70e": plugin type="flannel" failed (add): failed to load flannel 'subnet.env' file: open /run/flannel/subnet.env: no such file or directory. Check the flannel pod log for this node.
+kube-system   10m         Normal    Pulling                          pod/local-path-provisioner-68868f474b-cgzvb    Pulling image "rancher/local-path-provisioner:v0.0.37"
+kube-system   10m         Normal    Created                          pod/local-path-provisioner-68868f474b-cgzvb    Container created
+kube-system   10m         Normal    Pulled                           pod/local-path-provisioner-68868f474b-cgzvb    Successfully pulled image "rancher/local-path-provisioner:v0.0.37" in 3.14s (3.14s including waiting). Image size: 15066012 bytes.
+kube-system   10m         Normal    Started                          pod/local-path-provisioner-68868f474b-cgzvb    Container started
+kube-system   10m         Normal    Pulling                          pod/coredns-5cb5d68b4b-qctpk                   Pulling image "rancher/mirrored-coredns-coredns:1.15.0"
+kube-system   10m         Normal    Pulling                          pod/helm-install-traefik-crd-ctpr2             Pulling image "rancher/klipper-helm:v0.14.0-build20261106"
+kube-system   10m         Normal    Pulling                          pod/helm-install-traefik-84gqm                 Pulling image "rancher/klipper-helm:v0.14.0-build20261106"
+kube-system   10m         Normal    Pulling                          pod/metrics-server-64559d4cb6-v5k46            Pulling image "rancher/mirrored-metrics-server:v0.9.1"
+kube-system   10m         Normal    Started                          pod/coredns-5cb5d68b4b-qctpk                   Container started
+kube-system   10m         Normal    Created                          pod/coredns-5cb5d68b4b-qctpk                   Container created
+kube-system   10m         Normal    Pulled                           pod/coredns-5cb5d68b4b-qctpk                   Successfully pulled image "rancher/mirrored-coredns-coredns:1.15.0" in 9.182s (9.182s including waiting). Image size: 24863824 bytes.
+kube-system   10m         Normal    Pulled                           pod/helm-install-traefik-84gqm                 Successfully pulled image "rancher/klipper-helm:v0.14.0-build20261106" in 3.164s (3.164s including waiting). Image size: 63855335 bytes.
+kube-system   10m         Normal    Started                          pod/metrics-server-64559d4cb6-v5k46            Container started
+kube-system   10m         Normal    Pulled                           pod/helm-install-traefik-crd-ctpr2             Successfully pulled image "rancher/klipper-helm:v0.14.0-build20261106" in 8.911s (8.911s including waiting). Image size: 63855335 bytes.
+kube-system   10m         Normal    Created                          pod/helm-install-traefik-crd-ctpr2             Container created
+kube-system   10m         Normal    Started                          pod/helm-install-traefik-crd-ctpr2             Container started
+kube-system   10m         Normal    Pulled                           pod/metrics-server-64559d4cb6-v5k46            Successfully pulled image "rancher/mirrored-metrics-server:v0.9.1" in 3.817s (3.817s including waiting). Image size: 23577923 bytes.
+kube-system   10m         Normal    Created                          pod/metrics-server-64559d4cb6-v5k46            Container created
+kube-system   10m         Normal    Started                          pod/helm-install-traefik-84gqm                 Container started
+kube-system   10m         Normal    Created                          pod/helm-install-traefik-84gqm                 Container created
+kube-system   10m         Normal    Pulled                           pod/helm-install-traefik-84gqm                 Container image "rancher/klipper-helm:v0.14.0-build20261106" already present on machine and can be accessed by the pod
+kube-system   10m         Normal    EnsuringLoadBalancer             service/traefik                                Ensuring load balancer
+kube-system   10m         Normal    Completed                        job/helm-install-traefik-crd                   Job completed
+kube-system   10m         Normal    Pulling                          pod/svclb-traefik-04cb14b5-vd58b               Pulling image "rancher/klipper-lb:v0.4.18"
+kube-system   10m         Normal    AppliedDaemonSet                 service/traefik                                Applied LoadBalancer DaemonSet kube-system/svclb-traefik-04cb14b5
+kube-system   10m         Normal    ScalingReplicaSet                deployment/traefik                             Scaled up replica set traefik-6d644869b7 from 0 to 1
+kube-system   10m         Normal    SuccessfulCreate                 replicaset/traefik-6d644869b7                  Created pod: traefik-6d644869b7-pccgx
+kube-system   10m         Normal    SuccessfulCreate                 daemonset/svclb-traefik-04cb14b5               Created pod: svclb-traefik-04cb14b5-vd58b
+kube-system   10m         Normal    Pulling                          pod/traefik-6d644869b7-pccgx                   Pulling image "rancher/mirrored-library-traefik:3.7.19"
+kube-system   10m         Normal    Started                          pod/svclb-traefik-04cb14b5-vd58b               Container started
+kube-system   10m         Normal    Created                          pod/svclb-traefik-04cb14b5-vd58b               Container created
+kube-system   10m         Normal    Pulled                           pod/svclb-traefik-04cb14b5-vd58b               Container image "rancher/klipper-lb:v0.4.18" already present on machine and can be accessed by the pod
+kube-system   10m         Normal    Started                          pod/svclb-traefik-04cb14b5-vd58b               Container started
+kube-system   10m         Normal    Created                          pod/svclb-traefik-04cb14b5-vd58b               Container created
+kube-system   10m         Normal    Pulled                           pod/svclb-traefik-04cb14b5-vd58b               Successfully pulled image "rancher/klipper-lb:v0.4.18" in 1.66s (1.66s including waiting). Image size: 8334791 bytes.
+kube-system   10m         Normal    Completed                        job/helm-install-traefik                       Job completed
+kube-system   10m         Normal    Created                          pod/traefik-6d644869b7-pccgx                   Container created
+kube-system   10m         Normal    UpdatedLoadBalancer              service/traefik                                Updated LoadBalancer with new IPs: [] -> [172.18.0.2]
+kube-system   10m         Normal    Pulled                           pod/traefik-6d644869b7-pccgx                   Successfully pulled image "rancher/mirrored-library-traefik:3.7.19" in 3.213s (3.213s including waiting). Image size: 55296398 bytes.
+kube-system   10m         Normal    Started                          pod/traefik-6d644869b7-pccgx                   Container started
+kube-system   10m         Normal    UpdatedLoadBalancer              service/traefik                                Updated LoadBalancer with new IPs: [172.18.0.2] -> [172.18.0.2]
+kube-system   10m         Warning   Unhealthy                        pod/metrics-server-64559d4cb6-v5k46            Readiness probe failed: HTTP probe failed with statuscode: 500
+vidp          9m39s       Normal    SuccessfulCreate                 replicaset/postgres-7b684f6b48                 Created pod: postgres-7b684f6b48-wltxt
+vidp          9m39s       Normal    ScalingReplicaSet                deployment/postgres                            Scaled up replica set postgres-7b684f6b48 from 0 to 1
+vidp          9m38s       Normal    Pulled                           pod/postgres-7b684f6b48-wltxt                  Container image "postgres:17.12-alpine" already present on machine and can be accessed by the pod
+vidp          9m38s       Normal    Created                          pod/postgres-7b684f6b48-wltxt                  Container created
+vidp          9m38s       Warning   Unhealthy                        pod/postgres-7b684f6b48-wltxt                  Readiness probe failed: /run/postgresql:5432 - no response
+vidp          9m38s       Normal    Started                          pod/postgres-7b684f6b48-wltxt                  Container started
+vidp          9m37s       Normal    SuccessfulCreate                 replicaset/nginx-68bbfd7c44                    Created pod: nginx-68bbfd7c44-rq5pz
+vidp          9m37s       Normal    ScalingReplicaSet                deployment/cloud                               Scaled up replica set cloud-65d96d66c6 from 0 to 1
+vidp          9m37s       Normal    SuccessfulCreate                 replicaset/cloud-65d96d66c6                    Created pod: cloud-65d96d66c6-crvzn
+vidp          9m37s       Normal    ScalingReplicaSet                deployment/nginx                               Scaled up replica set nginx-68bbfd7c44 from 0 to 1
+vidp          9m36s       Normal    Started                          pod/cloud-65d96d66c6-crvzn                     Container started
+vidp          9m36s       Normal    Started                          pod/nginx-68bbfd7c44-rq5pz                     Container started
+vidp          9m36s       Normal    Created                          pod/nginx-68bbfd7c44-rq5pz                     Container created
+vidp          9m36s       Normal    Pulled                           pod/nginx-68bbfd7c44-rq5pz                     Container image "nginx:1.27-alpine" already present on machine and can be accessed by the pod
+vidp          9m36s       Normal    Pulled                           pod/cloud-65d96d66c6-crvzn                     Container image "vidp-s3-0-cloud:mesure" already present on machine and can be accessed by the pod
+vidp          9m36s       Normal    Created                          pod/cloud-65d96d66c6-crvzn                     Container created
+vidp          9m36s       Warning   Unhealthy                        pod/cloud-65d96d66c6-crvzn                     Readiness probe failed: Get "http://10.42.0.11:8000/readyz": dial tcp 10.42.0.11:8000: connect: connection refused
+vidp          9m34s       Warning   Unhealthy                        pod/nginx-68bbfd7c44-rq5pz                     Readiness probe failed: Get "http://10.42.0.10:8080/readyz": context deadline exceeded (Client.Timeout exceeded while awaiting headers)
+vidp          3m30s       Normal    Pulled                           pod/retranscription-7vhh8                      Container image "vidp-s3-0-retranscription:mesure" already present on machine and can be accessed by the pod
+vidp          3m30s       Normal    Created                          pod/retranscription-7vhh8                      Container created
+vidp          3m30s       Normal    Started                          pod/retranscription-7vhh8                      Container started
+vidp          3m30s       Normal    SuccessfulCreate                 job/retranscription                            Created pod: retranscription-7vhh8
+vidp          6s          Normal    Completed                        job/retranscription                            Job completed
