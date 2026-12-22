@@ -77,6 +77,8 @@ Lancement : workflow `.github/workflows/s3-0-memoire-cloud.yml` (à la main ou p
 
 ## Résultat
 
+**Verdict retenu : A**, celui de l'essai 2. L'essai 1 a donné un D littéral, causé par un défaut d'ordre de démarrage du banc et non par la mémoire. La correction a été écrite avant l'essai 2 ; la règle, le seuil, les définitions et l'analyse n'ont pas changé. Dans les deux essais, la mémoire de travail reste sous 3,6 Gio et `oom_kill` reste à 0. À confirmer sur la VM de 4 Go (S5-4).
+
 ### Essai 1 (2026-12-22, run GitHub Actions 51019643154) : verdict littéral D, banc défectueux
 
 Données brutes : `results/essai-1/`, analysées par `analyse.py` sans aucun changement. Processeur du runner : AMD EPYC 7763 (2 CPU alloués au nœud).
@@ -112,6 +114,32 @@ Données brutes : `results/essai-1/`, analysées par `analyse.py` sans aucun cha
 - Raison : le verdict doit répondre à la question (la mémoire de l'ensemble), pas à un défaut d'ordre de démarrage du banc. Dans le déploiement réel, l'API démarrera aussi après une base déjà prête (S5-4).
 - Les données de l'essai 1 restent versionnées, avec leur verdict littéral D.
 
-### Essai 2
+### Essai 2 (2026-12-22, run GitHub Actions 51037502406, commit `16b6b44`) : verdict A
 
-À remplir après la mesure.
+Données brutes : `results/essai-2/`. `analyse.py` est inchangé, et rejoué en local il donne le même `resultat.json`. Processeur du runner : **Intel Xeon 6975P-C** (2 CPU alloués au nœud). Ce n'est pas le processeur de l'essai 1 : GitHub Actions ne permet pas de le choisir.
+
+| Passage | Mémoire de travail max (Gio) | au repos | pendant la retranscription | `anon` max | `oom_kill` | Blocs | Calcul médian par bloc | Pod redémarré |
+|---|---|---|---|---|---|---|---|---|
+| 1 | 2,822 | 0,997 | 2,822 | 2,576 | 0 | 12/12 | 16,5 s | aucun |
+| 2 | 2,871 | 1,003 | 2,871 | 2,584 | 0 | 12/12 | 16,6 s | aucun |
+| 3 | 2,879 | 1,042 | 2,879 | 2,601 | 0 | 12/12 | 16,4 s | aucun |
+| 4 | 2,822 | 1,012 | 2,822 | 2,577 | 0 | 12/12 | 16,4 s | aucun |
+| 5 | 2,818 | 0,991 | 2,818 | 2,567 | 0 | 12/12 | 16,6 s | aucun |
+
+**Verdict appliqué par le script : A** (turbo dans un seul processus).
+- Mémoire de travail ≤ 3,6 Gio : oui, dans les 5 passages. Le maximum vaut **2,879 Gio**, soit une marge de 0,72 Gio sous le seuil et de 1,12 Gio sous l'enveloppe.
+- Aucun processus tué : `oom_kill` à 0, aucun pod évincé ni `OOMKilled`, aucun redémarrage dans `vidp`, 12 blocs sur 12.
+- L'API a démarré du premier coup dans chaque passage : la base était prête avant elle.
+
+**Écart entre les deux essais (constats, sans explication vérifiée)** :
+- Sur le Xeon, le processus turbo monte à **2 040 Mo** de RSS, contre 1 630 Mo sur l'EPYC. La mémoire de travail maximale suit cet écart : 2,82-2,88 Gio, contre 2,32-2,44 Gio. Hypothèse non vérifiée : CTranslate2 choisit des noyaux de calcul différents selon le processeur, avec des tampons différents.
+- Le calcul passe de 37-39 s à 16,4-16,6 s par bloc de 30 s. Sur ce Xeon, turbo suit donc le temps réel avec 2 CPU ; sur l'EPYC, non. **Le retard de retranscription dépend fortement du processeur du Cloud** : à mesurer sur la VM réelle (S5-4), et à prévoir affiché dans tous les cas (D12).
+- La mémoire au repos ne change pas (environ 1,0 Gio dans les deux essais).
+- Le bloc 5 est retranscrit en anglais (`langue: en`) dans les deux essais. C'est un défaut de la voix synthétique et du choix de langue, sans effet sur la mémoire. Cela confirme que la qualité ne se mesure pas avec ce banc.
+
+**Limites du verdict** :
+- La marge mesurée dépend du processeur : 1,16 Gio sous le seuil sur l'EPYC, 0,72 Gio sur le Xeon. Un autre processeur peut donner un autre chiffre. Il faut confirmer sur la VM de 4 Go (S5-4) avec ce même script, et repasser à D si la règle y échoue.
+- Le nœud est un cgroup dans une VM de GitHub, pas une VM de 4 Go : le noyau et le système de la VM n'y sont pas comptés (voir « Adaptations et limites »).
+- L'API reste au repos pendant la mesure. Une charge d'envois simultanés n'est pas mesurée ici.
+- Si, en production, l'API démarre avant que la base soit prête, elle redémarrera une fois, comme à l'essai 1. C'est le comportement prévu (D6), sans lien avec la mémoire.
+- Chaque passage attend jusqu'à 300 s les pods de `kube-system`. Cette attente ne peut pas réussir, car les pods `helm-install` se terminent sans jamais être prêts. Le script continue ensuite, comme à l'essai 1. Le seul effet est sur la durée du banc.
