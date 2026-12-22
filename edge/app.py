@@ -8,6 +8,7 @@ from fastapi import FastAPI, Response
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 
 from common.health import Readiness, health_router
+from edge import metriques  # noqa: F401  (déclare les métriques : /metrics complet dès le démarrage)
 from edge.settings import EdgeSettings
 
 

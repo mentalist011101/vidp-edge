@@ -1,0 +1,24 @@
+# Prometheus en mode agent de edge-b (S4-2, D8) : collecte sur place, journal sur disque, envoi
+# différé vers le Prometheus de la machine d'observation. Pendant une coupure du WAN, les
+# échantillons restent dans le journal (--storage.agent.retention.max-time, docker-compose.dev.yml)
+# et partent au retour du lien.
+global:
+  scrape_interval: 15s
+  external_labels:
+    node: edge-b   # tout ce qui vient de cet agent porte le nom du nœud
+
+scrape_configs:
+  - job_name: edge   # métriques applicatives (edge/metriques.py)
+    static_configs:
+      - targets: ["edge-b:8000"]
+
+remote_write:
+  - url: http://prometheus:9090/api/v1/write
+    # Débit d'envoi limité (D8) : au retour du lien, le rattrapage des métriques ne doit pas
+    # prendre tout le WAN bridé. Valeurs de départ, à mesurer (octets comptés par eBPF, S4-2 b).
+    queue_config:
+      max_shards: 1
+      max_samples_per_send: 500
+      batch_send_deadline: 5s
+      min_backoff: 1s
+      max_backoff: 30s
