@@ -1,0 +1,15 @@
+{"ts": "2026-12-22T11:07:57.239Z", "etape": "modele_charge", "charge_s": 3.9, "rss_max_mo": 1715}
+[0;93m2026-12-22 11:07:57.278384580 [W:onnxruntime:Default, telemetry_1ds.cc:613 operator()] Failed to persist telemetry device ID; using an in-memory identifier[m
+{"ts": "2026-12-22T11:08:12.828Z", "etape": "bloc", "tour": 0, "bloc": "blk_000000.wav", "calcul_s": 15.59, "langue": "fr", "segments": 5, "caracteres": 451, "rss_max_mo": 2039}
+{"ts": "2026-12-22T11:08:29.488Z", "etape": "bloc", "tour": 0, "bloc": "blk_000001.wav", "calcul_s": 16.66, "langue": "fr", "segments": 9, "caracteres": 494, "rss_max_mo": 2039}
+{"ts": "2026-12-22T11:08:46.226Z", "etape": "bloc", "tour": 0, "bloc": "blk_000002.wav", "calcul_s": 16.74, "langue": "fr", "segments": 7, "caracteres": 467, "rss_max_mo": 2039}
+{"ts": "2026-12-22T11:09:02.660Z", "etape": "bloc", "tour": 0, "bloc": "blk_000003.wav", "calcul_s": 16.43, "langue": "fr", "segments": 7, "caracteres": 413, "rss_max_mo": 2039}
+{"ts": "2026-12-22T11:09:19.384Z", "etape": "bloc", "tour": 0, "bloc": "blk_000004.wav", "calcul_s": 16.72, "langue": "fr", "segments": 7, "caracteres": 450, "rss_max_mo": 2039}
+{"ts": "2026-12-22T11:09:35.668Z", "etape": "bloc", "tour": 0, "bloc": "blk_000005.wav", "calcul_s": 16.28, "langue": "en", "segments": 8, "caracteres": 434, "rss_max_mo": 2039}
+{"ts": "2026-12-22T11:09:52.151Z", "etape": "bloc", "tour": 1, "bloc": "blk_000000.wav", "calcul_s": 16.48, "langue": "fr", "segments": 5, "caracteres": 451, "rss_max_mo": 2039}
+{"ts": "2026-12-22T11:10:08.993Z", "etape": "bloc", "tour": 1, "bloc": "blk_000001.wav", "calcul_s": 16.84, "langue": "fr", "segments": 9, "caracteres": 494, "rss_max_mo": 2039}
+{"ts": "2026-12-22T11:10:26.065Z", "etape": "bloc", "tour": 1, "bloc": "blk_000002.wav", "calcul_s": 17.07, "langue": "fr", "segments": 7, "caracteres": 467, "rss_max_mo": 2039}
+{"ts": "2026-12-22T11:10:42.658Z", "etape": "bloc", "tour": 1, "bloc": "blk_000003.wav", "calcul_s": 16.59, "langue": "fr", "segments": 7, "caracteres": 413, "rss_max_mo": 2039}
+{"ts": "2026-12-22T11:10:59.359Z", "etape": "bloc", "tour": 1, "bloc": "blk_000004.wav", "calcul_s": 16.7, "langue": "fr", "segments": 7, "caracteres": 450, "rss_max_mo": 2039}
+{"ts": "2026-12-22T11:11:15.610Z", "etape": "bloc", "tour": 1, "bloc": "blk_000005.wav", "calcul_s": 16.25, "langue": "en", "segments": 8, "caracteres": 434, "rss_max_mo": 2039}
+{"ts": "2026-12-22T11:11:15.610Z", "etape": "fin", "blocs": 12, "attendus": 12, "rss_max_mo": 2039}

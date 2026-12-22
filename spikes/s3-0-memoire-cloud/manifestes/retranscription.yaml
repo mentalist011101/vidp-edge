@@ -1,0 +1,17 @@
+# Processus de retranscription de la mesure S3-0 (README.md) : une tâche, jamais relancée
+# (un échec doit se voir, pas être masqué par une relance), sans limite de mémoire.
+apiVersion: batch/v1
+kind: Job
+metadata: {name: retranscription, namespace: vidp}
+spec:
+  backoffLimit: 0
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: retranscription
+          image: vidp-s3-0-retranscription:mesure
+          imagePullPolicy: Never
+          env:
+            - {name: RETRANSCRIPTION_TOURS, value: "2"}
+            - {name: RETRANSCRIPTION_FILS, value: "2"}

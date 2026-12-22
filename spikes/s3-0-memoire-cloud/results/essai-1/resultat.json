@@ -1,0 +1,107 @@
+{
+  "regle": "A si, sur chacun des 5 passages, mémoire de travail max ≤ 3,6 Gio et aucun processus tué ; sinon D",
+  "seuil_gio": 3.6,
+  "verdict": "D",
+  "passages": [
+    {
+      "numero": 1,
+      "ws_max_gio": 2.442,
+      "ws_max_repos_gio": 1.014,
+      "ws_max_retranscription_gio": 2.442,
+      "current_max_gio": 3.998,
+      "anon_max_gio": 2.169,
+      "oom_kill": 0,
+      "pods_tues": [
+        "vidp/cloud-65d96d66c6-tpdcv : 1 redémarrage(s)"
+      ],
+      "blocs_faits": 12,
+      "etat_retranscription": "complete",
+      "calcul_s_median": 36.775,
+      "rss_max_retranscription_mo": 1631,
+      "cpu_hote": "AMD EPYC 7763 64-Core Processor",
+      "tue": true,
+      "passe": false,
+      "erreurs": []
+    },
+    {
+      "numero": 2,
+      "ws_max_gio": 2.363,
+      "ws_max_repos_gio": 1.005,
+      "ws_max_retranscription_gio": 2.363,
+      "current_max_gio": 3.852,
+      "anon_max_gio": 2.085,
+      "oom_kill": 0,
+      "pods_tues": [
+        "vidp/cloud-65d96d66c6-6c79f : 1 redémarrage(s)"
+      ],
+      "blocs_faits": 12,
+      "etat_retranscription": "complete",
+      "calcul_s_median": 37.974999999999994,
+      "rss_max_retranscription_mo": 1630,
+      "cpu_hote": "AMD EPYC 7763 64-Core Processor",
+      "tue": true,
+      "passe": false,
+      "erreurs": []
+    },
+    {
+      "numero": 3,
+      "ws_max_gio": 2.316,
+      "ws_max_repos_gio": 0.996,
+      "ws_max_retranscription_gio": 2.316,
+      "current_max_gio": 3.868,
+      "anon_max_gio": 2.102,
+      "oom_kill": 0,
+      "pods_tues": [
+        "vidp/cloud-65d96d66c6-4l4rv : 1 redémarrage(s)"
+      ],
+      "blocs_faits": 12,
+      "etat_retranscription": "complete",
+      "calcul_s_median": 39.425,
+      "rss_max_retranscription_mo": 1630,
+      "cpu_hote": "AMD EPYC 7763 64-Core Processor",
+      "tue": true,
+      "passe": false,
+      "erreurs": []
+    },
+    {
+      "numero": 4,
+      "ws_max_gio": 2.427,
+      "ws_max_repos_gio": 0.999,
+      "ws_max_retranscription_gio": 2.427,
+      "current_max_gio": 3.881,
+      "anon_max_gio": 2.055,
+      "oom_kill": 0,
+      "pods_tues": [
+        "vidp/cloud-65d96d66c6-c5jcn : 1 redémarrage(s)"
+      ],
+      "blocs_faits": 12,
+      "etat_retranscription": "complete",
+      "calcul_s_median": 38.375,
+      "rss_max_retranscription_mo": 1631,
+      "cpu_hote": "AMD EPYC 7763 64-Core Processor",
+      "tue": true,
+      "passe": false,
+      "erreurs": []
+    },
+    {
+      "numero": 5,
+      "ws_max_gio": 2.409,
+      "ws_max_repos_gio": 1.019,
+      "ws_max_retranscription_gio": 2.409,
+      "current_max_gio": 3.859,
+      "anon_max_gio": 2.089,
+      "oom_kill": 0,
+      "pods_tues": [
+        "vidp/cloud-65d96d66c6-pq9t6 : 1 redémarrage(s)"
+      ],
+      "blocs_faits": 12,
+      "etat_retranscription": "complete",
+      "calcul_s_median": 37.004999999999995,
+      "rss_max_retranscription_mo": 1631,
+      "cpu_hote": "AMD EPYC 7763 64-Core Processor",
+      "tue": true,
+      "passe": false,
+      "erreurs": []
+    }
+  ]
+}

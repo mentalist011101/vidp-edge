@@ -1,0 +1,21 @@
+{
+  "passage": 4,
+  "etat_retranscription": "complete",
+  "cpu_hote": "Intel(R) Xeon(R) 6975P-C",
+  "noyau": "7.0.0-1018-aws",
+  "commit": "16b6b44321275fe9b0623caebf83da31bcbaf433",
+  "versions": {
+    "k3d": "k3d version v5.8.3\nk3s version v1.31.5-k3s1 (default)",
+    "docker": "28.0.4",
+    "kubectl": "Client Version: v1.37.3\nKustomize Version: v5.8.1"
+  },
+  "images": {
+    "vidp-s3-0-cloud:mesure": "sha256:d850083f9f0a8a9ea65e3be0d54416afd570c81e89d25458e092ba2b9542b0ce",
+    "vidp-s3-0-retranscription:mesure": "sha256:2a7a4a9e1b187ef22ed1ff333aa0259f8cc93cb7b6bf2c6839100d4519842e35",
+    "postgres:17.12-alpine": "sha256:14ade0acda6af2a51c3d6710bc2b8a16f12e58eb147907ec754ae7c332cb8178",
+    "nginx:1.27-alpine": "sha256:6769dc3a703c719c1d2756bda113659be28ae16cf0da58dd5fd823d6b9a050ea"
+  },
+  "k3s_image": "rancher/k3s:v1.35.11-k3s1",
+  "limite_memoire": "4g",
+  "cpus": 2
+}

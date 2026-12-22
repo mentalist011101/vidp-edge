@@ -77,7 +77,8 @@ Aucune nouvelle vidéo n'est enregistrée pour l'instant (décision du 2026-12-0
 
 | ID | Tâche | Responsable | Lien | Critère de fin |
 |---|---|---|---|---|
-| S3-1 | Workers Cloud + file PostgreSQL `SKIP LOCKED` avec durée limite ; mode Cloud-only ; envoi de segments bruts | Agent D (après le débat #58) | D5, D11 | Mode Cloud-only fonctionnel avec le même modèle que l'Edge |
+| S3-0 | Mesure de la mémoire du Cloud complet dans 4 Go (débat #58, #109) | Agent D | D7, D12 | **Fait le 2026-12-22 : option A** (turbo, un seul processus) ; confirmation sur VM en S5-4 |
+| S3-1 | Workers Cloud + file PostgreSQL `SKIP LOCKED` avec durée limite ; mode Cloud-only ; envoi de segments bruts | Agent C (décision de Luciano du 2026-12-22) | D5, D11 | Mode Cloud-only fonctionnel avec le même modèle que l'Edge |
 | S3-2 | Politique adaptative : signaux, règles, hystérésis, déport d'un flux, retranscription des blocs douteux | Luciano | D5 | Décisions visibles et stables sous variation du débit |
 | S3-3 | Lecture pendant le traitement et bascule 360p/480p selon le résultat de S0-3 | Agent D | D1, D11 | Une vidéo en cours se lit depuis le début |
 | S3-4 | Page web : retard affiché et transcription rafraîchis avec htmx | esmirida | D1, D11 | Le retard évolue en direct pendant une coupure simulée |

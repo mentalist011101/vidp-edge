@@ -1,0 +1,64 @@
+# Mesure S3-0 (spikes/s3-0-memoire-cloud/README.md, issue #109, débat #58) : mémoire du Cloud
+# complet dans un nœud k3d limité à 4 Gio et 2 CPU. Lancée à la main, ou par un envoi sur une
+# branche exp/ qui touche le dossier du spike. Ne tourne pas sur main ni dans les PR.
+name: Mesure S3-0 (mémoire du Cloud)
+
+on:
+  workflow_dispatch:
+    inputs:
+      passages:
+        description: Nombre de passages
+        default: "5"
+  push:
+    branches: ["exp/**"]
+    paths: ["spikes/s3-0-memoire-cloud/**", ".github/workflows/s3-0-memoire-cloud.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  mesure:
+    name: Mesure S3-0, 5 passages
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    env:
+      PASSAGES: ${{ inputs.passages || '5' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Installer espeak-ng et ffmpeg (blocs audio)
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends espeak-ng ffmpeg
+
+      - name: Installer k3d (version épinglée)
+        run: |
+          sudo curl -sSfL -o /usr/local/bin/k3d \
+            https://github.com/k3d-io/k3d/releases/download/v5.8.3/k3d-linux-amd64
+          sudo chmod +x /usr/local/bin/k3d
+          k3d version && kubectl version --client && stat -fc %T /sys/fs/cgroup
+
+      - name: Fabriquer les blocs audio
+        run: spikes/s3-0-memoire-cloud/fabriquer_blocs.sh spikes/s3-0-memoire-cloud/retranscription/blocs
+
+      - name: Construire les images (Cloud du dépôt, retranscription avec large-v3-turbo)
+        run: |
+          docker build -q -f cloud/Dockerfile -t vidp-s3-0-cloud:mesure .
+          docker build -q -t vidp-s3-0-retranscription:mesure spikes/s3-0-memoire-cloud/retranscription
+
+      - name: Campagne de mesure
+        run: bash spikes/s3-0-memoire-cloud/mesurer.sh
+
+      - name: Données brutes dans le journal (récupérées et versionnées par l'agent D)
+        if: always()
+        run: |
+          cd spikes/s3-0-memoire-cloud
+          test -d results/essai-2 || exit 0
+          echo "=== DEBUT RESULTATS S3-0 ==="
+          tar czf - results/essai-2 | base64 -w 0; echo
+          echo "=== FIN RESULTATS S3-0 ==="
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: s3-0-results
+          path: spikes/s3-0-memoire-cloud/results/essai-2
+          if-no-files-found: ignore

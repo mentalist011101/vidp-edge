@@ -1,0 +1,16 @@
+{"ts": "2026-12-22T09:25:08.488Z", "etape": "modele_charge", "charge_s": 5.5, "rss_max_mo": 1631}
+[0;93m2026-12-22 09:25:08.541853986 [W:onnxruntime:Default, telemetry_1ds.cc:613 operator()] Failed to persist telemetry device ID; using an in-memory identifier[m
+[0;93m2026-12-22 09:25:08.545857960 [W:onnxruntime:Default, device_discovery.cc:95 GetPciBusId] Skipping pci_bus_id for PCI path at "/sys/devices/LNXSYSTM:00/LNXSYBUS:00/ACPI0004:00/MSFT1000:00/5620e0c7-8062-4dce-aeb7-520c7ef76171" because filename "5620e0c7-8062-4dce-aeb7-520c7ef76171" did not match expected pattern of [0-9a-f]+:[0-9a-f]+:[0-9a-f]+[.][0-9a-f]+[m
+{"ts": "2026-12-22T09:25:46.046Z", "etape": "bloc", "tour": 0, "bloc": "blk_000000.wav", "calcul_s": 37.56, "langue": "fr", "segments": 5, "caracteres": 454, "rss_max_mo": 1631}
+{"ts": "2026-12-22T09:26:22.834Z", "etape": "bloc", "tour": 0, "bloc": "blk_000001.wav", "calcul_s": 36.79, "langue": "fr", "segments": 6, "caracteres": 497, "rss_max_mo": 1631}
+{"ts": "2026-12-22T09:27:04.582Z", "etape": "bloc", "tour": 0, "bloc": "blk_000002.wav", "calcul_s": 41.75, "langue": "fr", "segments": 8, "caracteres": 479, "rss_max_mo": 1631}
+{"ts": "2026-12-22T09:27:40.700Z", "etape": "bloc", "tour": 0, "bloc": "blk_000003.wav", "calcul_s": 36.12, "langue": "fr", "segments": 7, "caracteres": 420, "rss_max_mo": 1631}
+{"ts": "2026-12-22T09:28:17.313Z", "etape": "bloc", "tour": 0, "bloc": "blk_000004.wav", "calcul_s": 36.61, "langue": "fr", "segments": 7, "caracteres": 450, "rss_max_mo": 1631}
+{"ts": "2026-12-22T09:28:55.515Z", "etape": "bloc", "tour": 0, "bloc": "blk_000005.wav", "calcul_s": 38.2, "langue": "en", "segments": 8, "caracteres": 427, "rss_max_mo": 1631}
+{"ts": "2026-12-22T09:29:31.699Z", "etape": "bloc", "tour": 1, "bloc": "blk_000000.wav", "calcul_s": 36.18, "langue": "fr", "segments": 5, "caracteres": 454, "rss_max_mo": 1631}
+{"ts": "2026-12-22T09:30:08.462Z", "etape": "bloc", "tour": 1, "bloc": "blk_000001.wav", "calcul_s": 36.76, "langue": "fr", "segments": 6, "caracteres": 497, "rss_max_mo": 1631}
+{"ts": "2026-12-22T09:30:45.764Z", "etape": "bloc", "tour": 1, "bloc": "blk_000002.wav", "calcul_s": 37.3, "langue": "fr", "segments": 8, "caracteres": 479, "rss_max_mo": 1631}
+{"ts": "2026-12-22T09:31:21.805Z", "etape": "bloc", "tour": 1, "bloc": "blk_000003.wav", "calcul_s": 36.04, "langue": "fr", "segments": 7, "caracteres": 420, "rss_max_mo": 1631}
+{"ts": "2026-12-22T09:31:58.055Z", "etape": "bloc", "tour": 1, "bloc": "blk_000004.wav", "calcul_s": 36.25, "langue": "fr", "segments": 7, "caracteres": 450, "rss_max_mo": 1631}
+{"ts": "2026-12-22T09:32:34.888Z", "etape": "bloc", "tour": 1, "bloc": "blk_000005.wav", "calcul_s": 36.83, "langue": "en", "segments": 8, "caracteres": 457, "rss_max_mo": 1631}
+{"ts": "2026-12-22T09:32:34.888Z", "etape": "fin", "blocs": 12, "attendus": 12, "rss_max_mo": 1631}
