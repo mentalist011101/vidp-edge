@@ -38,6 +38,13 @@ class EdgeSettings(BaseSettings):
     # dans l'image, où small est inclus. Hors de l'image, faster-whisper le télécharge ici.
     whisper_dossier: Path | None = None
     whisper_threads: int = 0  # EDGE_WHISPER_THREADS : fils de calcul, 0 = choix de CTranslate2
+    # Budget de D7 : au-delà, le brouillon est abandonné si le lien vers le Cloud est disponible
+    # (une confirmation depuis moins de EDGE_FENETRE_LIEN_S), terminé sinon.
+    budget_bloc_s: float = 15.0  # EDGE_BUDGET_BLOC_S
+    fenetre_lien_s: float = 60.0  # EDGE_FENETRE_LIEN_S
+    # EDGE_RETARD_MAX_S : garde-fou de D7, bloc en attente depuis plus longtemps non transcrit.
+    # Vide (défaut) : désactivé, le seuil relève de D5 et sera fixé par la mesure.
+    retard_max_s: float | None = None
     http_host: str = "0.0.0.0"  # noqa: S104  (écoute dans le conteneur)
     http_port: int = 8000
     log_level: str = "INFO"

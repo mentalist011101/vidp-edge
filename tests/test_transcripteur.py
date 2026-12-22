@@ -8,6 +8,7 @@ livré avec faster-whisper, sans téléchargement).
 from __future__ import annotations
 
 import json
+import os
 import threading
 import time
 import wave
@@ -31,9 +32,37 @@ class FauxMoteur:
         self.resultats = resultats or {}
         self.appels: list[str] = []
 
-    def transcrire(self, wav: Path) -> Resultat:
+    def transcrire(self, wav: Path, abandonner=None) -> Resultat:
         self.appels.append(wav.name)
         return self.resultats.get(wav.name, Resultat(voix=False))
+
+
+class MoteurLent:
+    """Calcul simulé : `secondes` d'attente, interrompu si `abandonner` devient vrai."""
+
+    nom = "lent"
+
+    def __init__(self, secondes: float) -> None:
+        self.secondes = secondes
+
+    def transcrire(self, wav: Path, abandonner=None) -> Resultat:
+        fin = time.monotonic() + self.secondes
+        while time.monotonic() < fin:
+            if abandonner is not None and abandonner():
+                return Resultat(voix=True, abandonne=True)
+            time.sleep(0.02)
+        return Resultat(voix=True, langue="fr", proba_langue=0.9,
+                        segments=[(0.0, 1.0, "Bonjour.", -0.2)])
+
+
+class MoteurEnEchec(MoteurLent):
+    def transcrire(self, wav: Path, abandonner=None) -> Resultat:
+        raise ValueError("WAV illisible")
+
+
+def moteur_de_processus(secondes: float, echec: bool = False) -> MoteurLent:
+    """Fabrique passée à MoteurIsole : appelée dans le processus de calcul."""
+    return (MoteurEnEchec if echec else MoteurLent)(secondes)
 
 
 def ecrire_wav(chemin: Path, secondes: float) -> None:
@@ -218,3 +247,121 @@ def test_moteur_whisper_charge_le_modele_inclus(tmp_path: Path, monkeypatch) -> 
     assert moteur.chemin_local() is None
     moteur._modele()
     assert appels[-1] == ("small", str(autre))
+
+
+def lien(racine: Path, age_s: float | None) -> None:
+    """Dernière confirmation du Cloud il y a `age_s` secondes (None : jamais)."""
+    envoye = racine / "envoye"
+    envoye.mkdir(parents=True, exist_ok=True)
+    if age_s is not None:
+        instant = time.time() - age_s
+        os.utime(envoye, (instant, instant))
+    else:
+        os.utime(envoye, (0, 0))
+
+
+def maintenant_utc() -> str:
+    from common.timeutil import utc_now
+
+    return utc_now()
+
+
+def test_lien_disponible_selon_la_derniere_confirmation(tmp_path: Path) -> None:
+    t = transcripteur(tmp_path, FauxMoteur())
+    lien(tmp_path, 5)
+    assert t.lien_disponible()
+    lien(tmp_path, 120)
+    assert not t.lien_disponible()
+
+
+def test_budget_depasse_avec_lien_brouillon_abandonne(tmp_path: Path,
+                                                    caplog: pytest.LogCaptureFixture) -> None:
+    """D7 : lien disponible, calcul au-delà du budget → voix vraie, aucun segment."""
+    chemin = deposer_bloc(tmp_path, 7, 210.0, maintenant_utc())
+    t = Transcripteur(ConfigTranscripteur(racine=tmp_path, budget_s=0.2), MoteurLent(30))
+    lien(tmp_path, 1)
+    debut = time.monotonic()
+    with caplog.at_level("INFO", logger="edge.transcripteur"):
+        st = t.traiter(chemin)
+    assert time.monotonic() - debut < 5
+    assert st is not None
+    assert (st.voix, st.segments, st.langue, st.version) == (True, [], None, "brouillon")
+    (record,) = [r for r in caplog.records if r.getMessage() == "brouillon abandonné"]
+    assert record.abandon == "budget"
+    assert (tmp_path / "a-envoyer" / f"edge-a__{VIDEO}__7__st.json").exists()
+
+
+def test_budget_depasse_sans_lien_bloc_termine(tmp_path: Path) -> None:
+    """D7 : lien coupé, le brouillon est le seul sous-titre ; il est terminé."""
+    chemin = deposer_bloc(tmp_path, 8, 240.0, maintenant_utc())
+    t = Transcripteur(ConfigTranscripteur(racine=tmp_path, budget_s=0.1), MoteurLent(0.6))
+    lien(tmp_path, None)
+    st = t.traiter(chemin)
+    assert st is not None and st.voix and [s.texte for s in st.segments] == ["Bonjour."]
+    assert st.calcul_s >= 0.5
+
+
+def test_garde_fou_de_retard_saute_whisper(tmp_path: Path, monkeypatch) -> None:
+    """Bloc en attente depuis plus que retard_max_s : pas de Whisper, VAD seulement."""
+    import edge.transcripteur as module
+
+    moteur = FauxMoteur()
+    cfg = ConfigTranscripteur(racine=tmp_path, retard_max_s=60.0)
+    silence = deposer_bloc(tmp_path, 9, 270.0, "2026-12-14T09:04:30.000Z")
+    st = Transcripteur(cfg, moteur).traiter(silence)
+    assert st is not None and (st.voix, st.segments) == (False, [])
+    monkeypatch.setattr(module, "parole_s", lambda audio: 12.5)
+    parole = deposer_bloc(tmp_path, 10, 300.0, "2026-12-14T09:05:00.000Z")
+    st = Transcripteur(cfg, moteur).traiter(parole)
+    assert st is not None and (st.voix, st.segments) == (True, [])
+    assert moteur.appels == []
+    recent = deposer_bloc(tmp_path, 11, 330.0, maintenant_utc())
+    Transcripteur(cfg, moteur).traiter(recent)
+    assert moteur.appels == ["blk_000011.wav"]
+
+
+def test_moteur_isole_rend_le_resultat_du_processus(tmp_path: Path) -> None:
+    from functools import partial
+
+    from edge.transcripteur import MoteurIsole
+
+    moteur = MoteurIsole("lent", partial(moteur_de_processus, 0.1))
+    try:
+        resultat = moteur.transcrire(tmp_path / "blk_000000.wav")
+        assert resultat.segments == [(0.0, 1.0, "Bonjour.", -0.2)]
+        assert moteur.transcrire(tmp_path / "blk_000001.wav").voix  # même processus
+    finally:
+        moteur.arreter()
+
+
+def test_moteur_isole_arrete_le_calcul_puis_repart(tmp_path: Path) -> None:
+    from functools import partial
+
+    from edge.transcripteur import MoteurIsole
+
+    moteur = MoteurIsole("lent", partial(moteur_de_processus, 60))
+    try:
+        debut = time.monotonic()
+        demande = debut + 0.5
+        resultat = moteur.transcrire(tmp_path / "blk_000000.wav",
+                                     lambda: time.monotonic() > demande)
+        assert resultat == Resultat(voix=True, abandonne=True)
+        assert time.monotonic() - debut < 10
+        assert moteur._processus is None  # processus arrêté : le CPU est rendu
+        moteur._fabrique = partial(moteur_de_processus, 0.1)
+        assert moteur.transcrire(tmp_path / "blk_000001.wav").segments  # relancé
+    finally:
+        moteur.arreter()
+
+
+def test_moteur_isole_rend_l_erreur_du_bloc(tmp_path: Path) -> None:
+    from functools import partial
+
+    from edge.transcripteur import MoteurIsole
+
+    moteur = MoteurIsole("lent", partial(moteur_de_processus, 0.1, echec=True))
+    try:
+        with pytest.raises(ValueError, match="WAV illisible"):
+            moteur.transcrire(tmp_path / "blk_000000.wav")
+    finally:
+        moteur.arreter()
