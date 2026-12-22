@@ -1,0 +1,39 @@
+// Octets envoyés, retransmissions TCP et temps d'aller-retour, par source et destination
+// (S4-2 b, D8). Lu par exporteur.py, qui l'expose à Prometheus.
+//
+// Tracepoints du noyau seulement (pas de kprobe : stables d'une version à l'autre, et présents
+// là où les kprobes sont désactivées). IPv4 seulement.
+
+// Chaque paquet remis à une carte réseau : taille au niveau IP (en-têtes compris). Avec la
+// segmentation déléguée (GSO/TSO), un « paquet » peut regrouper plusieurs segments : les octets
+// utiles sont exacts, les en-têtes sont sous-comptés de quelques pour cent.
+tracepoint:net:net_dev_start_xmit
+/args->protocol == 0x0800/
+{
+  $skb = (struct sk_buff *)args->skbaddr;
+  $ip = (struct iphdr *)($skb->head + $skb->network_header);
+  @octets[str(args->name), ntop($ip->saddr), ntop($ip->daddr)] = sum(args->len);
+}
+
+// Segment TCP renvoyé (perte ou délai dépassé).
+tracepoint:tcp:tcp_retransmit_skb
+/args->family == 2/
+{
+  @retransmissions[ntop(args->saddr), ntop(args->daddr)] = count();
+}
+
+// Temps d'aller-retour lissé de TCP (srtt, en microsecondes), relevé à chaque accusé reçu.
+tracepoint:tcp:tcp_probe
+/args->family == 2/
+{
+  $sk = (struct sock *)args->skaddr;
+  @srtt_us[ntop($sk->__sk_common.skc_rcv_saddr), ntop($sk->__sk_common.skc_daddr)] = args->srtt;
+}
+
+interval:s:5
+{
+  print(@octets);
+  print(@retransmissions);
+  print(@srtt_us);
+  clear(@srtt_us);  // aller-retour : seulement les connexions actives depuis le relevé précédent
+}
