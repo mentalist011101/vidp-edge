@@ -141,8 +141,9 @@ class Partage:
     _envois: deque[tuple[float, int, str]] = field(default_factory=deque)  # (instant, octets, flux)
 
     def flux(self, type_: str, produit: str | None, maintenant: float) -> str:
-        """Vidéo et sous-titres : hors partage ; segment : direct ou rattrapage selon son âge."""
-        if type_ != "segment":
+        """Vidéo et sous-titres : hors partage ; segment ou morceau de l'original : direct ou
+        rattrapage selon son âge."""
+        if type_ not in ("segment", "original"):
             return HORS_PARTAGE
         instant = _epoque(produit)
         if instant is not None and maintenant - instant > self.seuil_s:
@@ -188,7 +189,10 @@ def requete(d: Descripteur, racine: Path) -> Requete:
     if d.type == "st":
         return Requete(f"/api/v1/sous-titres/{node}/{video}/{d.numero}", corps,
                        {"Content-Type": "application/json"})
-    if d.type == "segment" and d.variante in ("360p", "480p"):
+    # Morceau de l'original : traitement « cloud » seulement, par l'appel des segments (contrat,
+    # section 7, 2026-12-22 ; #117).
+    if (d.type == "segment" and d.variante in ("360p", "480p")) or (
+            d.type == "original" and d.variante == "original"):
         return Requete(f"/api/v1/segments/{node}/{video}/{d.variante}/{d.numero}", corps, {
             "Content-Type": "video/mp2t",
             "X-VidP-Sha256": d.sha256,

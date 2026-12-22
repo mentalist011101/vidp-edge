@@ -75,7 +75,8 @@ RAISONS = (FICHIER_ABSENT, EMPREINTE, REFUSE, DESCRIPTEUR_ABSENT, DESCRIPTEUR_IL
 DEFINITIFS = ("confirme", "refuse", "perdu")
 TOLERANCE_S = 0.05  # écart admis entre bornes de morceaux et de segments (arrondis au ms)
 
-_PRIORITE = {"video": 0, "st": 1, "360p": 2, "480p": 3}
+# L'original n'est envoyé qu'en traitement « cloud » (#117), où il est la seule donnée.
+_PRIORITE = {"video": 0, "st": 1, "360p": 2, "original": 2, "480p": 3}
 _PRIORITE_INCONNUE = 99
 
 _SCHEMA = """

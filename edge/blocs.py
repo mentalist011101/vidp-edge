@@ -37,6 +37,7 @@ def demarrer(settings: EdgeSettings, arret: threading.Event) -> list[threading.T
         decoupeur = Decoupeur(ConfigDecoupeur(
             node=settings.node_id, flux=settings.flux, titre=settings.titre,
             source=settings.source_url, racine=settings.buffer_dir,
+            traitement=settings.traitement,
         ))
         blocs["decoupeur"] = decoupeur.executer
     else:

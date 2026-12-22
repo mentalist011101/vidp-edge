@@ -30,6 +30,7 @@ Décisions : D1, D3, D4, D5, D7 (voir `docs/JOURNAL.md`). Contrat entre les bloc
 | `EDGE_PART_RATTRAPAGE` | `0.3` | part des octets donnée au rattrapage (S2-2) |
 | `EDGE_PLAFOND_ENVOI_MO` | `256` | jauge des paliers : octets en attente d'envoi (S2-3) |
 | `EDGE_PLAFOND_ORIGINAUX_MO` | `4096` | espace des morceaux de l'original (S2-3) |
+| `EDGE_TRAITEMENT` | `edge` | `cloud` : baseline Cloud-only, l'Edge ne garde que l'original et l'envoie (#117) |
 | `EDGE_TRANSCRIPTEUR` | `true` | `false` : transcripteur arrêté |
 | `EDGE_WHISPER_MODELE` | `small` | modèle faster-whisper (D7) |
 | `EDGE_WHISPER_DOSSIER` | `/opt/whisper` dans l'image | dossier des modèles ; `small` y est inclus (`<dossier>/small/model.bin`). Hors de l'image, le modèle y est téléchargé au premier usage |
@@ -55,6 +56,20 @@ ls /tmp/buffer/a-envoyer /tmp/buffer/a-transcrire
 ```
 
 Tests : `pytest tests/test_decoupeur.py` (ignorés si ffmpeg est absent).
+
+## Traitement « cloud » : baseline Cloud-only (#117)
+
+`EDGE_TRAITEMENT=cloud` (contrat, section 7 ; décision de Luciano du 2026-12-22). L'Edge n'analyse rien, et le Cloud fait tout avec le même modèle final qu'en Edge-first (D7 : comparaison juste).
+
+- `video.json` porte `traitement` = `cloud`. Le traitement est fixé à la création de la vidéo : une vidéo reprise après un redémarrage garde le sien, même si la variable a changé.
+- Le découpeur lance un ffmpeg à une seule sortie : l'original, en morceaux d'environ 6 s, recopié sans réencodage (`-c copy`). Il n'y a ni 360p, ni 480p, ni WAV, donc le transcripteur n'a rien à faire. La mire n'a pas de flux encodé à recopier : elle est encodée une fois, comme le ferait une caméra (H.264, image clé toutes les 2 s, AAC).
+- Chaque descripteur `original` va dans `a-envoyer/` au lieu de `originaux/`. L'envoyeur l'envoie par l'appel des segments, `PUT /api/v1/segments/{node}/{video}/original/{n}`, avec les mêmes en-têtes, et le partage direct / rattrapage s'applique.
+- La fin de la vidéo (`fin_s` de `etat.json`) suit les morceaux de l'original : une reprise après une coupure reprend après le dernier morceau.
+
+Limites :
+- les paliers ne diffèrent pas les morceaux de l'original (le Cloud-only est la référence de comparaison, il n'a pas de dégradation) ;
+- le plafond des originaux (S2-3) ne s'applique pas : les morceaux envoyés restent sur le disque de l'Edge ;
+- les fichiers importés suivent encore le traitement « edge ».
 
 ## Ingestion des imports (S1-1)
 
