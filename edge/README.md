@@ -34,6 +34,9 @@ Décisions : D1, D3, D4, D5, D7 (voir `docs/JOURNAL.md`). Contrat entre les bloc
 | `EDGE_WHISPER_MODELE` | `small` | modèle faster-whisper (D7) |
 | `EDGE_WHISPER_DOSSIER` | `/opt/whisper` dans l'image | dossier des modèles ; `small` y est inclus (`<dossier>/small/model.bin`). Hors de l'image, le modèle y est téléchargé au premier usage |
 | `EDGE_WHISPER_THREADS` | `0` | fils de calcul de Whisper, `0` = choix de CTranslate2 |
+| `EDGE_BUDGET_BLOC_S` | `15` | budget de calcul d'un bloc de 30 s (D7) quand le lien vers le Cloud est disponible |
+| `EDGE_FENETRE_LIEN_S` | `60` | lien jugé disponible si le Cloud a confirmé un élément depuis moins de ce délai |
+| `EDGE_RETARD_MAX_S` | vide | garde-fou de D7 : bloc en attente depuis plus longtemps non transcrit ; vide = désactivé (seuil de D5 à mesurer) |
 
 ## Découpeur
 
@@ -95,7 +98,7 @@ Il lit les descripteurs `audio` de `a-transcrire/`, du plus ancien au plus réce
 
 Le journal « bloc transcrit » dit pourquoi un bloc a, ou n'a pas, de texte (champs hors schéma S) : `parole_s` (parole trouvée par la VAD), `langue_detectee` et `proba_detectee`, `segments_bruts` (segments rendus par Whisper avant le retrait des textes vides), `rejets_compression` et `rejets_logprob` (passes de décodage refusées, chacune relancée à une température plus haute avec 5 hypothèses : le chemin coûteux), `fenetres_ecartees` (fenêtres jetées par le filtre « pas de parole » de faster-whisper : `no_speech_prob` > 0,6 et probabilité moyenne < -1), et, s'il y a des segments, `temperature_max`, `no_speech_max` et `logprob_min`. Ces compteurs viennent des messages de débogage de faster-whisper 1.2, qui ne sortent pas dans les journaux du service.
 
-Pas encore fait : le budget de 15 s par bloc de D7 (abandon du brouillon quand le WAN est disponible, garde-fou de retard cumulé).
+Budget de D7 : Whisper tourne dans un processus à part (`MoteurIsole`), lancé au premier bloc et arrêté sur-le-champ si un bloc dépasse `EDGE_BUDGET_BLOC_S` (15 s) alors que le lien vers le Cloud est disponible (une confirmation depuis moins de `EDGE_FENETRE_LIEN_S`, 60 s, lue sur la date du dossier `envoye/`). Le bloc part alors comme brouillon abandonné (`voix` = `true`, aucun segment : à transcrire au Cloud, docs/INTERFACES.md section 6) et le journal dit « brouillon abandonné ». Lien coupé : le bloc est terminé. Le processus est relancé au bloc suivant, modèle rechargé (temps compté dans ce bloc). Garde-fou : `EDGE_RETARD_MAX_S` (désactivé par défaut, seuil de D5 à mesurer) saute Whisper pour un bloc trop en retard.
 
 Après un arrêt, un bloc dont le descripteur `st` existe déjà (dans `a-envoyer/` ou `envoye/`) n'est pas retranscrit : le Cloud ne reçoit jamais deux versions différentes du même bloc.
 

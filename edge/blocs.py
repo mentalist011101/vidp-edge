@@ -15,7 +15,7 @@ from edge.envoyeur import ConfigEnvoyeur, Envoyeur
 from edge.ingestion import ConfigIngestion, Ingestion
 from edge.paliers import MO, ConfigPaliers
 from edge.settings import EdgeSettings
-from edge.transcripteur import ConfigTranscripteur, MoteurWhisper, Transcripteur
+from edge.transcripteur import ConfigTranscripteur, MoteurIsole, Transcripteur
 
 log = logging.getLogger("edge.blocs")
 
@@ -46,9 +46,12 @@ def demarrer(settings: EdgeSettings, arret: threading.Event) -> list[threading.T
     else:
         log.info("EDGE_IMPORTS_DIR absent : ingestion des imports non démarrée")
     if settings.transcripteur:
-        moteur = MoteurWhisper(settings.whisper_modele, settings.whisper_dossier,
-                               settings.whisper_threads)
-        transcripteur = Transcripteur(ConfigTranscripteur(racine=settings.buffer_dir), moteur)
+        moteur = MoteurIsole.whisper(settings.whisper_modele, settings.whisper_dossier,
+                                     settings.whisper_threads)
+        transcripteur = Transcripteur(ConfigTranscripteur(
+            racine=settings.buffer_dir, budget_s=settings.budget_bloc_s,
+            fenetre_lien_s=settings.fenetre_lien_s, retard_max_s=settings.retard_max_s,
+        ), moteur)
         blocs["transcripteur"] = transcripteur.executer
     else:
         log.info("EDGE_TRANSCRIPTEUR=false : transcripteur non démarré")
