@@ -131,6 +131,60 @@ services:
       - edge-b-imports:/data/imports
     ports: ["8002:8000"]
 
+  # Observation (S4-2, D8), profil « observation » : docker compose --profile observation up.
+  # Un Prometheus en mode agent par Edge (journal sur disque, envoi différé) vers le Prometheus de
+  # la machine d'observation ; node_exporter et cAdvisor pour la machine et les conteneurs.
+  # Outils de mesure, hors des conteneurs durcis du système (D9).
+  prometheus:
+    image: prom/prometheus:v3.17.0
+    profiles: [observation]
+    command:
+      - --config.file=/etc/prometheus/observation.yml
+      - --storage.tsdb.path=/prometheus
+      - --web.enable-remote-write-receiver   # reçoit les échantillons des agents
+    volumes:
+      - ./observability/prometheus/observation.yml:/etc/prometheus/observation.yml:ro
+      - prometheus-donnees:/prometheus
+    ports: ["9090:9090"]
+
+  prometheus-agent-a: &prometheus-agent
+    image: prom/prometheus:v3.17.0
+    profiles: [observation]
+    command:
+      - --agent
+      - --config.file=/etc/prometheus/agent.yml
+      - --storage.agent.path=/prometheus
+      # Échantillons gardés jusqu'à 24 h s'ils ne sont pas partis (4 h par défaut) : une coupure
+      # plus longue que la rétention perdrait des métriques.
+      - --storage.agent.retention.max-time=24h
+    volumes:
+      - ./observability/prometheus/agent-edge-a.yml:/etc/prometheus/agent.yml:ro
+      - prometheus-agent-a:/prometheus
+
+  prometheus-agent-b:
+    <<: *prometheus-agent
+    volumes:
+      - ./observability/prometheus/agent-edge-b.yml:/etc/prometheus/agent.yml:ro
+      - prometheus-agent-b:/prometheus
+
+  node-exporter:
+    image: prom/node-exporter:v1.13.1
+    profiles: [observation]
+    command: [--path.rootfs=/host]
+    pid: host
+    volumes: ["/:/host:ro,rslave"]
+
+  cadvisor:   # lecture des conteneurs : accès à Docker et au système de l'hôte
+    image: gcr.io/cadvisor/cadvisor:v0.55.1
+    profiles: [observation]
+    privileged: true
+    devices: ["/dev/kmsg"]
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+
 volumes:
   pgdata:
   cloud-media:
@@ -139,3 +193,6 @@ volumes:
   edge-b-buffer:
   edge-a-imports:
   edge-b-imports:
+  prometheus-donnees:
+  prometheus-agent-a:
+  prometheus-agent-b:

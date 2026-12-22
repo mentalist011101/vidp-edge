@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import subprocess
+import sys
 import wave
 from pathlib import Path
 
@@ -117,3 +119,16 @@ def test_retard_de_publication_du_direct_seulement(tmp_path: Path, mode: str) ->
 
 def test_instant_horodatage_du_contrat() -> None:
     assert metriques.instant("1970-01-01T00:01:00.500Z") == 60.5
+
+
+def test_metriques_declarees_au_demarrage_de_l_application(tmp_path: Path) -> None:
+    """Processus neuf, sans les blocs : /metrics porte déjà les métriques de l'Edge."""
+    script = (
+        "import sys; from pathlib import Path; from fastapi.testclient import TestClient;"
+        "from edge.app import create_app; from edge.settings import EdgeSettings;"
+        "c = TestClient(create_app(EdgeSettings(node_id='edge-a', buffer_dir=Path(sys.argv[1]))));"
+        "print(c.get('/metrics').text)"
+    )
+    sortie = subprocess.run([sys.executable, "-c", script, str(tmp_path)],  # noqa: S603
+                            capture_output=True, text=True, check=True).stdout
+    assert "vidp_edge_calcul_bloc_secondes_count 0.0" in sortie
