@@ -15,7 +15,7 @@ Les points encore ouverts sont marqués **[OUVERT]** et regroupés en section 10
 
 Une vidéo C1 rejouée par la caméra simulée traverse un Edge, arrive au Cloud une seule fois et devient lisible sur la page, avec le brouillon de sous-titres. Tout tourne dans `docker-compose.dev.yml`.
 
-Hors tranche (sprints suivants) : buffer SQLite et priorités fines (S2-1), backoff et coupure WAN (S2-2), mTLS et Nginx (S5), retranscription au Cloud et envoi de l'audio (S3), import de fichiers de tout format, substitution du 360p dans la liste 480p (S0-3), k3s.
+Hors tranche (sprints suivants) : buffer SQLite et priorités fines (S2-1), backoff et coupure WAN (S2-2), mTLS et Nginx (S5), retranscription au Cloud et envoi de l'audio (S3), substitution du 360p dans la liste 480p (S0-3), k3s.
 
 ## 2. Les blocs
 
@@ -164,6 +164,8 @@ Côté ffmpeg : `-f hls -hls_time 6 -hls_list_size 0 -hls_flags temp_file -start
 - `cloud` (baseline Cloud-only, scénario obligatoire de l'énoncé) : l'Edge n'analyse rien. Le découpeur ne garde que la sortie « original » (`-c copy`), sans 360p, sans 480p et sans audio ; le transcripteur ne travaille pas. Chaque descripteur `original` est publié dans `a-envoyer/` au lieu de `originaux/`, et l'Edge l'envoie (section 7). Le Cloud transcode alors en 360p et 480p et transcrit avec le **même modèle final** qu'en Edge-first (D7 : comparaison juste). `variantes` garde `["360p", "480p"]` : ce sont les versions que le Cloud produira.
 - Côté Edge, la valeur vient d'une variable d'environnement, `EDGE_TRAITEMENT` (`edge` par défaut). Le nom de cette variable reste à confirmer par l'agent B, qui la code.
 
+**Vidéos importées** (décision du 2026-12-22, déléguée par Luciano à l'agent A, #113) : un fichier accepté par l'ingestion (`EDGE_IMPORTS_DIR/acceptes/<id>/`, S1-1) devient une vidéo `imp-<id>`, où `<id>` est l'identifiant de l'ingestion (nom du fichier ramené à `[a-z0-9-]`, puis les 12 premiers caractères de son SHA-256). Le nom est stable : un redémarrage retrouve la même vidéo, et deux dépôts du même contenu sont déjà refusés comme doublons. Dans `video.json` : `mode` = `import`, `titre` = nom du fichier déposé, `debut` = début de la découpe. Le découpeur lit `normalise.mp4` ; segments, blocs et descripteurs sont ceux du direct. **Original d'un import** : le fichier déposé, gardé tel quel dans `acceptes/<id>/source.<ext>`, sur le volume des imports hors du buffer plafonné. Le découpeur n'en fait donc pas de morceaux (aucun descripteur `original`), et la version normalisée n'est pas un original. Après un arrêt en cours de fichier, la reprise repart à `fin_s` (`-ss`, `decalage_s` = `fin_s`, numérotation continue) ; le fichier fini, `acceptes/<id>/decoupe.json` est écrit.
+
 **Schéma E (`etat.json`, interne à B2)**
 
 ```json
@@ -215,6 +217,10 @@ Côté ffmpeg : `-f hls -hls_time 6 -hls_list_size 0 -hls_flags temp_file -start
 - Les temps de faster-whisper sont relatifs au bloc : B3 ajoute le `debut_s` du bloc.
 - Bloc sans voix (VAD) : `voix` = `false`, `segments` = `[]`, et le bloc est quand même envoyé, pour que la page sache qu'il est traité.
 - `calcul_s` sert à vérifier le budget de 15 s par bloc (D7).
+- **Brouillon abandonné** (D7, décision du 2026-12-22, déléguée par Luciano à l'agent A, #110) : `voix` = `true`, `segments` = `[]`, `langue` = `proba_langue` = `null`, `calcul_s` = temps passé avant l'abandon. Sens : « parole détectée, pas de brouillon, à transcrire au Cloud ». Un bloc transcrit avec de la voix a toujours au moins un segment, et un bloc sans parole a `voix` = `false` : la combinaison est donc sans ambiguïté. Le schéma, la table `sous_titres` et l'API ne changent pas. Deux causes, données dans le journal de l'Edge (champ `abandon`) :
+  - `budget` : plus de 15 s de calcul (`EDGE_BUDGET_BLOC_S`) alors que le lien vers le Cloud est disponible ; Whisper tourne dans un processus à part, arrêté sur-le-champ ;
+  - `retard` : garde-fou, bloc en attente depuis plus de `EDGE_RETARD_MAX_S` ; Whisper n'est pas lancé, seule la VAD décide entre `voix` = `false` et brouillon abandonné. Désactivé par défaut : le seuil relève de D5 et sera fixé par la mesure.
+- **Lien disponible** (même décision) : le transcripteur le lit sur le volume, sans parler à l'envoyeur (section 5) : une confirmation du Cloud depuis moins de `EDGE_FENETRE_LIEN_S` (60 s), c'est-à-dire la date de modification du dossier `envoye/`, où l'envoyeur range chaque élément confirmé. Sans confirmation récente (démarrage, rien à envoyer, coupure), le lien est jugé coupé et le bloc est terminé quel que soit le temps : c'est l'erreur la moins coûteuse (du calcul en plus, jamais un sous-titre en moins pendant une coupure).
 - `incertain` reste `false` tant que le seuil n'est pas fixé (section 10) ; le `logprob` moyen de chaque segment est enregistré pour le fixer plus tard.
 
 **Tester seul.** Rejouer les blocs de C1 et les cas de B7 : sans son (aucun bloc), silences (`voix` = `false`), bruit ; vérifier le schéma et que `calcul_s` ≤ 15 sur la machine de développement (constat, pas une campagne de mesure).
