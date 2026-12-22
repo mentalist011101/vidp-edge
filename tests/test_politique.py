@@ -14,11 +14,14 @@ import pytest
 
 from edge.envoyeur import ConfigEnvoyeur, Envoyeur
 from edge.politique import (
+    ACTIONS,
+    DEPORT_NON_APPLIQUE,
     POLITIQUE,
     Autonomie,
     ConfigPolitique,
     Politique,
     flux_de,
+    flux_deporte,
     lire_politique,
 )
 from tests.outils_envoi import FauxCloud, deposer_tout, faux_cloud
@@ -116,6 +119,25 @@ def test_grille_de_d5(deborde: bool, lien_bon: bool, decision: str) -> None:
     assert Politique.cible(deborde, lien_bon) == decision
 
 
+@pytest.mark.parametrize("possible", [True, False])
+def test_deport_applique_seulement_avec_l_audio_opus(tmp_path: Path, possible: bool) -> None:
+    """#132 : sans audio Opus au Cloud, `deport` est publié mais sans effet."""
+    attente_whisper(tmp_path, VIDEO, 0, T0 - 120)
+    attente_whisper(tmp_path, "cam2-20261222-090000", 0, T0 - 10)
+    p = Politique(tmp_path, ConfigPolitique(duree_min_s=0, periode_s=0,
+                                            deport_possible=possible), maintenant=0)
+    assert p.tour(0, 1000, 0, False, maintenant=1, maintenant_utc=T0) == {
+        "cam1": "deport", "cam2": "edge"}
+    cam1 = lire_politique(tmp_path)["flux"]["cam1"]
+    assert cam1["applique"] is possible
+    assert cam1["action"] == (ACTIONS["deport"] if possible else DEPORT_NON_APPLIQUE)
+    # Le transcripteur ne saute Whisper que pour un déport appliqué, et seulement pour ce flux.
+    assert flux_deporte(tmp_path, VIDEO) is possible
+    assert flux_deporte(tmp_path, "cam1-20261222-100000") is possible  # même flux, autre vidéo
+    assert flux_deporte(tmp_path, "cam2-20261222-090000") is False
+    assert flux_deporte(tmp_path / "absent", VIDEO) is False
+
+
 def test_hysteresis_et_duree_minimale(tmp_path: Path) -> None:
     p = Politique(tmp_path, RAPIDE, maintenant=0)
 
@@ -195,10 +217,11 @@ def test_decision_visible_dans_le_journal_et_le_fichier(tmp_path: Path,
         p.tour(0, 1000, 0, False, maintenant=1, maintenant_utc=T0)
     [record] = [r for r in caplog.records if r.message == "décision de politique"]
     assert record.flux == "cam1" and record.decision == "deport" and record.avant == "edge"
-    assert record.retard_s == 120.0 and "S3-1" in record.action
+    assert record.retard_s == 120.0 and record.action == DEPORT_NON_APPLIQUE
     etat = lire_politique(tmp_path)
     cam1 = etat["flux"]["cam1"]
     assert cam1["decision"] == "deport" and cam1["raison"] == "Edge débordé, lien bon"
+    assert cam1["applique"] is False
     assert cam1["signaux"]["blocs_douteux"] == [0] and cam1["signaux"]["autonomie_s"] is None
     assert etat["maj"].endswith("Z")
     assert lire_politique(tmp_path / "absent") == {}

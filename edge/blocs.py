@@ -84,7 +84,8 @@ def demarrer(settings: EdgeSettings, arret: threading.Event) -> list[threading.T
                                                .politique_autonomie_basse_s,
                                                autonomie_haute_s=settings
                                                .politique_autonomie_haute_s,
-                                               duree_min_s=settings.politique_duree_min_s)))
+                                               duree_min_s=settings.politique_duree_min_s,
+                                               deport_possible=settings.audio_opus)))
         blocs["envoyeur"] = envoyeur.executer
     else:
         log.info("EDGE_ENVOYEUR=false : envoyeur non démarré")

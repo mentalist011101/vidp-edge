@@ -20,6 +20,7 @@ from common.contrat import Descripteur, SousTitres
 from common.fichiers import ecrire_json, sha256
 from common.ids import EventId
 from edge.decoupeur import ConfigDecoupeur, Decoupeur
+from edge.politique import ConfigPolitique, Politique
 from edge.transcripteur import ConfigTranscripteur, Resultat, Transcripteur
 
 VIDEO = "cam1-20261214-090000"
@@ -365,3 +366,67 @@ def test_moteur_isole_rend_l_erreur_du_bloc(tmp_path: Path) -> None:
             moteur.transcrire(tmp_path / "blk_000000.wav")
     finally:
         moteur.arreter()
+
+
+def politique_ecrite(racine: Path, decision: str, applique: bool = True) -> None:
+    """politique.json tel que l'écrit la politique (S3-2) pour le flux cam1."""
+    ecrire_json(racine / "politique.json", {"flux": {"cam1": {
+        "decision": decision, "applique": applique}}, "maj": "2026-12-22T10:00:00.000Z"})
+
+
+def test_flux_deporte_saute_whisper(tmp_path: Path, monkeypatch) -> None:
+    """Déport (#132) : pas de Whisper ; la VAD dit si le bloc part au Cloud."""
+    import edge.transcripteur as module
+
+    moteur = FauxMoteur()
+    politique_ecrite(tmp_path, "deport")
+    st = transcripteur(tmp_path, moteur).traiter(deposer_bloc(tmp_path, 0, 0.0, maintenant_utc()))
+    assert st is not None and (st.voix, st.segments) == (False, [])
+    monkeypatch.setattr(module, "parole_s", lambda audio: 8.0)
+    st = transcripteur(tmp_path, moteur).traiter(deposer_bloc(tmp_path, 1, 30.0, maintenant_utc()))
+    assert st is not None and (st.voix, st.segments, st.version) == (True, [], "brouillon")
+    assert moteur.appels == []
+
+
+@pytest.mark.parametrize("decision, applique", [("edge", True), ("degrade", True),
+                                                ("deport", False)])
+def test_whisper_tourne_hors_deport_applique(tmp_path: Path, decision: str,
+                                             applique: bool) -> None:
+    moteur = FauxMoteur()
+    politique_ecrite(tmp_path, decision, applique)
+    transcripteur(tmp_path, moteur).traiter(deposer_bloc(tmp_path, 0, 0.0, maintenant_utc()))
+    assert moteur.appels == ["blk_000000.wav"]
+
+
+def test_deport_vide_le_retard_puis_le_flux_revient_sur_l_edge(
+        tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
+    """Critère de #132 : un flux déporté n'occupe plus Whisper, son retard tombe, et la
+    politique le rend à l'Edge une fois la durée minimale passée (hystérésis de D5)."""
+    import logging
+
+    moteur = FauxMoteur()
+    t = transcripteur(tmp_path, moteur)
+    p = Politique(tmp_path, ConfigPolitique(duree_min_s=60, periode_s=0, deport_possible=True),
+                  maintenant=0)
+    vieux = time.time() - 150  # trois blocs en retard : Edge débordé
+    for n in range(3):
+        deposer_bloc(tmp_path, n, 30.0 * n, _utc(vieux + 30 * n))
+    assert p.tour(0, 1000, 0, False, maintenant=61, maintenant_utc=time.time())["cam1"] == "deport"
+    with caplog.at_level(logging.WARNING, logger="edge.transcripteur"):
+        for chemin in t.a_traiter():
+            t.traiter(chemin)
+    assert moteur.appels == []
+    assert {r.abandon for r in caplog.records if r.message == "brouillon abandonné"} <= {"deport"}
+    assert not list((tmp_path / "a-transcrire").iterdir())
+    # Plus de retard, mais la décision tient 60 s ; ensuite, retour à l'Edge et à Whisper.
+    assert p.tour(0, 1000, 0, False, maintenant=100, maintenant_utc=time.time())["cam1"] == "deport"
+    assert p.tour(0, 1000, 0, False, maintenant=122, maintenant_utc=time.time())["cam1"] == "edge"
+    t.traiter(deposer_bloc(tmp_path, 3, 90.0, maintenant_utc()))
+    assert moteur.appels == ["blk_000003.wav"]
+
+
+def _utc(instant: float) -> str:
+    from datetime import UTC, datetime
+
+    return datetime.fromtimestamp(instant, UTC).isoformat(timespec="milliseconds").replace(
+        "+00:00", "Z")

@@ -23,10 +23,15 @@ Visibilité : chaque changement de décision est journalisé avec les signaux qu
 l'état courant de chaque flux est écrit dans `politique.json`, à la racine du buffer (écriture
 atomique).
 
-Ce que la décision change aujourd'hui : `edge` et `degrade` sont déjà appliqués par les paliers.
-`deport` est décidé et publié, mais pas appliqué : envoyer les blocs bruts au Cloud demande un
-point d'API et un changement de contrat qui viennent avec S3-1. Les blocs douteux sont signalés
-sans action : depuis la révision de D7 (2026-12-04), le Cloud retranscrit déjà tous les blocs.
+Ce que la décision change : `edge` et `degrade` sont appliqués par les paliers (S2-3). `deport`
+(#132) : le transcripteur ne lance plus Whisper sur les blocs du flux ; la VAD seule dit s'ils
+contiennent de la parole, et ceux qui en contiennent partent comme des brouillons abandonnés, que
+le Cloud transcrit à partir de leur audio Opus (#116, #122). Il faut donc que l'audio Opus soit
+envoyé (`deport_possible`, c'est-à-dire EDGE_AUDIO_OPUS=true) ; sinon la décision `deport` reste
+publiée mais n'est pas appliquée (`applique` = false dans politique.json), car le Cloud n'aurait
+rien à transcrire. Le transcripteur lit politique.json avec `flux_deporte`.
+Les blocs douteux sont signalés sans action : depuis la révision de D7 (2026-12-04), le Cloud
+retranscrit déjà tous les blocs dont il reçoit l'audio.
 """
 
 from __future__ import annotations
@@ -50,9 +55,10 @@ POLITIQUE = "politique.json"
 DECISIONS = ("edge", "deport", "degrade")
 ACTIONS = {
     "edge": "tout sur l'Edge",
-    "deport": "non appliqué : l'envoi des blocs bruts au Cloud attend S3-1",
+    "deport": "Whisper de l'Edge sauté, transcription au Cloud depuis l'audio Opus",
     "degrade": "paliers de dégradation (S2-3), retard assumé",
 }
+DEPORT_NON_APPLIQUE = "non appliqué : audio Opus désactivé (EDGE_AUDIO_OPUS=false)"
 _VIDEO = re.compile(r"^(?P<flux>.+)-\d{8}-\d{6}$")
 
 
@@ -70,6 +76,7 @@ class ConfigPolitique:
     blocs_confiance: int = 4  # blocs transcrits pris pour la confiance
     seuil_douteux: float = -1.0  # logprob moyen ; -1 est le seuil de rejet de faster-whisper
     periode_s: float = 5.0  # intervalle minimal entre deux évaluations
+    deport_possible: bool = False  # EDGE_AUDIO_OPUS : sans audio au Cloud, pas de déport (#132)
 
     def __post_init__(self) -> None:
         if not 0 <= self.retard_bas_s < self.retard_haut_s:
@@ -253,11 +260,19 @@ class Politique:
         etat.changements += 1
         log.warning("décision de politique", extra={
             "flux": flux, "decision": cible, "avant": avant, "raison": raison,
-            "action": ACTIONS[cible], **etat.signaux})
+            "action": self.action(cible), **etat.signaux})
+
+    def applique(self, decision: str) -> bool:
+        """La décision a-t-elle un effet ? Seul `deport` peut ne pas en avoir."""
+        return decision != "deport" or self.cfg.deport_possible
+
+    def action(self, decision: str) -> str:
+        return ACTIONS[decision] if self.applique(decision) else DEPORT_NON_APPLIQUE
 
     def _ecrire(self) -> None:
-        etat = {flux: {"decision": e.decision, "action": ACTIONS[e.decision],
-                       "raison": e.raison, "changements": e.changements, "signaux": e.signaux}
+        etat = {flux: {"decision": e.decision, "applique": self.applique(e.decision),
+                       "action": self.action(e.decision), "raison": e.raison,
+                       "changements": e.changements, "signaux": e.signaux}
                 for flux, e in self.flux.items()}
         if etat != self._ecrit:
             ecrire_json(self.racine / POLITIQUE, {"flux": etat, "maj": utc_now()})
@@ -272,5 +287,14 @@ def lire_politique(racine: Path) -> dict:
         return {}
 
 
-__all__ = ["ACTIONS", "DECISIONS", "POLITIQUE", "ConfigPolitique", "Politique", "flux_de",
-           "lire_politique"]
+def flux_deporte(racine: Path, video: str) -> bool:
+    """Le flux de cette vidéo est-il déporté, avec effet ? Lu par le transcripteur (#132).
+
+    politique.json absent, illisible ou sans ce flux : non (tout reste sur l'Edge).
+    """
+    etat = lire_politique(racine).get("flux", {}).get(flux_de(video), {})
+    return etat.get("decision") == "deport" and etat.get("applique") is True
+
+
+__all__ = ["ACTIONS", "DECISIONS", "DEPORT_NON_APPLIQUE", "POLITIQUE", "ConfigPolitique",
+           "Politique", "flux_de", "flux_deporte", "lire_politique"]
