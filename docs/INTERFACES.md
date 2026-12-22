@@ -15,7 +15,7 @@ Les points encore ouverts sont marqués **[OUVERT]** et regroupés en section 10
 
 Une vidéo C1 rejouée par la caméra simulée traverse un Edge, arrive au Cloud une seule fois et devient lisible sur la page, avec le brouillon de sous-titres. Tout tourne dans `docker-compose.dev.yml`.
 
-Hors tranche (sprints suivants) : buffer SQLite et priorités fines (S2-1), backoff et coupure WAN (S2-2), mTLS et Nginx (S5), retranscription au Cloud et envoi de l'audio (S3), import de fichiers de tout format, substitution du 360p dans la liste 480p (S0-3), k3s.
+Hors tranche (sprints suivants) : buffer SQLite et priorités fines (S2-1), backoff et coupure WAN (S2-2), mTLS et Nginx (S5), retranscription au Cloud et envoi de l'audio (S3), substitution du 360p dans la liste 480p (S0-3), k3s.
 
 ## 2. Les blocs
 
@@ -151,6 +151,8 @@ Côté ffmpeg : `-f hls -hls_time 6 -hls_list_size 0 -hls_flags temp_file -start
 ```
 
 `debut` = instant où le découpeur lance ffmpeg pour la première fois (approximation, voir section 10). Pas de piste son (D1 bis) : `audio` = `false`, aucun bloc.
+
+**Vidéos importées** (décision du 2026-12-22, déléguée par Luciano à l'agent A, #113) : un fichier accepté par l'ingestion (`EDGE_IMPORTS_DIR/acceptes/<id>/`, S1-1) devient une vidéo `imp-<id>`, où `<id>` est l'identifiant de l'ingestion (nom du fichier ramené à `[a-z0-9-]`, puis les 12 premiers caractères de son SHA-256). Le nom est stable : un redémarrage retrouve la même vidéo, et deux dépôts du même contenu sont déjà refusés comme doublons. Dans `video.json` : `mode` = `import`, `titre` = nom du fichier déposé, `debut` = début de la découpe. Le découpeur lit `normalise.mp4` ; segments, blocs et descripteurs sont ceux du direct. **Original d'un import** : le fichier déposé, gardé tel quel dans `acceptes/<id>/source.<ext>`, sur le volume des imports hors du buffer plafonné. Le découpeur n'en fait donc pas de morceaux (aucun descripteur `original`), et la version normalisée n'est pas un original. Après un arrêt en cours de fichier, la reprise repart à `fin_s` (`-ss`, `decalage_s` = `fin_s`, numérotation continue) ; le fichier fini, `acceptes/<id>/decoupe.json` est écrit.
 
 **Schéma E (`etat.json`, interne à B2)**
 

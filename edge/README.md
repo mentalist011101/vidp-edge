@@ -24,6 +24,7 @@ Décisions : D1, D3, D4, D5, D7 (voir `docs/JOURNAL.md`). Contrat entre les bloc
 | `EDGE_FLUX` | `cam1` | nom du flux, début de l'identifiant des vidéos |
 | `EDGE_TITRE` | `Caméra 1` | titre des vidéos du flux |
 | `EDGE_IMPORTS_DIR` | vide (ingestion arrêtée) | dossier des fichiers importés, sur son propre volume (`/data/imports` en dev) |
+| `EDGE_IMPORT_TEMPS_REEL` | `true` | fichiers importés découpés à vitesse réelle (charge d'une caméra de plus) ; `false` : aussi vite que possible |
 | `EDGE_CLOUD_URL` | `http://cloud:8000` | adresse du Cloud pour l'envoyeur |
 | `EDGE_ENVOYEUR` | `true` | `false` : envoyeur non démarré |
 | `EDGE_ENVOIS_SIMULTANES` | `2` | envois simultanés vers le Cloud (S2-2) |
@@ -88,7 +89,9 @@ docker compose -f docker-compose.dev.yml cp video.mov edge-a:/data/imports/entre
 docker compose -f docker-compose.dev.yml exec edge-a cat /data/imports/bilan.json
 ```
 
-Pas encore fait : passer `normalise.mp4` au découpeur (vidéo en mode `import`) et afficher la progression (D1 ter).
+Découpe des imports (`edge/importeur.py`, #113) : chaque dossier de `acceptes/`, du plus ancien au plus récent et un à la fois, est passé au découpeur. La vidéo s'appelle `imp-<id>`, en mode `import`, avec pour titre le nom du fichier déposé ; ses segments et blocs suivent le même chemin que le direct (transcription, envoi). Il n'y a pas de morceaux d'original : l'original est `source.<ext>`, déjà gardé tel quel. Lecture à vitesse réelle par défaut (`EDGE_IMPORT_TEMPS_REEL`). Le fichier fini, `decoupe.json` est écrit et le fichier n'est plus repris ; après un arrêt, la découpe repart à la fin du dernier segment publié. Un fichier qui échoue 5 fois de suite est laissé de côté jusqu'au redémarrage (journal d'erreur, rien n'est supprimé).
+
+Pas encore fait : afficher la progression (D1 ter) ; ralentir la lecture des imports sous pression du buffer au lieu de changer de palier (D4).
 
 Tests : `pytest tests/test_ingestion.py`. Les fichiers de test sont fabriqués par ffmpeg avec les caractéristiques de la matrice : webcam H.264, téléphone vertical HEVC 10 bits avec rotation, sans son. S'y ajoutent les cas difficiles : images/s variables, deux pistes son, entrelacé, anamorphosé, WebM, fichiers coupés, son seul, MP3 avec pochette, fichier vide ou aléatoire.
 
