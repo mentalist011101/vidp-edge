@@ -17,12 +17,13 @@ pytestmark = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg a
 
 def test_sans_source_aucun_bloc(tmp_path: Path) -> None:
     settings = EdgeSettings(node_id="edge-a", buffer_dir=tmp_path, envoyeur=False,
-                            transcripteur=False)
+                            transcripteur=False, audio_opus=False)
     assert blocs.demarrer(settings, threading.Event()) == []
 
 
 def test_sans_source_le_transcripteur_demarre_seul(tmp_path: Path) -> None:
-    settings = EdgeSettings(node_id="edge-a", buffer_dir=tmp_path, envoyeur=False)
+    settings = EdgeSettings(node_id="edge-a", buffer_dir=tmp_path, envoyeur=False,
+                            audio_opus=False)
     arret = threading.Event()
     fils = blocs.demarrer(settings, arret)
     assert [f.name for f in fils] == ["transcripteur"]
@@ -34,7 +35,8 @@ def test_sans_source_le_transcripteur_demarre_seul(tmp_path: Path) -> None:
 
 def test_envoyeur_demarre_puis_s_arrete(tmp_path: Path) -> None:
     settings = EdgeSettings(node_id="edge-a", buffer_dir=tmp_path,
-                            cloud_url="http://127.0.0.1:9", transcripteur=False)
+                            cloud_url="http://127.0.0.1:9", transcripteur=False,
+                            audio_opus=False)
     arret = threading.Event()
     fils = blocs.demarrer(settings, arret)
     assert [f.name for f in fils] == ["envoyeur"]
@@ -45,9 +47,11 @@ def test_envoyeur_demarre_puis_s_arrete(tmp_path: Path) -> None:
         assert not fil.is_alive()
 
 
-def test_audio_opus_demarre_seulement_si_active(tmp_path: Path) -> None:
+def test_audio_opus_demarre_par_defaut(tmp_path: Path) -> None:
+    """#136 : audio Opus actif par défaut ; EDGE_AUDIO_OPUS=false l'arrête (tests ci-dessus)."""
     settings = EdgeSettings(node_id="edge-a", buffer_dir=tmp_path, envoyeur=False,
-                            transcripteur=False, audio_opus=True)
+                            transcripteur=False)
+    assert settings.audio_opus
     arret = threading.Event()
     fils = blocs.demarrer(settings, arret)
     assert [f.name for f in fils] == ["audio"]
@@ -59,7 +63,7 @@ def test_audio_opus_demarre_seulement_si_active(tmp_path: Path) -> None:
 
 def test_decoupeur_demarre_puis_s_arrete(tmp_path: Path) -> None:
     settings = EdgeSettings(node_id="edge-b", buffer_dir=tmp_path, source_url="mire",
-                            envoyeur=False, transcripteur=False)
+                            envoyeur=False, transcripteur=False, audio_opus=False)
     arret = threading.Event()
     fils = blocs.demarrer(settings, arret)
     assert [f.name for f in fils] == ["decoupeur"]

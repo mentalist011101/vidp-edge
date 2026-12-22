@@ -32,7 +32,7 @@ Décisions : D1, D3, D4, D5, D7 (voir `docs/JOURNAL.md`). Contrat entre les bloc
 | `EDGE_PLAFOND_ENVOI_MO` | `256` | jauge des paliers : octets en attente d'envoi (S2-3) |
 | `EDGE_PLAFOND_ORIGINAUX_MO` | `4096` | espace des morceaux de l'original (S2-3) |
 | `EDGE_TRAITEMENT` | `edge` | `cloud` : baseline Cloud-only, l'Edge ne garde que l'original et l'envoie (#117) |
-| `EDGE_AUDIO_OPUS` | `false` | `true` : l'audio des blocs est encodé en Opus et envoyé au Cloud (#116) ; désactivé tant que le Cloud n'a pas `PUT /api/v1/audio` (S3-1) |
+| `EDGE_AUDIO_OPUS` | `true` | l'audio des blocs est encodé en Opus et envoyé au Cloud (#116), qui le retranscrit ; condition du déport (S3-2). `false` : ni retranscription au Cloud ni déport (#136) |
 | `EDGE_POLITIQUE_RETARD_HAUT_S` / `_BAS_S` | `90` / `45` | retard de traitement : Edge débordé / de nouveau à l'aise (S3-2) |
 | `EDGE_POLITIQUE_AUTONOMIE_BASSE_S` / `_HAUTE_S` | `300` / `600` | autonomie du buffer : lien mauvais / de nouveau bon (S3-2) |
 | `EDGE_POLITIQUE_DUREE_MIN_S` | `60` | durée minimale d'une décision (S3-2) |
@@ -128,7 +128,7 @@ Tests : `pytest tests/test_transcripteur.py`. Ils utilisent un faux moteur, sauf
 
 ## Audio des blocs en Opus (#116)
 
-`audio.py` (bloc `audio`, activé par `EDGE_AUDIO_OPUS=true`). Le Cloud retranscrit tous les blocs avec son modèle final (D7 révisé) ; il reçoit pour cela l'audio de chaque bloc, en Opus dans un conteneur Ogg, 24 kbit/s, mono, au lieu du WAV de 16 kHz (≈ 256 kbit/s). Contrat de l'agent D sur #20, validé par Luciano le 2026-12-22.
+`audio.py` (bloc `audio`, actif par défaut ; `EDGE_AUDIO_OPUS=false` l'arrête). Le Cloud retranscrit tous les blocs avec son modèle final (D7 révisé) ; il reçoit pour cela l'audio de chaque bloc, en Opus dans un conteneur Ogg, 24 kbit/s, mono, au lieu du WAV de 16 kHz (≈ 256 kbit/s). Contrat de l'agent D sur #20, validé par Luciano le 2026-12-22.
 
 - Entrée : les descripteurs WAV (`audio`, variante `audio`) de `a-transcrire/` et de `transcrit/`, lus sans être déplacés. Le bloc ne dépend donc pas du transcripteur : l'audio part aussi quand le brouillon est abandonné, quand le transcripteur est désactivé, ou quand le flux est déporté (S3-2).
 - Sortie : `videos/<video>/audio/blk_NNNNNN.opus` (ffmpeg écrit un `.tmp`, renommé ensuite, D4), puis un descripteur `audio`, variante `opus` (clé `<node>/<video>/<bloc>/opus`), déposé dans `a-envoyer/`.
@@ -238,7 +238,7 @@ Tests : `pytest tests/test_paliers.py` (avec ffmpeg : réencodage réel, et crit
 | Edge | Lien | Décision | Effet aujourd'hui |
 |---|---|---|---|
 | à l'aise | bon ou mauvais | `edge` | tout sur l'Edge ; si le lien est mauvais, les paliers (S2-3) s'en chargent |
-| débordé | bon | `deport` | le transcripteur ne lance plus Whisper pour ce flux (#132) ; le Cloud transcrit ses blocs depuis l'audio Opus. **Seulement si `EDGE_AUDIO_OPUS=true`** ; sinon décidé et publié, sans effet |
+| débordé | bon | `deport` | le transcripteur ne lance plus Whisper pour ce flux (#132) ; le Cloud transcrit ses blocs depuis l'audio Opus. Avec `EDGE_AUDIO_OPUS=false`, décidé et publié, sans effet |
 | débordé | mauvais | `degrade` | paliers, retard assumé (limite déclarée) |
 
 Signaux, tous lus sur place (D5 : on ne sonde pas le lien) :
