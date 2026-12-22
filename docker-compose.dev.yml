@@ -58,7 +58,7 @@ services:
 
   # Worker du Cloud (D11, S3-1) : vide la file de travaux PostgreSQL, à part de l'API. Image
   # « worker » du Cloud : ffmpeg et modèle large-v3-turbo inclus (téléchargé à la construction).
-  # Les blocs audio n'arrivent pas encore au Cloud (extension du contrat F4 à venir) : la file
+  # Les blocs audio n'arrivent pas encore au Cloud (route PUT /api/v1/audio/… à venir) : la file
   # reste vide. Plusieurs workers : --scale cloud-worker=2.
   cloud-worker:
     build: { context: ., dockerfile: cloud/Dockerfile, target: worker }

@@ -53,9 +53,9 @@ Types de travaux :
 
 | Type | Traitement | Clé |
 |---|---|---|
-| `retranscription` | Retranscrit un bloc audio du volume de travail avec large-v3-turbo (faisceau 5, langue fr/en, VAD) et inscrit la version `finale` des sous-titres ; ne refait rien si elle existe déjà | `edge-a/<video>/<bloc>/audio` |
+| `retranscription` | Retranscrit un bloc audio du volume de travail avec large-v3-turbo (faisceau 5, langue fr/en, VAD) et inscrit la version `finale` des sous-titres ; ne refait rien si elle existe déjà | `edge-a/<video>/<bloc>/opus` |
 
-Le mode Cloud-only viendra avec l'envoi du brut au Cloud. Pour l'instant, aucun bloc audio n'arrive au Cloud (extension du contrat F4 à venir) : la file reste vide.
+Le mode Cloud-only viendra avec l'envoi du brut au Cloud. Pour l'instant, aucun bloc audio n'arrive au Cloud : la route `PUT /api/v1/audio/…` du contrat F4 (variante `opus`) est la prochaine étape de S3-1. En attendant, la file reste vide.
 
 Deux images, depuis le même `Dockerfile` : l'API (par défaut) et le worker (`--target worker`), avec ffmpeg et le modèle inclus (D6, D12).
 

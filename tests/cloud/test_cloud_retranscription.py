@@ -72,14 +72,14 @@ def video_id(client: TestClient, conn) -> int:
     return conn.execute("SELECT id FROM videos").fetchone()["id"]
 
 
-def bloc(numero: int = 3, chemin: str = "edge-a/v/audio/blk_000003.ogg") -> Bloc:
+def bloc(numero: int = 3, chemin: str = "edge-a/v/opus/blk_000003.opus") -> Bloc:
     return Bloc(node=NODE, video=VIDEO, bloc=numero, reprise=0, debut_s=90.0, duree_s=30.0,
                 chemin=chemin)
 
 
 @pytest.fixture
 def travail_dir(tmp_path: Path) -> Path:
-    fichier = tmp_path / "edge-a/v/audio/blk_000003.ogg"
+    fichier = tmp_path / "edge-a/v/opus/blk_000003.opus"
     fichier.parent.mkdir(parents=True)
     fichier.write_bytes(b"audio")
     return tmp_path
@@ -101,7 +101,7 @@ def test_sous_titres_sans_voix() -> None:
 
 
 def test_cle_du_travail() -> None:
-    assert cle(NODE, VIDEO, 3) == f"{NODE}/{VIDEO}/3/audio"
+    assert cle(NODE, VIDEO, 3) == f"{NODE}/{VIDEO}/3/opus"
 
 
 def test_version_finale_inscrite_et_lue_par_f5(client, conn, reserve, video_id,
@@ -111,7 +111,7 @@ def test_version_finale_inscrite_et_lue_par_f5(client, conn, reserve, video_id,
     worker = Worker(reserve, {TYPE: Retranscription(reserve, moteur, travail_dir)}, nom="w1",
                     duree_limite_s=60)
     assert worker.un_tour() is True
-    assert moteur.appels == [travail_dir / "edge-a/v/audio/blk_000003.ogg"]
+    assert moteur.appels == [travail_dir / "edge-a/v/opus/blk_000003.opus"]
     lg = conn.execute("SELECT etat, resultat FROM travaux").fetchone()
     assert lg["etat"] == "fait"
     assert lg["resultat"]["inscrit"] is True and lg["resultat"]["repliques"] == 2

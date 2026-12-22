@@ -140,8 +140,8 @@ class Bloc(BaseModel):
 
 
 def cle(node: str, video: str, bloc: int) -> str:
-    """Clé du travail : celle du bloc audio (D3), edge-a/<video>/<bloc>/audio."""
-    return EventId(node, video, bloc, "audio").key()
+    """Clé du travail : celle du bloc Opus reçu (D3, contrat F4), edge-a/<video>/<bloc>/opus."""
+    return EventId(node, video, bloc, "opus").key()
 
 
 def enfiler_retranscription(conn: Connection, video_id: int, bloc: Bloc, *,
