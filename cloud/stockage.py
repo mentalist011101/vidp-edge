@@ -74,6 +74,7 @@ class DepotTravail:
 
     <racine>/<node>/<video>/opus/blk_000003.opus
     <racine>/<node>/<video>/original/orig_000017.ts
+    <racine>/<node>/<video>/blocs/blk_000003.wav      # extrait des morceaux (Cloud-only)
     """
 
     def __init__(self, racine: Path) -> None:
@@ -88,6 +89,13 @@ class DepotTravail:
             raise ValueError(f"numéro invalide : {numero}")
         dossier = self._videos.dossier_video(node, video).relative_to(self.racine)
         return dossier / variante / NOMS_RECUS[variante].format(numero)
+
+    def relatif_bloc(self, node: str, video: str, bloc: int) -> Path:
+        """Bloc audio WAV extrait des morceaux de l'original (mode Cloud-only)."""
+        if bloc < 0:
+            raise ValueError(f"bloc invalide : {bloc}")
+        dossier = self._videos.dossier_video(node, video).relative_to(self.racine)
+        return dossier / "blocs" / f"blk_{bloc:06d}.wav"
 
     def ecrire(self, node: str, video: str, variante: str, numero: int, contenu: bytes) -> Path:
         """Écrit l'élément (.tmp puis renommage, D4) ; renvoie son chemin relatif."""

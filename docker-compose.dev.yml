@@ -59,16 +59,17 @@ services:
 
   # Worker du Cloud (D11, S3-1) : vide la file de travaux PostgreSQL, à part de l'API. Image
   # « worker » du Cloud : ffmpeg et modèle large-v3-turbo inclus (téléchargé à la construction).
-  # Lit les blocs audio déposés par l'API dans le volume partagé cloud-travail. Plusieurs
-  # workers : --scale cloud-worker=2.
+  # Lit les éléments déposés par l'API dans le volume partagé cloud-travail ; en mode Cloud-only,
+  # publie aussi des segments dans cloud-media. Plusieurs workers : --scale cloud-worker=2.
   cloud-worker:
     build: { context: ., dockerfile: cloud/Dockerfile, target: worker }
     <<: *hardening
     environment:
       CLOUD_DATABASE_URL: postgresql://vidp@postgres:5432/vidp
-      CLOUD_WORKER_TYPES: retranscription
+      CLOUD_WORKER_TYPES: retranscription,cloud-only
     volumes:
       - cloud-travail:/data/travail   # écrit par l'API, lu par le worker
+      - cloud-media:/data/media   # segments publiés par le mode Cloud-only
     depends_on:
       postgres: { condition: service_healthy }
     healthcheck:

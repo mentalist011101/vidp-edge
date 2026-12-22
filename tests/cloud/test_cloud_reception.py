@@ -432,3 +432,16 @@ def test_traitement_enregistre(client: TestClient, base: str) -> None:
     with psycopg.connect(base) as conn:
         assert conn.execute("SELECT traitement FROM videos").fetchone()[0] == "cloud"
 
+
+
+@pytest.mark.parametrize(("traitement", "attendus"), [
+    ("edge", []),
+    ("cloud", [("cloud-only", f"{NODE}/{VIDEO}/-/-")]),
+])
+def test_fin_met_en_file_les_derniers_blocs_en_cloud_only(
+    client: TestClient, base: str, traitement: str, attendus: list
+) -> None:
+    put_video(client, traitement=traitement)
+    fin = {"dernier_segment": 3, "fin": "2026-12-14T09:00:24.000Z"}
+    assert client.put(f"/api/v1/videos/{NODE}/{VIDEO}/fin", json=fin).status_code == 201
+    assert [(t, c) for t, c, _ in travaux(base)] == attendus
