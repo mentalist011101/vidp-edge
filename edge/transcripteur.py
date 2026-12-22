@@ -228,7 +228,7 @@ def _servir(conn, fabrique: Callable[[], Moteur]) -> None:
     """Boucle du processus de calcul : un chemin de bloc reçu, un résultat (ou une erreur) rendu."""
     from common.logs import setup_logging
 
-    setup_logging("edge", os.environ.get("EDGE_LOG_LEVEL", "INFO"))
+    setup_logging("edge", os.environ.get("EDGE_LOG_LEVEL", "INFO"), os.environ.get("EDGE_NODE_ID"))
     moteur = fabrique()
     while True:
         try:

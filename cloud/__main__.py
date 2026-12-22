@@ -14,7 +14,7 @@ from common.logs import setup_logging
 
 def main() -> None:
     settings = CloudSettings()
-    setup_logging("cloud", settings.log_level)
+    setup_logging("cloud", settings.log_level, "cloud")
     logging.getLogger("cloud").info(
         "démarrage", extra={"database_configured": settings.database_url is not None}
     )

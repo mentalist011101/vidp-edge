@@ -16,17 +16,24 @@ _DROPPED = {"color_message"}
 
 
 class JsonFormatter(logging.Formatter):
-    """Une ligne JSON : horodatage UTC à la ms, niveau, service, logger, message, extra."""
+    """Une ligne JSON : horodatage UTC à la ms, niveau, service, machine, logger, message, extra.
 
-    def __init__(self, service: str) -> None:
+    `host` est la machine qui écrit (edge-a, cloud…), libellé `node` dans Loki (S4-3). Il est
+    distinct du champ `node` d'un événement, qui nomme l'Edge d'origine du segment : un journal du
+    Cloud sur un segment d'edge-a porte host=cloud et node=edge-a.
+    """
+
+    def __init__(self, service: str, host: str | None = None) -> None:
         super().__init__()
         self.service = service
+        self.host = host
 
     def format(self, record: logging.LogRecord) -> str:
         entry: dict[str, object] = {
             "ts": format_utc(datetime.fromtimestamp(record.created, UTC)),
             "level": record.levelname,
             "service": self.service,
+            **({"host": self.host} if self.host else {}),
             "logger": record.name,
             "msg": record.getMessage(),
         }
@@ -38,10 +45,10 @@ class JsonFormatter(logging.Formatter):
         return json.dumps(entry, ensure_ascii=False, default=str)
 
 
-def setup_logging(service: str, level: str = "INFO") -> None:
+def setup_logging(service: str, level: str = "INFO", host: str | None = None) -> None:
     """Remplace la configuration du logger racine : JSON sur stdout seulement."""
     handler = logging.StreamHandler(sys.stdout)
-    handler.setFormatter(JsonFormatter(service))
+    handler.setFormatter(JsonFormatter(service, host))
     root = logging.getLogger()
     root.handlers[:] = [handler]
     root.setLevel(level.upper())
