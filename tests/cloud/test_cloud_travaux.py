@@ -54,6 +54,13 @@ def test_type_avec_trait_d_union_accepte(conn) -> None:
     assert enfiler(conn, "cloud-only", "edge-a/v/0/original") is not None
 
 
+def test_prise_rend_le_temps_d_attente(conn) -> None:
+    enfiler(conn, "essai", "a")
+    conn.execute("UPDATE travaux SET disponible = now() - interval '42 seconds'")
+    travail = prendre(conn, ["essai"], "w1", 60)
+    assert 42 <= travail.attente_s < 50
+
+
 def test_prendre_par_priorite_puis_anciennete(conn) -> None:
     a = enfiler(conn, "essai", "a")
     b = enfiler(conn, "essai", "b", priorite=5)

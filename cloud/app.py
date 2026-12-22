@@ -11,10 +11,17 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
+from prometheus_client import REGISTRY
 
 from cloud.db import ouvrir_reserve
 from cloud.export import export_router
 from cloud.lecture import lecture_router
+from cloud.metriques import (
+    CollecteurTravaux,
+    metriques_router,
+    observer_reception,
+    variante_du_chemin,
+)
 from cloud.reception import Contexte, ErreurApi, reception_router
 from cloud.settings import CloudSettings
 from cloud.stockage import DepotTravail, Stockage
@@ -40,6 +47,12 @@ def database_ready(settings: CloudSettings) -> Readiness:
     return Readiness(True, "base joignable")
 
 
+def compter_refus(request: Request, code: str) -> None:
+    """Envoi refusé par la réception (F4) : compté avec son code d'erreur (D8)."""
+    if request.method == "PUT" and request.url.path.startswith("/api/v1/"):
+        observer_reception(variante_du_chemin(request.url.path), code)
+
+
 def create_app(settings: CloudSettings) -> FastAPI:
     ctx = Contexte(reserve=None, stockage=Stockage(settings.media_dir),
                    max_segment_octets=settings.max_segment_octets,
@@ -47,11 +60,17 @@ def create_app(settings: CloudSettings) -> FastAPI:
 
     @asynccontextmanager
     async def cycle_de_vie(_: FastAPI) -> AsyncIterator[None]:
+        collecteur = None
         if settings.database_url:
             ctx.reserve = ouvrir_reserve(settings.database_url, settings.db_pool_max)
+            # File de travaux comptée par l'API : visible même si aucun worker ne tourne.
+            collecteur = CollecteurTravaux(ctx.reserve)
+            REGISTRY.register(collecteur)
         try:
             yield
         finally:
+            if collecteur is not None:
+                REGISTRY.unregister(collecteur)
             if ctx.reserve is not None:
                 ctx.reserve.close()
 
@@ -59,18 +78,21 @@ def create_app(settings: CloudSettings) -> FastAPI:
     app = FastAPI(title="VidP-Edge — Cloud", redoc_url=None, lifespan=cycle_de_vie)
 
     @app.exception_handler(ErreurApi)
-    async def erreur_api(_: Request, exc: ErreurApi) -> JSONResponse:
+    async def erreur_api(request: Request, exc: ErreurApi) -> JSONResponse:
+        compter_refus(request, exc.code)
         return exc.reponse()
 
     @app.exception_handler(RequestValidationError)
-    async def requete_invalide(_: Request, exc: RequestValidationError) -> JSONResponse:
+    async def requete_invalide(request: Request, exc: RequestValidationError) -> JSONResponse:
         # Même forme que les autres erreurs du contrat : {"erreur": …, "detail": …}.
         details = "; ".join(
             f"{'.'.join(str(x) for x in e['loc'])} : {e['msg']}" for e in exc.errors()
         )
+        compter_refus(request, "invalide")
         return ErreurApi(422, "invalide", details).reponse()
 
     app.include_router(health_router(lambda: database_ready(settings)))
+    app.include_router(metriques_router())
     app.include_router(reception_router(ctx))
     app.include_router(lecture_router(ctx))
     app.include_router(export_router(ctx))
