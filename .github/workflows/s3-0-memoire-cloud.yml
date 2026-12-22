@@ -51,14 +51,14 @@ jobs:
         if: always()
         run: |
           cd spikes/s3-0-memoire-cloud
-          test -d results || exit 0
+          test -d results/essai-2 || exit 0
           echo "=== DEBUT RESULTATS S3-0 ==="
-          tar czf - results | base64 -w 0; echo
+          tar czf - results/essai-2 | base64 -w 0; echo
           echo "=== FIN RESULTATS S3-0 ==="
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: s3-0-results
-          path: spikes/s3-0-memoire-cloud/results
+          path: spikes/s3-0-memoire-cloud/results/essai-2
           if-no-files-found: ignore

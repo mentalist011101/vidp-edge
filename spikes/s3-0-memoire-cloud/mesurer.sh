@@ -9,6 +9,7 @@ set -euo pipefail
 
 ici=$(cd "$(dirname "$0")" && pwd)
 PASSAGES=${PASSAGES:-5}
+ESSAI=${ESSAI:-2}
 CLUSTER=s3-0
 NOEUD=k3d-$CLUSTER-server-0
 K3S_IMAGE=rancher/k3s:v1.35.11-k3s1
@@ -22,7 +23,7 @@ horodatage() { date -u +%Y-%m-%dT%H:%M:%S.%3NZ; }
 for image in postgres:17.12-alpine nginx:1.27-alpine; do docker pull -q "$image" >/dev/null; done
 
 for n in $(seq 1 "$PASSAGES"); do
-    dossier="$ici/results/passage-$n"
+    dossier="$ici/results/essai-$ESSAI/passage-$n"
     rm -rf "$dossier"; mkdir -p "$dossier"
     phases="$dossier/phases.csv"; echo "ts,phase" > "$phases"
     phase() { echo "$(horodatage),$1" >> "$phases"; echo "[passage $n] $1"; }
@@ -43,6 +44,11 @@ for n in $(seq 1 "$PASSAGES"); do
     echantillonneur=$!
 
     phase deploiement
+    # Essai 2 : PostgreSQL d'abord, attendu prêt, puis l'API et Nginx. À l'essai 1, l'API
+    # attendait la base 60 s puis s'arrêtait (comportement prévu, D6) : un redémarrage par
+    # passage, sans lien avec la mémoire (README, « Essai 1 »).
+    kubectl apply -f "$ici/manifestes/cloud.yaml" -l etape=base >/dev/null
+    kubectl -n vidp rollout status deployment/postgres --timeout=300s >/dev/null
     kubectl apply -f "$ici/manifestes/cloud.yaml" >/dev/null
     for d in postgres cloud nginx; do
         kubectl -n vidp rollout status "deployment/$d" --timeout=300s >/dev/null
@@ -67,6 +73,13 @@ for n in $(seq 1 "$PASSAGES"); do
     touch "$arret"; wait "$echantillonneur" || true
     # Données brutes du passage.
     kubectl -n vidp logs job/retranscription > "$dossier/retranscription.log" 2>&1 || true
+    # Journaux de chaque conteneur du Cloud, et de son exécution précédente s'il a redémarré.
+    for pod in $(kubectl -n vidp get pods -o name); do
+        nom=${pod#pod/}
+        kubectl -n vidp logs "$pod" --all-containers > "$dossier/logs-$nom.txt" 2>&1 || true
+        kubectl -n vidp logs "$pod" --all-containers --previous \
+            > "$dossier/logs-$nom-precedent.txt" 2>/dev/null || rm -f "$dossier/logs-$nom-precedent.txt"
+    done
     kubectl get pods -A -o json > "$dossier/pods.json"
     kubectl get events -A --sort-by=.lastTimestamp > "$dossier/evenements.txt" 2>&1 || true
     kubectl get node -o json > "$dossier/noeud.json"
@@ -94,4 +107,4 @@ PY
     k3d cluster delete "$CLUSTER" >/dev/null
 done
 
-python3 "$ici/analyse.py" "$ici/results"
+python3 "$ici/analyse.py" "$ici/results/essai-$ESSAI"

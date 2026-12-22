@@ -1,13 +1,15 @@
 # Cloud de la mesure S3-0 (README.md) : PostgreSQL, API, Nginx, dans l'espace de noms vidp.
 # Aucune limite de mémoire : la mesure porte sur ce que l'ensemble demande.
+# Étiquette etape=base : appliquée et attendue d'abord (essai 2, README « Correction du banc »).
 apiVersion: v1
 kind: Namespace
 metadata:
   name: vidp
+  labels: {etape: base}
 ---
 apiVersion: apps/v1
 kind: Deployment
-metadata: {name: postgres, namespace: vidp}
+metadata: {name: postgres, namespace: vidp, labels: {etape: base}}
 spec:
   replicas: 1
   selector: {matchLabels: {app: postgres}}
@@ -32,7 +34,7 @@ spec:
 ---
 apiVersion: v1
 kind: Service
-metadata: {name: postgres, namespace: vidp}
+metadata: {name: postgres, namespace: vidp, labels: {etape: base}}
 spec:
   selector: {app: postgres}
   ports: [{port: 5432}]

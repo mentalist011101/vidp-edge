@@ -71,10 +71,47 @@ Blocs audio : le **texte de lecture des vidéos de test** (`donnees/texte/texte-
 | `echantillonner.py` | Lecture du cgroup du nœud chaque seconde |
 | `mesurer.sh` | Campagne de 5 passages |
 | `analyse.py` | Verdict selon la règle, à partir des données brutes |
-| `results/` | Données brutes, un dossier par passage, et `resultat.json` |
+| `results/essai-N/` | Données brutes d'un essai : un dossier par passage, et `resultat.json` |
 
 Lancement : workflow `.github/workflows/s3-0-memoire-cloud.yml` (à la main ou par un envoi sur une branche `exp/` qui touche ce dossier).
 
 ## Résultat
+
+### Essai 1 (2026-12-22, run GitHub Actions 51019643154) : verdict littéral D, banc défectueux
+
+Données brutes : `results/essai-1/`, analysées par `analyse.py` sans aucun changement. Processeur du runner : AMD EPYC 7763 (2 CPU alloués au nœud).
+
+| Passage | Mémoire de travail max (Gio) | au repos | pendant la retranscription | `anon` max | `oom_kill` | Blocs | Calcul médian par bloc | Pod redémarré |
+|---|---|---|---|---|---|---|---|---|
+| 1 | 2,442 | 1,014 | 2,442 | 2,169 | 0 | 12/12 | 36,8 s | API, 1 fois |
+| 2 | 2,363 | 1,005 | 2,363 | 2,085 | 0 | 12/12 | 38,0 s | API, 1 fois |
+| 3 | 2,316 | 0,996 | 2,316 | 2,102 | 0 | 12/12 | 39,4 s | API, 1 fois |
+| 4 | 2,427 | 0,999 | 2,427 | 2,055 | 0 | 12/12 | 38,4 s | API, 1 fois |
+| 5 | 2,409 | 1,019 | 2,409 | 2,089 | 0 | 12/12 | 37,0 s | API, 1 fois |
+
+**Verdict appliqué par le script : D.** Le seuil de mémoire passe dans les 5 passages. Mais la définition de « processus tué » compte tout redémarrage d'un pod du Cloud, et le pod de l'API a redémarré une fois par passage.
+
+**Cause, d'après les données brutes (`pods.json`, `evenements.txt`, `echantillons.csv`)** : ce n'est pas un manque de mémoire.
+- Le conteneur s'est terminé avec le code **1** (`Error`), et non 137 (`OOMKilled`).
+- Il s'est arrêté environ 2 min 12 s après son lancement, **pendant le déploiement**, avant le repos et la retranscription.
+- La mémoire de travail du nœud valait alors environ 1,0 Gio, et le compteur `oom_kill` du nœud est resté à 0.
+- Explication : l'API attend la base 60 s au démarrage, puis s'arrête pour que l'orchestrateur la relance. C'est le comportement prévu (`cloud/db.py`, `migrer_avec_attente` ; D6). Sur un nœud de 2 CPU où tout démarre en même temps, PostgreSQL n'était pas prêt en 60 s (sonde `pg_isready` en échec).
+- Ce redémarrage ne dit donc rien de la question posée. Il vient du banc, qui lance l'API en même temps que la base.
+
+**Autres constats (hors règle)** :
+- `memory.current` brut monte jusqu'à 3,85-4,0 Gio : le cache de fichiers remplit l'enveloppe. C'est attendu, et c'est pourquoi la règle porte sur la mémoire de travail.
+- `memory.peak` vaut 4 Gio dès le début de chaque passage, à cause de l'import des images dans le nœud. Il est inutilisable ici : vider le cache ne remet pas ce compteur à zéro.
+- RSS maximal du processus turbo : **1 630 Mo**, contre 2 164 à 2 674 Mo dans S0-1 ter. Ce n'est pas le même processeur, ni le même script. Constat, sans explication vérifiée.
+- Temps de calcul : environ 37 à 39 s par bloc de 30 s avec 2 CPU, soit plus lent que le temps réel. La file de retranscription prend donc du retard sous charge continue (D12 : retard affiché).
+
+### Correction du banc (écrite le 2026-12-22, avant l'essai 2)
+
+- **Seul changement** : `mesurer.sh` déploie d'abord PostgreSQL (étiquette `etape=base`), attend qu'il soit prêt, puis déploie l'API et Nginx.
+- `mesurer.sh` garde en plus les journaux de chaque conteneur du Cloud, et ceux de l'exécution précédente si un conteneur a redémarré.
+- **La règle, le seuil, les définitions et `analyse.py` ne changent pas.** Un redémarrage d'un pod du Cloud compte toujours comme un processus tué.
+- Raison : le verdict doit répondre à la question (la mémoire de l'ensemble), pas à un défaut d'ordre de démarrage du banc. Dans le déploiement réel, l'API démarrera aussi après une base déjà prête (S5-4).
+- Les données de l'essai 1 restent versionnées, avec leur verdict littéral D.
+
+### Essai 2
 
 À remplir après la mesure.
