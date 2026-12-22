@@ -12,7 +12,8 @@ class EventId:
     """Identifie un envoi de façon unique ; sert aussi de clé dans les journaux.
 
     `variante` : `360p` ou `480p` (segment vidéo), `st` (sous-titres, `segment` = numéro du bloc
-    audio), `audio` (bloc audio, interne à l'Edge, jamais envoyé). `segment` et `variante` sont
+    audio), `audio` (bloc audio WAV, interne à l'Edge, jamais envoyé), `opus` (même bloc compressé,
+    envoyé au Cloud), `original` (morceau de l'original). `segment` et `variante` sont
     absents pour un événement qui concerne toute la vidéo. Nom tranché le 2026-12-15 (contrat,
     section 10) : le même mot que dans les chemins de F4 et les descripteurs.
     """

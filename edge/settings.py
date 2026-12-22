@@ -28,6 +28,9 @@ class EdgeSettings(BaseSettings):
     # EDGE_IMPORTS_DIR : dossier des fichiers importés (entree/, acceptes/, quarantaine/), sur
     # son propre volume, hors du buffer plafonné (D4). Vide : l'ingestion ne démarre pas.
     imports_dir: Path | None = None
+    # EDGE_IMPORT_TEMPS_REEL : fichiers importés découpés à vitesse réelle (charge d'une caméra de
+    # plus) ; false : aussi vite que le CPU le permet, au détriment du direct.
+    import_temps_reel: bool = True
     # Audio des blocs en Opus pour la retranscription au Cloud (#116, contrat de #20).
     # EDGE_AUDIO_OPUS=true l'active ; désactivé par défaut tant que le Cloud n'a pas son point
     # d'API (S3-1, agent C) : l'envoyeur réessaierait sans fin un 404.
@@ -39,6 +42,13 @@ class EdgeSettings(BaseSettings):
     # dans l'image, où small est inclus. Hors de l'image, faster-whisper le télécharge ici.
     whisper_dossier: Path | None = None
     whisper_threads: int = 0  # EDGE_WHISPER_THREADS : fils de calcul, 0 = choix de CTranslate2
+    # Budget de D7 : au-delà, le brouillon est abandonné si le lien vers le Cloud est disponible
+    # (une confirmation depuis moins de EDGE_FENETRE_LIEN_S), terminé sinon.
+    budget_bloc_s: float = 15.0  # EDGE_BUDGET_BLOC_S
+    fenetre_lien_s: float = 60.0  # EDGE_FENETRE_LIEN_S
+    # EDGE_RETARD_MAX_S : garde-fou de D7, bloc en attente depuis plus longtemps non transcrit.
+    # Vide (défaut) : désactivé, le seuil relève de D5 et sera fixé par la mesure.
+    retard_max_s: float | None = None
     http_host: str = "0.0.0.0"  # noqa: S104  (écoute dans le conteneur)
     http_port: int = 8000
     log_level: str = "INFO"

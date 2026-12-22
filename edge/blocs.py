@@ -13,10 +13,11 @@ import threading
 from edge.audio import ConfigAudio, EncodeurAudio
 from edge.decoupeur import ConfigDecoupeur, Decoupeur
 from edge.envoyeur import ConfigEnvoyeur, Envoyeur
+from edge.importeur import ConfigImporteur, Importeur
 from edge.ingestion import ConfigIngestion, Ingestion
 from edge.paliers import MO, ConfigPaliers
 from edge.settings import EdgeSettings
-from edge.transcripteur import ConfigTranscripteur, MoteurWhisper, Transcripteur
+from edge.transcripteur import ConfigTranscripteur, MoteurIsole, Transcripteur
 
 log = logging.getLogger("edge.blocs")
 
@@ -44,12 +45,19 @@ def demarrer(settings: EdgeSettings, arret: threading.Event) -> list[threading.T
         log.info("EDGE_SOURCE_URL absent : découpeur non démarré")
     if settings.imports_dir:
         blocs["ingestion"] = Ingestion(ConfigIngestion(racine=settings.imports_dir)).executer
+        blocs["importeur"] = Importeur(ConfigImporteur(
+            imports=settings.imports_dir, buffer=settings.buffer_dir, node=settings.node_id,
+            temps_reel=settings.import_temps_reel,
+        )).executer
     else:
         log.info("EDGE_IMPORTS_DIR absent : ingestion des imports non démarrée")
     if settings.transcripteur:
-        moteur = MoteurWhisper(settings.whisper_modele, settings.whisper_dossier,
-                               settings.whisper_threads)
-        transcripteur = Transcripteur(ConfigTranscripteur(racine=settings.buffer_dir), moteur)
+        moteur = MoteurIsole.whisper(settings.whisper_modele, settings.whisper_dossier,
+                                     settings.whisper_threads)
+        transcripteur = Transcripteur(ConfigTranscripteur(
+            racine=settings.buffer_dir, budget_s=settings.budget_bloc_s,
+            fenetre_lien_s=settings.fenetre_lien_s, retard_max_s=settings.retard_max_s,
+        ), moteur)
         blocs["transcripteur"] = transcripteur.executer
     else:
         log.info("EDGE_TRANSCRIPTEUR=false : transcripteur non démarré")

@@ -24,6 +24,7 @@ Décisions : D1, D3, D4, D5, D7 (voir `docs/JOURNAL.md`). Contrat entre les bloc
 | `EDGE_FLUX` | `cam1` | nom du flux, début de l'identifiant des vidéos |
 | `EDGE_TITRE` | `Caméra 1` | titre des vidéos du flux |
 | `EDGE_IMPORTS_DIR` | vide (ingestion arrêtée) | dossier des fichiers importés, sur son propre volume (`/data/imports` en dev) |
+| `EDGE_IMPORT_TEMPS_REEL` | `true` | fichiers importés découpés à vitesse réelle (charge d'une caméra de plus) ; `false` : aussi vite que possible |
 | `EDGE_CLOUD_URL` | `http://cloud:8000` | adresse du Cloud pour l'envoyeur |
 | `EDGE_ENVOYEUR` | `true` | `false` : envoyeur non démarré |
 | `EDGE_ENVOIS_SIMULTANES` | `2` | envois simultanés vers le Cloud (S2-2) |
@@ -35,6 +36,9 @@ Décisions : D1, D3, D4, D5, D7 (voir `docs/JOURNAL.md`). Contrat entre les bloc
 | `EDGE_WHISPER_MODELE` | `small` | modèle faster-whisper (D7) |
 | `EDGE_WHISPER_DOSSIER` | `/opt/whisper` dans l'image | dossier des modèles ; `small` y est inclus (`<dossier>/small/model.bin`). Hors de l'image, le modèle y est téléchargé au premier usage |
 | `EDGE_WHISPER_THREADS` | `0` | fils de calcul de Whisper, `0` = choix de CTranslate2 |
+| `EDGE_BUDGET_BLOC_S` | `15` | budget de calcul d'un bloc de 30 s (D7) quand le lien vers le Cloud est disponible |
+| `EDGE_FENETRE_LIEN_S` | `60` | lien jugé disponible si le Cloud a confirmé un élément depuis moins de ce délai |
+| `EDGE_RETARD_MAX_S` | vide | garde-fou de D7 : bloc en attente depuis plus longtemps non transcrit ; vide = désactivé (seuil de D5 à mesurer) |
 
 ## Découpeur
 
@@ -86,7 +90,9 @@ docker compose -f docker-compose.dev.yml cp video.mov edge-a:/data/imports/entre
 docker compose -f docker-compose.dev.yml exec edge-a cat /data/imports/bilan.json
 ```
 
-Pas encore fait : passer `normalise.mp4` au découpeur (vidéo en mode `import`) et afficher la progression (D1 ter).
+Découpe des imports (`edge/importeur.py`, #113) : chaque dossier de `acceptes/`, du plus ancien au plus récent et un à la fois, est passé au découpeur. La vidéo s'appelle `imp-<id>`, en mode `import`, avec pour titre le nom du fichier déposé ; ses segments et blocs suivent le même chemin que le direct (transcription, envoi). Il n'y a pas de morceaux d'original : l'original est `source.<ext>`, déjà gardé tel quel. Lecture à vitesse réelle par défaut (`EDGE_IMPORT_TEMPS_REEL`). Le fichier fini, `decoupe.json` est écrit et le fichier n'est plus repris ; après un arrêt, la découpe repart à la fin du dernier segment publié. Un fichier qui échoue 5 fois de suite est laissé de côté jusqu'au redémarrage (journal d'erreur, rien n'est supprimé).
+
+Pas encore fait : afficher la progression (D1 ter) ; ralentir la lecture des imports sous pression du buffer au lieu de changer de palier (D4).
 
 Tests : `pytest tests/test_ingestion.py`. Les fichiers de test sont fabriqués par ffmpeg avec les caractéristiques de la matrice : webcam H.264, téléphone vertical HEVC 10 bits avec rotation, sans son. S'y ajoutent les cas difficiles : images/s variables, deux pistes son, entrelacé, anamorphosé, WebM, fichiers coupés, son seul, MP3 avec pochette, fichier vide ou aléatoire.
 
@@ -96,7 +102,7 @@ Il lit les descripteurs `audio` de `a-transcrire/`, du plus ancien au plus réce
 
 Le journal « bloc transcrit » dit pourquoi un bloc a, ou n'a pas, de texte (champs hors schéma S) : `parole_s` (parole trouvée par la VAD), `langue_detectee` et `proba_detectee`, `segments_bruts` (segments rendus par Whisper avant le retrait des textes vides), `rejets_compression` et `rejets_logprob` (passes de décodage refusées, chacune relancée à une température plus haute avec 5 hypothèses : le chemin coûteux), `fenetres_ecartees` (fenêtres jetées par le filtre « pas de parole » de faster-whisper : `no_speech_prob` > 0,6 et probabilité moyenne < -1), et, s'il y a des segments, `temperature_max`, `no_speech_max` et `logprob_min`. Ces compteurs viennent des messages de débogage de faster-whisper 1.2, qui ne sortent pas dans les journaux du service.
 
-Pas encore fait : le budget de 15 s par bloc de D7 (abandon du brouillon quand le WAN est disponible, garde-fou de retard cumulé).
+Budget de D7 : Whisper tourne dans un processus à part (`MoteurIsole`), lancé au premier bloc et arrêté sur-le-champ si un bloc dépasse `EDGE_BUDGET_BLOC_S` (15 s) alors que le lien vers le Cloud est disponible (une confirmation depuis moins de `EDGE_FENETRE_LIEN_S`, 60 s, lue sur la date du dossier `envoye/`). Le bloc part alors comme brouillon abandonné (`voix` = `true`, aucun segment : à transcrire au Cloud, docs/INTERFACES.md section 6) et le journal dit « brouillon abandonné ». Lien coupé : le bloc est terminé. Le processus est relancé au bloc suivant, modèle rechargé (temps compté dans ce bloc). Garde-fou : `EDGE_RETARD_MAX_S` (désactivé par défaut, seuil de D5 à mesurer) saute Whisper pour un bloc trop en retard.
 
 Après un arrêt, un bloc dont le descripteur `st` existe déjà (dans `a-envoyer/` ou `envoye/`) n'est pas retranscrit : le Cloud ne reçoit jamais deux versions différentes du même bloc.
 
