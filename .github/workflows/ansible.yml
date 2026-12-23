@@ -134,7 +134,10 @@ jobs:
           for i in $(seq 30); do curl -fs http://127.0.0.1:3000/api/health && break; sleep 5; done
           curl -fs http://127.0.0.1:3000/api/dashboards/uid/vidp-demo | python3 -c "import json,sys; t=json.load(sys.stdin)['dashboard']; print(t['title']); assert t['uid'] == 'vidp-demo'"
           for uid in prometheus loki; do
-            curl -fs -u "admin:$mdp" "http://127.0.0.1:3000/api/datasources/uid/$uid/health" || { sudo journalctl -u vidp-grafana --no-pager -n 40; exit 1; }
+            curl -fs -u "admin:$mdp" "http://127.0.0.1:3000/api/datasources/uid/$uid/health" || {
+              curl -s -u "admin:$mdp" "http://127.0.0.1:3000/api/plugins?type=datasource" | head -c 2000; echo
+              ls /opt/vidp/grafana-13.4.1 /opt/vidp/grafana-13.4.1/data/plugins-bundled || true
+              sudo journalctl -u vidp-grafana --no-pager | grep -iE "plugin|error" | tail -40; exit 1; }
             echo
           done
       - name: Vérifier les journaux (Loki de l'observation)
