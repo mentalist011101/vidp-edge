@@ -231,3 +231,23 @@ ssh observation "curl -sG http://127.0.0.1:3100/loki/api/v1/query_range --data-u
 
   Puis http://localhost:3000, en accès anonyme en lecture seule. Le compte `admin` a le mot de passe `grafana_mot_de_passe` de `secrets.yml` (Ansible Vault, D9).
 - **Sans Internet** : Grafana n'installe aucune extension au démarrage et n'envoie aucune statistique.
+
+## Sans Internet (S5-4 c2, D12)
+
+Les machines ne téléchargent rien : tout vient du poste de contrôle, qui garde un cache (`deploy/ansible/.cache`). Le même chemin sert avec ou sans Internet, et il est testé dans les deux cas (variante « Sans Internet » du workflow VM, avec des VM sans route par défaut).
+
+- **Images :**
+  - sur le poste de contrôle, `skopeo` copie une fois chaque image (linux/amd64) dans un fichier, nommé d'après son empreinte ;
+  - chaque nœud k3s reçoit seulement les images qu'il fait tourner ;
+  - containerd les importe, puis chaque image reçoit le nom exact du manifeste (`dépôt@sha256:…`), ce qui permet à kubelet de la trouver sur place.
+
+  Nos images sont vérifiées par cosign avant (D9).
+- **Paquets :** `ufw` et `curl` sont dans l'image Ubuntu 24.04. `chrony` et les deux dépendances qui y manquent (`tzdata-legacy`, `libcap2-bin`) sont téléchargés depuis le dépôt Ubuntu (empreintes épinglées, `roles/commun/defaults/main.yml`), copiés, puis installés sans dépôt.
+- **Binaires :** k3s et son archive d'images, Prometheus, les exporteurs, Loki et Grafana passent tous par le cache du poste de contrôle. L'archive de Loki y est dépaquetée.
+- **Adresse privée :** sans route par défaut, c'est l'adresse de l'inventaire ; la carte de l'eBPF est celle qui porte cette adresse.
+- **Avant la démo :**
+  - lancer `site.yml` une fois avec Internet, pour remplir le cache ;
+  - garder `deploy/ansible/.cache` ;
+  - prévoir `skopeo` sur le poste de contrôle (installé par `deploy/terraform/preparer_hote.sh`).
+
+  Les paquets de `noble-updates` peuvent disparaître du dépôt Ubuntu quand une version plus récente sort : c'est le cache qui fait foi.

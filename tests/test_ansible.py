@@ -99,8 +99,11 @@ def test_variables_d_essai_de_l_edge_et_etiquette_services() -> None:
     assert "hostvars[edge].edge_env_essai | default({})" in gabarit
     pieces = yaml.safe_load((ANSIBLE / "site.yml").read_text())
     etiquetees = [p["name"] for p in pieces if "services" in p.get("tags", [])]
-    assert len(etiquetees) == 2
-    assert any("Images" in nom for nom in etiquetees)
+    assert len(etiquetees) == 3
+    assert any("Images vérifiées" in nom for nom in etiquetees)
+    # Une image changée est aussi copiée et importée sans registre quand seuls les services
+    # sont rejoués (D12).
+    assert any("sans registre" in nom for nom in etiquetees)
 
 
 def test_revocation_redemarre_nginx_et_l_edge() -> None:
@@ -114,3 +117,20 @@ def test_revocation_redemarre_nginx_et_l_edge() -> None:
     services = yaml.safe_load((roles / "services" / "defaults" / "main.yml").read_text())
     pki = yaml.safe_load((roles / "pki" / "defaults" / "main.yml").read_text())
     assert services["services_pki_travail"] == pki["pki_travail"]
+
+
+def test_deploiement_sans_internet() -> None:
+    """D12 : aucune machine ne télécharge ; adresse privée sans route par défaut."""
+    variables = (ANSIBLE / "group_vars" / "all.yml").read_text()
+    assert "or ansible_host" in variables and "interface_privee" in variables
+    commun = (ANSIBLE / "roles" / "commun" / "tasks" / "main.yml").read_text()
+    assert "update_cache" not in commun and "deb:" in commun
+    paquets = yaml.safe_load((ANSIBLE / "roles" / "commun" / "defaults" / "main.yml").read_text())
+    assert paquets["commun_paquets"][-1]["chemin"].split("/")[-1].startswith("chrony_")
+    assert all(len(p["empreinte"]) == 64 for p in paquets["commun_paquets"])
+    for role in (ANSIBLE / "roles").iterdir():
+        for fichier in (role / "tasks").glob("*.yml"):
+            texte = fichier.read_text()
+            assert "ansible.builtin.apt:\n    name:" not in texte, fichier
+    importer = (ANSIBLE / "roles" / "images" / "tasks" / "importer.yml").read_text()
+    assert "skopeo" in importer and "images tag --force" in importer

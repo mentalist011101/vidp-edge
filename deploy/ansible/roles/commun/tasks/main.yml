@@ -7,11 +7,49 @@
       - ansible_distribution_version is version("24.04", ">=")
     fail_msg: "Système attendu : Ubuntu 24.04 ou plus récent (D12)."
 
-- name: Paquets du socle
+# Sans Internet (D12) : ufw et curl sont dans l'image Ubuntu 24.04 ; chrony et les paquets qui
+# lui manquent sont téléchargés une fois sur le poste de contrôle (empreintes vérifiées), copiés,
+# puis installés sans accès à un dépôt.
+- name: Outils de l'image Ubuntu présents (ufw, curl)
+  ansible.builtin.command: dpkg-query -W ufw curl
+  changed_when: false
+
+- name: Paquets Debian sur le poste de contrôle
+  ansible.builtin.get_url:
+    url: "{{ commun_depot_ubuntu }}/{{ item.chemin }}"
+    dest: "{{ cache_controle }}/{{ item.chemin | basename }}"
+    checksum: "sha256:{{ item.empreinte }}"
+    mode: "0644"
+  loop: "{{ commun_paquets }}"
+  loop_control:
+    label: "{{ item.chemin | basename }}"
+  delegate_to: localhost
+  run_once: true
+  vars:
+    ansible_become: false
+
+- name: Dossier des paquets sur la machine
+  ansible.builtin.file:
+    path: /var/lib/vidp/paquets
+    state: directory
+    mode: "0755"
+
+- name: Copier les paquets
+  ansible.builtin.copy:
+    src: "{{ cache_controle }}/{{ item.chemin | basename }}"
+    dest: "/var/lib/vidp/paquets/{{ item.chemin | basename }}"
+    mode: "0644"
+  loop: "{{ commun_paquets }}"
+  loop_control:
+    label: "{{ item.chemin | basename }}"
+
+# Dans l'ordre de commun_paquets : les dépendances avant chrony.
+- name: Installer les paquets copiés
   ansible.builtin.apt:
-    name: [chrony, ufw, curl]
-    update_cache: true
-    cache_valid_time: 3600
+    deb: "/var/lib/vidp/paquets/{{ item.chemin | basename }}"
+  loop: "{{ commun_paquets }}"
+  loop_control:
+    label: "{{ item.chemin | basename }}"
 
 - name: Noms des machines et des rôles dans /etc/hosts
   ansible.builtin.blockinfile:

@@ -63,6 +63,8 @@ jobs:
         run: ansible-lint --profile production
       - name: Syntaxe, pour chaque inventaire
         run: for i in inventaires/*.yml; do ansible-playbook -i "$i" site.yml --syntax-check; done
+      - name: skopeo (copie des images sans registre côté machines, D12)
+        run: command -v skopeo || { sudo apt-get update -q && sudo apt-get install -y -q skopeo; }
       - name: Installer cosign (empreinte vérifiée)
         run: |
           curl -sSfL -o cosign "https://github.com/sigstore/cosign/releases/download/${COSIGN_VERSION}/cosign-linux-amd64"

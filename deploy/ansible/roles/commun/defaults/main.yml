@@ -1,0 +1,13 @@
+---
+# Paquets Debian installés sans accès à un dépôt (D12), dans l'ordre d'installation : chrony et
+# ceux de ses dépendances absents de l'image Ubuntu 24.04. Versions de noble-updates (ou noble)
+# du 2026-12-23, avec l'empreinte SHA-256 de l'index du dépôt Ubuntu. Une fois dans le cache du
+# poste de contrôle, ils ne sont plus téléchargés.
+commun_depot_ubuntu: http://archive.ubuntu.com/ubuntu
+commun_paquets:
+  - chemin: pool/main/t/tzdata/tzdata-legacy_2026f-0ubuntu0.24.04.1_all.deb
+    empreinte: 104f558c93c59c221c2ea5543f9bf9f36ac55f9062e84f299dac1be9ec70a011
+  - chemin: pool/main/libc/libcap2/libcap2-bin_2.66-5ubuntu2.4_amd64.deb
+    empreinte: a8c875e1711a7a101e995814e6500c826cb658551660ef967ec15fbda79a3997
+  - chemin: pool/main/c/chrony/chrony_4.5-1ubuntu4.2_amd64.deb
+    empreinte: 434f9fda4bf0de2d0c89c132a0b2c1ddda2fdd50c2b0338e1422d015c45d72d2

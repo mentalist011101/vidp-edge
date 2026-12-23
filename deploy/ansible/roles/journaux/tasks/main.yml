@@ -33,16 +33,23 @@
   loop_control:
     label: "{{ item.chemin }}"
 
-- name: Paquet unzip (dépaquetage de l'archive de Loki)
-  ansible.builtin.apt:
-    name: unzip
-    state: present
+# Dépaquetée sur le poste de contrôle (module zipfile de Python) : rien à installer sur la
+# machine, qui n'a pas d'accès à un dépôt (D12).
+- name: Extraire le binaire de Loki sur le poste de contrôle
+  ansible.builtin.command:
+    argv: [python3, -m, zipfile, -e, "{{ cache_controle }}/{{ journaux_loki.url | basename }}",
+           "{{ cache_controle }}/loki-{{ journaux_loki.version }}"]
+    creates: "{{ cache_controle }}/loki-{{ journaux_loki.version }}/loki-linux-amd64"
+  delegate_to: localhost
+  run_once: true
+  vars:
+    ansible_become: false
 
-- name: Dépaqueter Loki
-  ansible.builtin.unarchive:
-    src: "{{ cache_controle }}/{{ journaux_loki.url | basename }}"
-    dest: "{{ journaux_opt }}"
-    creates: "{{ journaux_opt }}/loki-linux-amd64"
+- name: Copier Loki
+  ansible.builtin.copy:
+    src: "{{ cache_controle }}/loki-{{ journaux_loki.version }}/loki-linux-amd64"
+    dest: "{{ journaux_opt }}/loki-linux-amd64"
+    mode: "0755"
   notify: Recharger systemd et redémarrer Loki
 
 # Même configuration qu'en développement, chemins sur le disque de la machine.

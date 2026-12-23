@@ -1,0 +1,94 @@
+# Images sans registre (S5-4 c2, D12 : pas d'Internet à la démo). Sur le poste de contrôle,
+# skopeo copie une fois chaque image (linux/amd64) dans un fichier ; Ansible copie sur chaque
+# nœud k3s les images qu'il fait tourner, containerd les importe, puis chacune reçoit le nom
+# exact du manifeste (« dépôt@sha256:… ») : kubelet la trouve sur place et ne télécharge rien.
+# Les nôtres sont vérifiées par cosign avant (tasks/main.yml).
+---
+- name: Images de ce nœud
+  ansible.builtin.set_fact:
+    images_noeud: "{{ ((images_par_role.edge if 'edge' in group_names else [])
+                      + (images_par_role.cloud if 'cloud' in group_names else [])
+                      + [images_tierces.fluent_bit]) | unique }}"
+  vars:
+    vidp: "{{ (lookup('ansible.builtin.file', images_manifeste) | from_json).images }}"
+    images_par_role:
+      edge: ["{{ vidp.edge }}", "{{ vidp['exporteur-ebpf'] }}", "{{ images_tierces.camera }}"]
+      cloud: ["{{ vidp.cloud }}", "{{ vidp['cloud-worker'] }}", "{{ images_tierces.postgres }}",
+              "{{ images_tierces.nginx }}"]
+
+# Nom complet tel que containerd l'écrit (docker.io/… pour Docker Hub) : celui donné au fichier
+# (« dépôt:étiquette », « :vidp » sans étiquette), puis celui du manifeste (« dépôt@sha256:… »).
+- name: Noms des images dans containerd
+  ansible.builtin.set_fact:
+    images_noms: "{{ images_noms | default({}) | combine({item: {'fichier': fichier, 'manifeste': complet ~ '@' ~ item.split('@')[1]}}) }}"
+  loop: "{{ images_noeud }}"
+  vars:
+    depot_etiquette: "{{ item.split('@')[0] }}"
+    premier: "{{ depot_etiquette.split('/')[0] }}"
+    complet_avec_etiquette: "{{ depot_etiquette if ('.' in premier or ':' in premier or premier == 'localhost')
+                                else ('docker.io/' ~ ('library/' if '/' not in depot_etiquette else '') ~ depot_etiquette) }}"
+    a_etiquette: "{{ ':' in complet_avec_etiquette.split('/')[-1] }}"
+    complet: "{{ complet_avec_etiquette.rsplit(':', 1)[0] if a_etiquette else complet_avec_etiquette }}"
+    fichier: "{{ complet_avec_etiquette if a_etiquette else complet_avec_etiquette ~ ':vidp' }}"
+
+- name: Dossier des images sur le poste de contrôle
+  ansible.builtin.file:
+    path: "{{ cache_controle }}/images"
+    state: directory
+    mode: "0755"
+  delegate_to: localhost
+  run_once: true
+  vars:
+    ansible_become: false
+
+# Fichier nommé d'après l'empreinte : une image déjà copiée n'est pas recopiée.
+- name: Copier chaque image dans un fichier (skopeo, linux/amd64)
+  ansible.builtin.command:
+    argv:
+      - skopeo
+      - --override-os=linux
+      - --override-arch=amd64
+      - copy
+      - --quiet
+      - "docker://{{ item }}"
+      - "docker-archive:{{ cache_controle }}/images/{{ item.key | regex_replace('^.*@sha256:', '') }}.tar:{{ item.value.fichier }}"
+    creates: "{{ cache_controle }}/images/{{ item.key | regex_replace('^.*@sha256:', '') }}.tar"
+  loop: "{{ ansible_play_hosts | map('extract', hostvars, 'images_noms') | map('dict2items') | flatten | unique }}"
+  loop_control:
+    label: "{{ item.key }}"
+  delegate_to: localhost
+  run_once: true
+  vars:
+    ansible_become: false
+
+- name: Dossier des images sur le nœud
+  ansible.builtin.file:
+    path: /var/lib/vidp/images
+    state: directory
+    mode: "0700"
+
+- name: Images déjà présentes dans containerd
+  ansible.builtin.command: k3s ctr -n k8s.io images ls -q
+  register: images_presentes
+  changed_when: false
+
+- name: Copier les images du nœud
+  ansible.builtin.copy:
+    src: "{{ cache_controle }}/images/{{ item | regex_replace('^.*@sha256:', '') }}.tar"
+    dest: "/var/lib/vidp/images/{{ item | regex_replace('^.*@sha256:', '') }}.tar"
+    mode: "0600"
+  loop: "{{ images_noeud }}"
+  register: images_copiees
+
+- name: Importer dans containerd et donner le nom du manifeste
+  ansible.builtin.shell:
+    cmd: |
+      set -eu
+      k3s ctr -n k8s.io images import /var/lib/vidp/images/{{ item.item | regex_replace('^.*@sha256:', '') }}.tar
+      k3s ctr -n k8s.io images tag --force {{ images_noms[item.item].fichier | quote }} {{ images_noms[item.item].manifeste | quote }}
+    executable: /bin/bash
+  loop: "{{ images_copiees.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+  when: item.changed or images_noms[item.item].manifeste not in images_presentes.stdout_lines
+  changed_when: true
