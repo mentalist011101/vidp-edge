@@ -73,6 +73,9 @@ def bilan(rapport: dict[str, Any], image: str) -> tuple[str, bool]:
         *(f"| {g} | {total[g]} | {avec_correctif[g]} | {distinctes[g]} |" for g in GRAVITES),
         "",
     ]
+    if critiques := sorted({(v.get("VulnerabilityID", ""), v.get("PkgName", ""))
+                            for v in vulns if v.get("Severity") == "CRITICAL"}):
+        lignes += ["Critiques : " + ", ".join(f"`{i}` ({p})" for i, p in critiques), ""]
     if touches := paquets_touches(vulns):
         lignes += ["Paquets les plus touchés (critiques et hautes) : "
                    + ", ".join(f"{nom} ({n})" for nom, n in touches), ""]

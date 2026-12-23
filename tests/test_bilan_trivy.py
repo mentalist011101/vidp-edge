@@ -39,6 +39,7 @@ def test_critique_sans_correctif_acceptee() -> None:
     assert "| CRITICAL | 1 | 0 | 1 |" in texte
     assert "| HIGH | 1 | 1 | 1 |" in texte
     assert "Paquets les plus touchés (critiques et hautes) : openssl (2)" in texte
+    assert "Critiques : `CVE-1` (openssl)" in texte
 
 
 def test_cve_distinctes_et_paquets_touches() -> None:
