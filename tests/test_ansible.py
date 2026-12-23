@@ -91,3 +91,13 @@ def test_manifestes_edge_tolerent_la_coupure() -> None:
     assert "tolerationSeconds" not in gabarit  # sans délai : jamais évincé (banc S2-6)
     assert "hostNetwork: true" in gabarit  # Nginx : le pare-feu filtre le port 8443
     assert "image: {{ images_vidp[" in gabarit and ":latest" not in gabarit
+
+
+def test_variables_d_essai_de_l_edge_et_etiquette_services() -> None:
+    """edge_env_essai alimente l'env de l'Edge ; --tags services revérifie les images."""
+    gabarit = (ANSIBLE / "roles" / "services" / "templates" / "vidp.yaml.j2").read_text()
+    assert "hostvars[edge].edge_env_essai | default({})" in gabarit
+    pieces = yaml.safe_load((ANSIBLE / "site.yml").read_text())
+    etiquetees = [p["name"] for p in pieces if "services" in p.get("tags", [])]
+    assert len(etiquetees) == 2
+    assert any("Images" in nom for nom in etiquetees)

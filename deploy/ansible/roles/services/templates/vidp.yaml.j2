@@ -267,6 +267,10 @@ spec:
             - {name: EDGE_SOURCE_URL, value: "rtsp://127.0.0.1:8554/{{ flux }}"}
             - {name: EDGE_FLUX, value: {{ flux | to_json }}}
             - {name: EDGE_TITRE, value: {{ hostvars[edge].edge_titre | default('Caméra ' ~ loop.index) | to_json }}}
+{# Variables d'un essai (S6) : edge_env_essai, dictionnaire facultatif, global ou par Edge. #}
+{% for cle, valeur in (hostvars[edge].edge_env_essai | default({})) | dictsort %}
+            - {name: {{ cle | to_json }}, value: {{ valeur | string | to_json }}}
+{% endfor %}
           ports: [{containerPort: 8000}]
 {{ sondes(8000) }}
           volumeMounts:
