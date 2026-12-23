@@ -310,8 +310,17 @@ Décision du 2026-12-11 : le front est une application **React** développée à
   - **Quand** : le segment n est substitué si son 480p n'est pas là et que la suite continue du 360p compte au moins `CLOUD_HLS_AVANCE_SUBSTITUTION` segments après n (2 par défaut, 0 : jamais). Un segment de retard est normal, puisque l'Edge envoie le 360p d'un segment avant son 480p (section 7).
   - **Figé** : une entrée publiée ne change plus. Une liste `EVENT` ne fait que grandir (RFC 8216, 6.2.1). Un segment substitué reste donc en 360p dans `index.m3u8`, même si son 480p arrive ensuite ; les substitutions sont gardées dans la table `substitutions` (migration 0004).
   - **Après** : quand la fin est connue et tout le 480p reçu, le Cloud écrit `480p/complet.m3u8` (`VOD`, 480p seulement), et la liste maîtresse pointe vers elle. Les nouveaux spectateurs ont le 480p complet ; ceux qui lisent déjà gardent `index.m3u8`, qui ne change pas.
-  - Le front ne lit que `maitre.m3u8` (champ `hls`, section 8) : rien ne change pour lui.
   - La liste 360p n'emprunte jamais le 480p : le 360p passe avant dans l'ordre d'envoi.
+- **Ce que lit le front (corrigé le 2026-12-22, #152, d'après le front #148)** :
+  - le **lecteur** (hls.js) ne lit que `maitre.m3u8` (champ `hls`, section 8) ;
+  - la **frise des segments** lit aussi les listes de variantes, dont l'adresse se déduit de `maitre.m3u8` : la variante au plus petit `BANDWIDTH` est le repli (360p), celle au plus grand la principale (480p) ;
+  - la frise lit toujours `<variante>/index.m3u8`, même quand la maîtresse pointe vers `480p/complet.m3u8`. Ce renvoi signale seulement que tout le 480p est arrivé ; c'est `index.m3u8` qui garde la trace des substitutions ;
+  - le front s'appuie sur ces éléments du format, qui ne doivent donc pas changer sans prévenir l'équipe du front :
+    - les noms `seg_NNNNNN.ts` (numéro sur 6 chiffres) ;
+    - la forme `../360p/seg_NNNNNN.ts` d'un segment substitué dans la liste 480p ;
+    - `#EXT-X-DISCONTINUITY` dans la liste 360p, qui marque une nouvelle reprise ;
+    - `#EXT-X-ENDLIST`, qui marque une liste terminée ;
+    - la présence de `index.m3u8` pour chaque variante, du début à la fin.
 
 ## 10. Points encore ouverts
 
