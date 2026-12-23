@@ -16,6 +16,7 @@ scrape_configs:
   - job_name: cadvisor   # conteneurs du nœud, par le cAdvisor intégré au kubelet
     scheme: https
     metrics_path: /metrics/cadvisor
+    honor_timestamps: false   # horodatages de cAdvisor parfois en arrière : échantillons rejetés
     authorization:
       credentials_file: {{ metriques_jeton }}
     tls_config:
@@ -31,7 +32,7 @@ scrape_configs:
         authorization:
           credentials_file: {{ metriques_jeton }}
         tls_config:
-          ca_file: /var/lib/rancher/k3s/agent/server-ca.crt
+          ca_file: {{ metriques_conf }}/k3s-ca.crt
         namespaces:
           names: [{{ metriques_espace }}]
         selectors:

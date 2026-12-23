@@ -120,7 +120,8 @@ jobs:
             sleep 10
           done
           systemctl --no-pager status vidp-prometheus vidp-prometheus-agent vidp-node-exporter vidp-chrony-exporter || true
-          sudo journalctl -u vidp-prometheus-agent --no-pager -n 30 || true
+          curl -s http://127.0.0.1:9091/api/v1/targets | python3 -m json.tool | grep -E '"(job|health|lastError|scrapeUrl)"' || true
+          sudo journalctl -u vidp-prometheus-agent --no-pager | grep -v out-of-order | tail -30 || true
           exit 1
       - name: Envoi réel Edge → Nginx (mTLS) → Cloud
         run: |

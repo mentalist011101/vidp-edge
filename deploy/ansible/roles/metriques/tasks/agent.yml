@@ -22,6 +22,15 @@
   no_log: true
   notify: Redémarrer l'agent Prometheus
 
+- name: Certificat de l'autorité de k3s, lisible par l'agent (API de k3s)
+  ansible.builtin.copy:
+    src: /var/lib/rancher/k3s/agent/server-ca.crt
+    remote_src: true
+    dest: "{{ metriques_conf }}/k3s-ca.crt"
+    owner: "{{ metriques_utilisateur }}"
+    mode: "0644"
+  notify: Redémarrer l'agent Prometheus
+
 - name: Journal de l'agent
   ansible.builtin.file:
     path: "{{ metriques_donnees }}/prometheus-agent"
