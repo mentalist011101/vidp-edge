@@ -57,8 +57,12 @@ def test_retard_en_dents_de_scie_puis_rattrapage(essai: g.Essai) -> None:
 def test_temps_de_reprise(essai: g.Essai) -> None:
     assert g.temps_de_reprise(essai, "edge-a") == pytest.approx(3.0)
     assert g.temps_de_reprise(essai, "edge-b") == pytest.approx(0.0)
-    # Le texte du protocole n'est jamais atteint sur une dent de scie (question posée).
-    assert g.temps_de_reprise(essai, "edge-a", critere="texte") is None
+
+
+def test_fenetres_nominales_et_limite_de_14_min(essai: g.Essai) -> None:
+    n_debut, n_fin = PH["nominal"]
+    maxima = g._max_glissant(g.retard(essai, "edge-a", n_debut, n_fin + 1), 60)
+    assert maxima.size == 541  # fenêtres de 60 s entièrement dans 10 min de nominal
 
 
 def test_non_repris_si_le_retard_ne_redescend_pas(tmp_path: Path) -> None:

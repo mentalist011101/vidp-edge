@@ -186,37 +186,26 @@ def _max_glissant(serie: np.ndarray, largeur: int) -> np.ndarray:
     return np.max(fenetres, axis=1)  # NaN propagé : une fenêtre incomplète ne compte pas
 
 
-def temps_de_reprise(essai: Essai, node: str, critere: str = "fenetres") -> float | None:
-    """Du retrait de la perturbation à la reprise ; None si pas atteinte en 15 min.
+def temps_de_reprise(essai: Essai, node: str) -> float | None:
+    """Temps de reprise (point 6, règle révisée le 2026-12-23, #188) ; None si non repris.
 
-    `critere` (question posée à Luciano le 2026-12-23, à trancher avant la première mesure) :
-    - « texte » : le texte du protocole, point 6 : premier instant à partir duquel le retard
-      reste sous le p95 du retard nominal pendant au moins 60 s. Le retard est en dents de scie
-      (période de 6 s) : 5 % des secondes nominales dépassent le p95 à chaque période, si bien
-      que ce critère n'est presque jamais atteint, même après un retour parfait au nominal ;
-    - « fenetres » (proposition) : seuil = p95 des maxima du retard sur les fenêtres de 60 s
-      du régime nominal ; reprise au premier instant t où le maximum sur [t, t + 60 s] ne
-      dépasse pas ce seuil. 95 % des fenêtres nominales le tiennent par construction.
+    Seuil : p95 des retards maximaux des fenêtres glissantes [t, t + 60 s] entièrement
+    comprises dans le régime nominal (pas de 1 s : 541 fenêtres pour 10 min). Reprise :
+    premier t ≥ retrait tel que le retard maximal sur [t, t + 60 s] ne dépasse pas le seuil ;
+    la fenêtre doit finir dans la récupération (15 min), d'où 14 min au plus.
     """
-    if critere not in ("texte", "fenetres"):
-        raise ValueError(f"critère inconnu : {critere!r}")
     tenue = int(REPRISE_TENUE_S)
     n_debut, n_fin = essai.phases["nominal"]
-    nominal = retard(essai, node, n_debut, n_fin)
-    if critere == "texte":
-        valeurs = nominal[~np.isnan(nominal)]
-    else:
-        valeurs = _max_glissant(nominal, tenue)
-        valeurs = valeurs[~np.isnan(valeurs)]
-    if valeurs.size == 0:
+    maxima_nominaux = _max_glissant(retard(essai, node, n_debut, n_fin + 1), tenue)
+    maxima_nominaux = maxima_nominaux[~np.isnan(maxima_nominaux)]
+    if maxima_nominaux.size == 0:
         return None
-    seuil = float(np.percentile(valeurs, 95))
+    seuil = float(np.percentile(maxima_nominaux, 95))
     retrait = essai.phases["perturbation"][1]
-    serie = retard(essai, node, retrait, retrait + RECUPERATION_MAX_S + REPRISE_TENUE_S + 1)
-    maxima = _max_glissant(serie, tenue)
-    tient = np.where(np.isnan(maxima), False,
-                     maxima < seuil if critere == "texte" else maxima <= seuil)
-    indices = np.flatnonzero(tient[: int(RECUPERATION_MAX_S) + 1])
+    dernier = int(RECUPERATION_MAX_S) - tenue  # la fenêtre finit au plus à retrait + 15 min
+    maxima = _max_glissant(retard(essai, node, retrait, retrait + dernier + tenue + 1), tenue)
+    tient = np.where(np.isnan(maxima), False, maxima <= seuil)
+    indices = np.flatnonzero(tient[: dernier + 1])
     return float(indices[0]) if indices.size else None
 
 

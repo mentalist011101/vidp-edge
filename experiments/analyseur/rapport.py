@@ -134,7 +134,6 @@ def par_essai(essai: Essai, slo_segment: float, slo_sous_titre: float | None,
         x = u.extraits_utiles(essai, edge, boucles)
         sortie["edges"][edge] = {
             "temps_de_reprise_s": g.temps_de_reprise(essai, edge),
-            "temps_de_reprise_texte_s": g.temps_de_reprise(essai, edge, "texte"),
             "pertes": {f"{v}": vars(p) | {"total": p.total}
                        for (n, v), p in g.pertes(essai).items() if n == edge},
             "finales_manquantes": manquantes, "remarque_finales": remarque,
