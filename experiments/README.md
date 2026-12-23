@@ -50,10 +50,29 @@ Un essai se lance en une commande ; il produit le dossier du point 10 dans `expe
 # Développement (Compose de dev, une seule machine) : durées raccourcies, jamais une mesure.
 uv run python -m experiments.essai --pilote compose --echelle 0.15 lancer --mode HY --perturbation P1
 
-# VM (déploiement k3s de #175), aux durées du protocole : un essai, ou une campagne dans l'ordre tiré.
+# VM (déploiement k3s de #175), aux durées du protocole : un essai…
 uv run python -m experiments.essai --pilote k3s --config experiments/essai/k3s.json lancer --mode HY --perturbation P1 --bloc 1
-uv run python -m experiments.essai --pilote k3s --config experiments/essai/k3s.json campagne --priorite 1
+# … ou une session de la campagne, qui reprend là où la précédente s'est arrêtée (point 13).
+uv run python -m experiments.essai --pilote k3s --config experiments/essai/k3s.json \
+    --runs experiments/runs/campagne-s6 campagne --membre membre-1 \
+    --fin-session 2026-12-24T05:00Z --epinglage "edge-a:0,1 cloud:2,3" --pousser campagne/s6
 ```
+
+### Campagne en sessions (protocole, point 13)
+
+Une session est un Codespace de 4 cœurs ouvert pour 4 à 5 h. La commande `campagne` en lance une ; on la relance telle quelle à chaque session. Il n'y a pas de fichier d'état : **l'état de la campagne, ce sont les dossiers d'essais** (module `essai/reprise.py`).
+
+- **`TERMINE`** est écrit en dernier dans chaque dossier, une fois tout exporté, même pour un essai invalide. Au démarrage, un dossier qui n'a ni `TERMINE` ni `INVALIDE` vient d'un essai coupé (Codespace arrêté, quota épuisé) : il est marqué `INVALIDE` (« interrompu »).
+- **Reprise** au premier bloc non fini, dans l'ordre du point 5 : priorité 1, puis 1 bis (`--priorite 1+1bis`, par défaut). Dans ce bloc, les essais jamais tentés d'abord, dans l'ordre, puis les invalides. Un bloc fini avec des invalides les voit donc relancés en tête de la session suivante. Aucun essai n'est sauté.
+- **Arrêt de sécurité** : si le même essai est invalide deux fois dans la session, elle s'arrête. C'est l'expérience qui échoue, à examiner avant de relancer.
+- **`--fin-session`** (UTC, avec « Z ») : aucun essai n'est lancé s'il peut dépasser cette heure, soit la durée maximale de l'essai (75 min) plus 10 min d'export. Un essai n'est jamais coupé volontairement.
+- **Démarrage refusé** (code de sortie 2, aucune mesure) dans trois cas :
+  - un fichier a changé depuis le commit de la campagne (celui du premier essai, dans `version.json`), hors `docs/`, `experiments/analyseur/`, `experiments/runs/`, `spikes/`, `tests/` et les fichiers `.md`. À la première session, ce sont les modifications non commitées qui comptent ;
+  - `--epinglage` diffère de celui de la première session. Le texte est libre, mais doit être le même à chaque session ;
+  - la branche de `--pousser` contient des essais absents d'ici (`git pull` d'abord).
+- **`session.json`** dans chaque dossier : identifiant de session, pseudonyme (`--membre membre-1`, jamais un nom de compte), fin prévue, machine hôte (`lscpu`, cœurs, mémoire ; pas le nom du Codespace, qui contient celui du compte), épinglage, rang de l'essai dans la session.
+- **`--pousser BRANCHE`** : chaque dossier terminé ou invalide (y compris un interrompu) est commité (`exp: essai <dossier>`) et poussé sur la branche de la campagne, avec 4 essais. En cas d'échec, l'essai reste sur le disque, et un avertissement le signale : il faut le pousser à la main avant de supprimer le Codespace.
+- Une campagne se fait avec `edge-a` seul. Une répétition à deux Edge se lance essai par essai (`lancer`).
 
 Déroulé (points 3 et 4) :
 1. **Remise à zéro** : services arrêtés, volumes vidés (buffers, base et fichiers du Cloud), variables du mode appliquées (point 2), services relancés. Le script relit ensuite l'environnement réel des Edge, et s'arrête si les variables du mode n'y sont pas.
@@ -65,7 +84,7 @@ Déroulé (points 3 et 4) :
 7. **Vidange**, jusqu'à ce que plus rien n'attende dans les buffers ni au Cloud, ou 30 min (« non vidé »).
 8. **Export** des données brutes du point 10 : tables du Cloud, décodage des segments, buffers, `politique.json`, configuration des services, machines, métriques Prometheus (`REQUETES`), séries de l'énergie, journaux Loki.
 
-Contrôles du point 9 : quand l'un d'eux échoue, le script écrit `INVALIDE` avec la raison. En campagne, un essai invalide est relancé juste après son bloc.
+Contrôles du point 9 : quand l'un d'eux échoue, le script écrit `INVALIDE` avec la raison. En campagne, un essai invalide est relancé juste après son bloc (voir « Campagne en sessions »).
 - perturbation appliquée à plus de 2 s de l'heure prévue, ou non retirée ;
 - incertitude d'horloge > 0,1 s ;
 - données de l'observation absentes plus de 60 s avant la fin ;
@@ -76,7 +95,8 @@ Contrôles du point 9 : quand l'un d'eux échoue, le script écrit `INVALIDE` av
 | `plan.py` | Modes, perturbations, durées, ordre tiré (vérifié contre `random.Random(20261223)` par un test) |
 | `perturbations.py` | Commandes nft, tc et stress-ng, et le retrait planifié (`systemd-run`) |
 | `pilote.py` | `PiloteCompose` (dev) et `PiloteK3s` (VM, SSH et `k3s kubectl`) |
-| `lancer.py` | Déroulé, reprise en direct, export, contrôles de validité, campagne |
+| `lancer.py` | Déroulé, reprise en direct, export, contrôles de validité, `TERMINE` |
+| `reprise.py` | Campagne en sessions : état lu dans les dossiers, ordre de reprise, fin de session, refus de démarrer, `session.json`, envoi des dossiers |
 | `verifier_segments.py` | Décodage et durée de chaque segment, exécuté dans le conteneur du worker |
 | `k3s.exemple.json` | Adresses des machines (inventaire de Terraform : `edge-a`, `cloud`, `observation`), carte réseau de l'Edge, commande Ansible du mode |
 

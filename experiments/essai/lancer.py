@@ -306,8 +306,10 @@ def _encore_applique(code: str, etat: str) -> bool:
 
 
 def lancer(essai: p.Essai, pilote: Pilote, runs: Path, echelle: float = 1.0,
-           horloge: Horloge | None = None, videos: dict[str, dict] | None = None) -> Path:
-    """Un essai complet ; renvoie son dossier (point 10)."""
+           horloge: Horloge | None = None, videos: dict[str, dict] | None = None,
+           session: dict | None = None) -> Path:
+    """Un essai complet ; renvoie son dossier (point 10). `TERMINE` est écrit en dernier, une
+    fois toutes les données exportées : sans lui, l'essai a été coupé (point 13)."""
     horloge = horloge or Horloge()
     videos = videos_de_l_essai(lire_videos() if videos is None else videos, pilote.edges)
     t0 = horloge.maintenant()
@@ -327,6 +329,8 @@ def lancer(essai: p.Essai, pilote: Pilote, runs: Path, echelle: float = 1.0,
         plan_json["remarque"] = " ; ".join(remarques)
     (dossier / "plan.json").write_text(json.dumps(plan_json, indent=1, ensure_ascii=False))
     (dossier / "version.json").write_text(json.dumps(version(), indent=1))
+    if session is not None:
+        (dossier / "session.json").write_text(json.dumps(session, indent=1, ensure_ascii=False))
     d = Deroule()
     if isinstance(pilote, PiloteCompose):
         pilote.ecrire_surcharge(essai.variables, dossier / "configuration")
@@ -384,6 +388,7 @@ def lancer(essai: p.Essai, pilote: Pilote, runs: Path, echelle: float = 1.0,
     (dossier / "phases.json").write_text(json.dumps(d.json(), indent=1, ensure_ascii=False))
     if d.invalide:
         (dossier / "INVALIDE").write_text("\n".join(d.invalide) + "\n")
+    (dossier / "TERMINE").write_text(iso(horloge.maintenant()) + "\n")
     return dossier
 
 
@@ -445,16 +450,3 @@ def _horloge(dossier: Path, d: Deroule) -> list[str]:
     return raisons
 
 
-def campagne(essais: list[p.Essai], lancer_un: Callable[[p.Essai], Path]) -> list[Path]:
-    """Essais dans l'ordre ; un essai invalide est relancé juste après son bloc (point 9)."""
-    dossiers = []
-    for bloc in sorted({e.bloc for e in essais}):
-        a_refaire = []
-        for e in (x for x in essais if x.bloc == bloc):
-            dossier = lancer_un(e)
-            dossiers.append(dossier)
-            if (dossier / "INVALIDE").exists():
-                a_refaire.append(e)
-        for e in a_refaire:
-            dossiers.append(lancer_un(e))
-    return dossiers
