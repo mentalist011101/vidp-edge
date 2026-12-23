@@ -28,7 +28,7 @@ Toutes les décisions d'architecture sont dans [`docs/JOURNAL.md`](docs/JOURNAL.
 | Débat | Décision clé |
 |---|---|
 | D1 | Flux continu ; segments vidéo de 6 s ; blocs audio de ~30 s ; extrait utile = métadonnées + 360p + 480p ; priorité métadonnées → 360p → 480p ; résultat utile = reçu une fois et conforme à une référence |
-| D2 | 2 Edge, 1 Cloud, 1 Observation (4 VM pour les mesures, repli sur 3 ou 2) ; rôles = groupes Ansible |
+| D2 | 2 Edge, 1 Cloud, 1 Observation, repli sur 3 ou 2 ; rôles = groupes Ansible ; **mesures de S6 (2026-12-23)** : un seul Edge mesuré, Cloud de 2 vCPU et 4 Go et petite VM d'observation dans un Codespace de 4 cœurs, en sessions de 4 à 5 h (reprise : PROTOCOLE, point 13) ; démo selon les machines fournies |
 | D3 | HTTP à l'initiative de l'Edge ; identifiant unique par envoi (nœud, vidéo, segment, variante : 360p, 480p ou st) ; suppression du buffer après confirmation ; backoff exponentiel ; pas de broker |
 | D4 | Buffer = fichiers + SQLite, volume dédié avec plafond ; écriture `.tmp` puis renommage ; vérification au redémarrage ; paliers de dégradation ; rien n'est jeté ; envois simultanés limités |
 | D5 | Politique adaptative par règles lisibles, par flux, avec hystérésis ; signaux : autonomie du buffer, retard de traitement, confiance de Whisper |
