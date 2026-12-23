@@ -159,7 +159,7 @@ python3 deploy/redeployer.py --tfvars codespace.tfvars --secrets ~/secrets.yml \
 
   Le fichier de secrets n'est jamais copié. Avec Ansible Vault, définir `ANSIBLE_VAULT_PASSWORD_FILE`.
 - Options :
-  - `--sans-internet` : VM sans route par défaut (D12) ;
+  - `--sans-internet` : VM sur un réseau isolé, sans NAT ni DNS (D12) ;
   - `--sans-detruire` : garder les VM existantes.
 - **Le cache d'abord** : `deploy/ansible/.cache` doit déjà être rempli par un premier `site.yml`. Sinon, le temps compte aussi les téléchargements depuis Internet.
 - En CI, la variante « Trois VM » du workflow VM passe par ce script. Son dossier est l'artefact `redeploiement`. Ses durées ne sont pas des mesures du projet : la machine de GitHub n'est pas celle de la démo.

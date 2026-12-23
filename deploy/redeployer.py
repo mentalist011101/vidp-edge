@@ -238,7 +238,7 @@ def main(arguments: Sequence[str] | None = None) -> int:
                          help="clé privée ; la .pub va aux VM")
     analyse.add_argument("--dossier-pool")
     analyse.add_argument("--sans-internet", action="store_true",
-                         help="VM sans route par défaut (D12)")
+                         help="VM sur un réseau isolé, sans NAT ni DNS (D12)")
     analyse.add_argument("--sans-detruire", action="store_true",
                          help="ne pas détruire les VM avant")
     analyse.add_argument("--sortie", type=Path, default=RACINE / "experiments" / "runs")
