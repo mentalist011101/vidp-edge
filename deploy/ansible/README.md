@@ -173,3 +173,15 @@ Sans Ansible, la même chose se fait à la main avec `deploy/pki/pki.sh revoquer
 - le port 8443 du Cloud est ouvert aux seuls Edge.
 
 Une machine qui porte à la fois le Cloud et un Edge reçoit les deux certificats.
+
+### Variables d'un essai (S6)
+
+`edge_env_essai` est un dictionnaire facultatif, vide par défaut, ajouté aux variables d'environnement du conteneur `edge`. On peut le fixer pour tous les Edge (`-e @mode.yml`) ou pour un seul (variables d'hôte de l'inventaire). Écris les valeurs entre guillemets (`"true"`, `"30"`) : elles sont passées telles quelles, en texte.
+
+Pour rejouer seulement les services, avec la vérification des images :
+
+```bash
+ansible-playbook -i inventaires/<inventaire>.yml site.yml --tags services -e @secrets.yml -e @mode.yml
+```
+
+k3s applique le manifeste réécrit et redémarre les Edge dont les variables ont changé.
