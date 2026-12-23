@@ -41,6 +41,9 @@
   vars:
     ansible_become: false
 
+# Archive OCI : couches gardées compressées. Une archive docker-archive les décompresse, et
+# l'image occupait alors trois fois sa taille décompressée sur le nœud (archive, contenu,
+# extraction) : disque de 12 Go plein avec cloud-worker, vu en CI le 2026-12-23.
 # Fichier nommé d'après l'empreinte : une image déjà copiée n'est pas recopiée. Chaque source
 # (registre d'origine, puis miroir de images_miroirs) est désignée par la même empreinte ; une
 # copie partielle est effacée avant la source suivante.
@@ -50,7 +53,7 @@
       set -u
       for source in {{ sources | map('quote') | join(' ') }}; do
         if skopeo --override-os=linux --override-arch=amd64 copy --quiet --retry-times 2 \
-            "docker://$source" {{ ('docker-archive:' ~ archive ~ ':' ~ item.value.fichier) | quote }}; then
+            "docker://$source" {{ ('oci-archive:' ~ archive ~ ':' ~ item.value.fichier) | quote }}; then
           exit 0
         fi
         rm -f {{ archive | quote }}
