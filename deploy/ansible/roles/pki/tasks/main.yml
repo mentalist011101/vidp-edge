@@ -1,0 +1,91 @@
+# Rôle pki (S5-1, D9). Voir defaults/main.yml.
+
+- name: Reprendre la CA conservée (clé déchiffrée par Ansible Vault)
+  delegate_to: localhost
+  run_once: true
+  become: false
+  block:
+    - name: Chercher la CA conservée
+      ansible.builtin.stat:
+        path: "{{ pki_ca_conservee }}/ca.key.vault"
+      register: pki_ca_vault
+
+    - name: Dossier de travail
+      ansible.builtin.file:
+        path: "{{ pki_travail }}"
+        state: directory
+        mode: "0700"
+
+    - name: Copier la CA conservée dans le dossier de travail
+      when: pki_ca_vault.stat.exists
+      ansible.builtin.copy:
+        src: "{{ pki_ca_conservee }}/{{ item.src }}"
+        dest: "{{ pki_travail }}/{{ item.dest }}"
+        mode: "{{ item.mode }}"
+        decrypt: true
+      loop:
+        - { src: ca.key.vault, dest: ca.key, mode: "0600" }
+        - { src: ca.crt, dest: ca.crt, mode: "0644" }
+      no_log: true  # ne jamais afficher la clé de la CA
+
+    - name: Créer la CA si elle n'existe pas encore
+      ansible.builtin.command:
+        argv: ["{{ pki_script }}", ca, "{{ pki_travail }}"]
+      register: pki_ca
+      changed_when: "'créée' in pki_ca.stdout"
+
+    - name: Rappeler de conserver une CA neuve (chiffrée)
+      when: "'créée' in pki_ca.stdout"
+      ansible.builtin.debug:
+        msg: >-
+          CA neuve. Pour la garder d'un déploiement à l'autre : ansible-vault encrypt
+          --output {{ pki_ca_conservee }}/ca.key.vault {{ pki_travail }}/ca.key, puis copier
+          {{ pki_travail }}/ca.crt dans {{ pki_ca_conservee }}/, et versionner ces deux fichiers.
+
+
+    - name: Certificat du Cloud (SAN)
+      ansible.builtin.command:
+        argv: "{{ [pki_script, 'serveur', pki_travail, 'cloud'] + pki_cloud_san }}"
+      register: pki_cloud
+      changed_when: "'créé' in pki_cloud.stdout"
+
+    - name: Certificat de chaque Edge (CN = nom d'inventaire)
+      ansible.builtin.command:
+        argv: ["{{ pki_script }}", client, "{{ pki_travail }}", "{{ item }}"]
+      loop: "{{ groups[pki_groupe_edge] | default([]) }}"
+      register: pki_edge
+      changed_when: "'créé' in pki_edge.stdout"
+
+    - name: Vérifier que chaque certificat est signé par cette CA
+      # Un dossier de travail resté d'une autre CA donnerait des certificats que Nginx refuse.
+      ansible.builtin.command:
+        argv: "{{ ['openssl', 'verify', '-CAfile', pki_travail ~ '/ca.crt']
+                  + (['cloud'] + groups[pki_groupe_edge] | default([]))
+                  | map('regex_replace', '^(.*)$', pki_travail ~ '/\\1.crt') | list }}"
+      changed_when: false
+
+- name: Dossier des certificats sur le nœud
+  when: inventory_hostname in (groups[pki_groupe_edge] | default([]) + groups[pki_groupe_cloud] | default([]))
+  ansible.builtin.file:
+    path: "{{ pki_destination }}"
+    state: directory
+    owner: "{{ pki_uid }}"
+    group: "{{ pki_gid }}"
+    mode: "0750"
+
+- name: Copier la CA, le certificat et la clé du nœud
+  when: inventory_hostname in (groups[pki_groupe_edge] | default([]) + groups[pki_groupe_cloud] | default([]))
+  vars:
+    pki_nom: "{{ 'cloud' if inventory_hostname in (groups[pki_groupe_cloud] | default([])) else inventory_hostname }}"
+  ansible.builtin.copy:
+    src: "{{ pki_travail }}/{{ item.fichier }}"
+    dest: "{{ pki_destination }}/{{ item.fichier }}"
+    owner: "{{ pki_uid }}"
+    group: "{{ pki_gid }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - { fichier: ca.crt, mode: "0644" }
+    - { fichier: "{{ pki_nom }}.crt", mode: "0644" }
+    - { fichier: "{{ pki_nom }}.key", mode: "0600" }
+  loop_control:
+    label: "{{ item.fichier }}"

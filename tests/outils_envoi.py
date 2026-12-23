@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import ssl
 import threading
 import time
 from collections.abc import Iterator
@@ -143,14 +144,18 @@ def serveur_http(etat: FauxCloud, hote: str = "127.0.0.1", port: int = 0) -> Thr
 
 @contextmanager
 def faux_cloud(etat: FauxCloud | None = None, hote: str = "127.0.0.1",
-               port: int = 0) -> Iterator[tuple[FauxCloud, str]]:
-    """Lance le faux Cloud dans un fil ; donne son état et son adresse."""
+               port: int = 0, tls: ssl.SSLContext | None = None
+               ) -> Iterator[tuple[FauxCloud, str]]:
+    """Lance le faux Cloud dans un fil ; donne son état et son adresse (https avec `tls`)."""
     etat = etat or FauxCloud()
     serveur = serveur_http(etat, hote, port)
+    if tls is not None:  # mTLS (S5-1) : la poignée de main se fait à chaque connexion acceptée
+        serveur.socket = tls.wrap_socket(serveur.socket, server_side=True)
     fil = threading.Thread(target=serveur.serve_forever, args=(0.05,), daemon=True)
     fil.start()
     try:
-        yield etat, f"http://{hote}:{serveur.server_address[1]}"
+        schema = "https" if tls is not None else "http"
+        yield etat, f"{schema}://{hote}:{serveur.server_address[1]}"
     finally:
         serveur.shutdown()
         serveur.server_close()

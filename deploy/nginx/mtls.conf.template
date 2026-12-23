@@ -1,0 +1,63 @@
+# Entrée mTLS du Cloud (S5-1, D9, D11) : seule porte de l'API de réception pour les Edge.
+# Gabarit de l'image nginx : ${CLOUD_AMONT} est remplacé au démarrage (envsubst), les variables
+# $… de Nginx restent telles quelles.
+#
+# 1. TLS mutuel : le Cloud présente cloud.crt ; l'Edge doit présenter un certificat signé par
+#    notre CA (ssl_verify_client on), sinon Nginx répond 400 sans rien transmettre.
+# 2. Nœud / certificat (D9) : le nœud nommé dans l'URL (/api/v1/<ressource>/<nœud>/…) doit être
+#    le CN du certificat. edge-a ne peut pas envoyer au nom d'edge-b : 403 noeud_certificat.
+
+# CN du certificat client : $ssl_client_s_dn vaut par exemple « CN=edge-a,O=VidP-Edge ».
+map $ssl_client_s_dn $vidp_cn {
+    "~(^|,)CN=(?<cn>[^,]+)" $cn;
+    default "";
+}
+
+# Nœud de l'URL, pour les seules routes de réception (docs/INTERFACES.md, section 7).
+map $uri $vidp_noeud {
+    "~^/api/v1/(videos|segments|audio|sous-titres)/(?<n>[^/]+)/" $n;
+    default "";
+}
+
+# 0 si le nœud de l'URL est le CN du certificat ; 1 sinon (route inconnue comprise).
+map "$vidp_noeud:$vidp_cn" $vidp_refus {
+    "~^(?<a>[a-z0-9][a-z0-9-]*):\k<a>$" 0;
+    default 1;
+}
+
+server {
+    listen 8443 ssl;
+    server_name _;
+
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_certificate /etc/nginx/pki/cloud.crt;
+    ssl_certificate_key /etc/nginx/pki/cloud.key;
+    ssl_client_certificate /etc/nginx/pki/ca.crt;
+    ssl_verify_client on;
+    ssl_verify_depth 1;  # notre CA signe directement les certificats des Edge
+    ssl_session_cache shared:mtls:1m;  # reprise de session : moins d'octets WAN par reconnexion
+
+    # Au-dessus du plafond de l'API (CLOUD_MAX_SEGMENT_OCTETS, 20 Mo) : c'est l'API qui refuse
+    # un segment trop gros (422, définitif), pas Nginx (413, que l'Edge réessaierait).
+    client_max_body_size 32m;
+
+    default_type application/json;
+
+    location /api/v1/ {
+        limit_except PUT { deny all; }  # les Edge ne font que des PUT (D3)
+        if ($vidp_refus) {
+            return 403 '{"erreur": "noeud_certificat", "detail": "le nœud de l\'URL n\'est pas celui du certificat"}\n';
+        }
+        proxy_pass http://${CLOUD_AMONT};
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_request_buffering on;  # le Cloud reçoit un corps complet
+    }
+
+    location / {
+        return 404 '{"erreur": "introuvable", "detail": "entrée mTLS : API de réception seulement"}\n';
+    }
+}

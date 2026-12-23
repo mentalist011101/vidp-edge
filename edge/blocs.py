@@ -74,6 +74,9 @@ def demarrer(settings: EdgeSettings, arret: threading.Event) -> list[threading.T
                                 plafond_originaux=settings.plafond_originaux_mo * MO)
         envoyeur = Envoyeur(ConfigEnvoyeur(racine=settings.buffer_dir,
                                            cloud_url=settings.cloud_url,
+                                           tls_ca=settings.tls_ca,
+                                           tls_cert=settings.tls_cert,
+                                           tls_cle=settings.tls_cle,
                                            envois_simultanes=settings.envois_simultanes,
                                            part_rattrapage=settings.part_rattrapage,
                                            paliers=paliers,

@@ -1,0 +1,25 @@
+# Rôle pki (S5-1, D9) : autorité de certification, certificat du Cloud, un certificat par Edge.
+# Les certificats sont créés sur la machine de contrôle par deploy/pki/pki.sh, puis copiés sur
+# chaque nœud. Le nom d'inventaire d'un Edge est le CN de son certificat : il doit être égal à
+# son EDGE_NODE_ID (Nginx compare le CN au nœud de l'URL).
+
+# Dossier de travail sur la machine de contrôle (hors Git : clés en clair, voir .gitignore).
+pki_travail: "{{ playbook_dir }}/pki"
+# CA conservée dans le dépôt : certificat public en clair, clé privée chiffrée par Ansible Vault.
+# Absente au premier déploiement : le rôle en crée une, qu'il faut chiffrer puis versionner.
+pki_ca_conservee: "{{ playbook_dir }}/files/pki"
+pki_script: "{{ playbook_dir }}/../pki/pki.sh"
+
+# Groupes d'inventaire (D2 : rôles = groupes Ansible).
+pki_groupe_edge: edge
+pki_groupe_cloud: cloud
+# Noms et adresses du certificat du Cloud : ce que les Edge mettent dans EDGE_CLOUD_URL.
+pki_cloud_san: >-
+  {{ ['DNS:cloud'] + (groups[pki_groupe_cloud] | default([])
+     | map('extract', hostvars, 'ansible_host') | select('defined')
+     | map('regex_replace', '^', 'IP:') | list) }}
+
+# Sur chaque nœud : dossier monté en lecture seule dans le conteneur (secrets en fichiers, D9).
+pki_destination: /etc/vidp/pki
+pki_uid: 10001  # utilisateur des images edge et cloud (Dockerfile) : il lit sa clé
+pki_gid: 10001

@@ -26,6 +26,8 @@ Décisions : D1, D3, D4, D5, D7 (voir `docs/JOURNAL.md`). Contrat entre les bloc
 | `EDGE_IMPORTS_DIR` | vide (ingestion arrêtée) | dossier des fichiers importés, sur son propre volume (`/data/imports` en dev) |
 | `EDGE_IMPORT_TEMPS_REEL` | `true` | fichiers importés découpés à vitesse réelle (charge d'une caméra de plus) ; `false` : aussi vite que possible |
 | `EDGE_CLOUD_URL` | `http://cloud:8000` | adresse du Cloud pour l'envoyeur |
+| `EDGE_TLS_CA` | — | mTLS (S5-1), avec `EDGE_CLOUD_URL` en `https://` : CA qui a signé le certificat du Cloud (sinon celles du système) |
+| `EDGE_TLS_CERT`, `EDGE_TLS_CLE` | — | certificat et clé de cet Edge, montés en fichiers ; son CN doit être `EDGE_NODE_ID` |
 | `EDGE_ENVOYEUR` | `true` | `false` : envoyeur non démarré |
 | `EDGE_ENVOIS_SIMULTANES` | `2` | envois simultanés vers le Cloud (S2-2) |
 | `EDGE_PART_RATTRAPAGE` | `0.3` | part des octets donnée au rattrapage (S2-2) |
