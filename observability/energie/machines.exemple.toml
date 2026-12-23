@@ -1,0 +1,47 @@
+# Machines du calcul d'énergie (S4-4). EXEMPLE : valeurs à remplacer par celles des VM de mesure
+# (lscpu, free -g) quand elles seront connues (S5). Une table par nœud, du même nom que le libellé
+# `node` de Prometheus.
+#
+# - role : edge ou cloud (dans E/R), observation (calculée, hors E/R, PROTOCOLE.md).
+# - vcpu, memoire_go : taille de la VM (D12 : pire cas 2 vCPU et 4 Go).
+# - ccf_architecture : microarchitecture du processeur pour Cloud Carbon Footprint ; « moyenne »
+#   si elle est inconnue (nom du processeur masqué dans la VM).
+# - boavizta, fils_cpu_physique : sortie de profil_boavizta.py pour le processeur de l'hôte.
+#   La VM reçoit vcpu / fils_cpu_physique de la puissance du processeur.
+# - sources : d'où vient chaque valeur ; recopié tel quel dans les données brutes de l'essai.
+
+[machines.edge-a]
+role = "edge"
+vcpu = 2
+memoire_go = 4
+ccf_architecture = "EPYC 3rd Gen"
+fils_cpu_physique = 128
+boavizta = { a = 142.374, b = 0.0634858, c = 20.4511, d = -3.78271 }
+sources = { processeur = "exemple : AMD EPYC 7763 (Milan)", boavizta = "profil_boavizta.py, boaviztapi 3.0.0, From TDP (280 W)" }
+
+[machines.edge-b]
+role = "edge"
+vcpu = 2
+memoire_go = 4
+ccf_architecture = "EPYC 3rd Gen"
+fils_cpu_physique = 128
+boavizta = { a = 142.374, b = 0.0634858, c = 20.4511, d = -3.78271 }
+sources = { processeur = "exemple : AMD EPYC 7763 (Milan)", boavizta = "profil_boavizta.py, boaviztapi 3.0.0, From TDP (280 W)" }
+
+[machines.cloud]
+role = "cloud"
+vcpu = 2
+memoire_go = 4
+ccf_architecture = "EPYC 3rd Gen"
+fils_cpu_physique = 128
+boavizta = { a = 142.374, b = 0.0634858, c = 20.4511, d = -3.78271 }
+sources = { processeur = "exemple : AMD EPYC 7763 (Milan)", boavizta = "profil_boavizta.py, boaviztapi 3.0.0, From TDP (280 W)" }
+
+[machines.observation]
+role = "observation"
+vcpu = 2
+memoire_go = 4
+ccf_architecture = "EPYC 3rd Gen"
+fils_cpu_physique = 128
+boavizta = { a = 142.374, b = 0.0634858, c = 20.4511, d = -3.78271 }
+sources = { processeur = "exemple : AMD EPYC 7763 (Milan)", boavizta = "profil_boavizta.py, boaviztapi 3.0.0, From TDP (280 W)" }
