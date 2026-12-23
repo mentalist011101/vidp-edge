@@ -14,6 +14,16 @@
   ansible.builtin.command: dpkg-query -W ufw curl
   changed_when: false
 
+- name: Dossier du cache sur le poste de contrôle
+  ansible.builtin.file:
+    path: "{{ cache_controle }}"
+    state: directory
+    mode: "0755"
+  delegate_to: localhost
+  run_once: true
+  vars:
+    ansible_become: false
+
 - name: Paquets Debian sur le poste de contrôle
   ansible.builtin.get_url:
     url: "{{ commun_depot_ubuntu }}/{{ item.chemin }}"
