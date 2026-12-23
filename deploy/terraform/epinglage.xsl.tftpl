@@ -1,0 +1,15 @@
+<?xml version="1.0"?>
+<!-- Épinglage (T3) : toutes les vCPU de la VM sur les fils ${cpuset} de l'hôte. -->
+<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+  <xsl:output omit-xml-declaration="yes" indent="yes"/>
+  <xsl:template match="node()|@*">
+    <xsl:copy><xsl:apply-templates select="node()|@*"/></xsl:copy>
+  </xsl:template>
+  <xsl:template match="/domain/vcpu">
+    <xsl:copy>
+      <xsl:attribute name="placement">static</xsl:attribute>
+      <xsl:attribute name="cpuset">${cpuset}</xsl:attribute>
+      <xsl:apply-templates select="node()"/>
+    </xsl:copy>
+  </xsl:template>
+</xsl:stylesheet>

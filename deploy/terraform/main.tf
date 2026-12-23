@@ -87,6 +87,14 @@ resource "libvirt_domain" "vm" {
     mode = "host-passthrough"
   }
 
+  # Épinglage des VM mesurées sur un cœur physique chacune (T3, epinglage.py), s'il est demandé.
+  dynamic "xml" {
+    for_each = lookup(var.epinglage, each.key, "") == "" ? [] : [var.epinglage[each.key]]
+    content {
+      xslt = templatefile("${path.module}/epinglage.xsl.tftpl", { cpuset = xml.value })
+    }
+  }
+
   network_interface {
     network_id = libvirt_network.vidp.id
     mac        = local.mac[each.key]

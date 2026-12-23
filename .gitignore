@@ -59,3 +59,4 @@ spikes/**/media/
 spikes/**/blocks/
 deploy/terraform/.terraform/
 deploy/terraform/*.tfstate*
+deploy/terraform/epinglage.auto.tfvars.json

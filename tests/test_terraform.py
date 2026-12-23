@@ -23,7 +23,8 @@ def machines(texte: str) -> dict[str, tuple[list[str], str]]:
 
 
 def test_machines_par_defaut_et_ci_couvrent_les_roles() -> None:
-    for fichier in (TF / "variables.tf", TF / "ci.tfvars"):
+    for fichier in (TF / "variables.tf", TF / "ci.tfvars", TF / "codespace.tfvars",
+                    TF / "deux-machines.tfvars"):
         decl = machines(fichier.read_text())
         assert decl, fichier
         groupes = [g for gs, _ in decl.values() for g in gs]
@@ -48,14 +49,34 @@ def test_versions_epinglees() -> None:
     assert re.search(r'version\s*=\s*"\d+\.\d+\.\d+"', versions)
     verrou = (TF / ".terraform.lock.hcl").read_text()
     assert 'version     = "0.8.3"' in verrou
-    env = yaml.safe_load(WORKFLOW.read_text())["env"]
+    script = (TF / "preparer_hote.sh").read_text()
+    env = dict(re.findall(r"^([A-Z0-9_]+)=(\S+)", script, re.M))
     for cle in ("TERRAFORM_SHA256", "UBUNTU_SHA256", "COSIGN_SHA256"):
         assert re.fullmatch(r"[0-9a-f]{64}", env[cle]), cle
     assert "release-" in env["UBUNTU_IMAGE"] and "/current/" not in env["UBUNTU_IMAGE"]
+    assert "preparer_hote.sh" in WORKFLOW.read_text()
+
+
+def test_codespace_conforme_au_protocole() -> None:
+    """PROTOCOLE.md point 1 : edge-a 2/4, cloud 2/4 (#58), observation 1/1,5."""
+    texte = (TF / "codespace.tfvars").read_text()
+    attendu = {"edge-a": ("2", "4096"), "cloud": ("2", "4096"), "observation": ("1", "1536")}
+    for nom, (vcpu, memoire) in attendu.items():
+        ligne = next(lg for lg in texte.splitlines() if lg.strip().startswith(nom + " "))
+        assert f"vcpu = {vcpu}," in ligne and f"memoire_mo = {memoire}" in ligne, ligne
+
+
+def test_variantes_du_workflow() -> None:
+    matrice = yaml.safe_load(WORKFLOW.read_text())["jobs"]["vm"]["strategy"]["matrix"]["include"]
+    assert {v["tfvars"] for v in matrice} == {
+        "ci.tfvars", "codespace.tfvars", "deux-machines.tfvars"}
+    for v in matrice:
+        assert (TF / v["tfvars"]).exists()
 
 
 def test_etat_et_inventaire_genere_ignores() -> None:
     ignores = (RACINE / ".gitignore").read_text().splitlines()
     for motif in ("deploy/terraform/.terraform/", "deploy/terraform/*.tfstate*",
+                  "deploy/terraform/epinglage.auto.tfvars.json",
                   "deploy/ansible/inventaires/terraform.yml"):
         assert motif in ignores
