@@ -20,7 +20,7 @@ HORODATAGE = r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$"
 # les sous-titres d'un bloc ; audio pour les blocs audio WAV (internes à l'Edge, jamais envoyés) ;
 # opus pour le même bloc compressé en Opus, envoyé au Cloud pour la retranscription (2026-12-22) ;
 # original pour les morceaux de l'original (2026-12-16), envoyés seulement en traitement « cloud ».
-Variante = Literal["360p", "480p", "audio", "opus", "original", "st"]
+Variante = Literal["360p", "480p", "audio", "opus", "original", "st", "fin"]
 
 
 class _Strict(BaseModel):
@@ -74,7 +74,9 @@ class Descripteur(_Strict):
     """Schéma D : un élément prêt, déposé dans a-transcrire/, a-envoyer/ ou originaux/."""
 
     schema_: Literal[1] = Field(1, alias="schema")
-    type: Literal["video", "segment", "audio", "original", "st"]
+    # « fin » (contrat section 5, 2026-12-23) : vidéo terminée, variante « fin », sans numéro,
+    # clé edge-a/<video>/-/fin, fichier videos/<video>/fin.json = corps du PUT …/fin.
+    type: Literal["video", "segment", "audio", "original", "st", "fin"]
     cle: str
     node: str = Field(pattern=IDENT)
     video: str = Field(pattern=IDENT)
@@ -87,6 +89,14 @@ class Descripteur(_Strict):
     debut_s: float | None = Field(default=None, ge=0)
     duree_s: float | None = Field(default=None, ge=0)
     produit: str = Field(pattern=HORODATAGE)
+
+    @model_validator(mode="after")
+    def _fin_coherente(self) -> Descripteur:
+        """`type` = `fin` ⇔ `variante` = `fin` ; une fin n'a pas de numéro (contrat, section 5)."""
+        if (self.type == "fin") != (self.variante == "fin") or (
+                self.type == "fin" and self.numero is not None):
+            raise ValueError("fin : type et variante « fin », sans numéro")
+        return self
 
     @model_validator(mode="after")
     def _cle_coherente(self) -> Descripteur:

@@ -37,6 +37,10 @@ class EdgeSettings(BaseSettings):
     # EDGE_SOURCE_URL : flux de la caméra (rtsp://camera:8554/cam1), un fichier vidéo, ou
     # « mire » (image et son de test générés par ffmpeg). Vide : le découpeur ne démarre pas.
     source_url: str | None = None
+    # EDGE_SOURCE_FINIE : la source s'arrête pour de bon (PUT …/fin envoyé quand ffmpeg finit sans
+    # erreur). Vide : déduit de la source (fichier ou « mire:<durée> » oui ; RTSP et « mire »
+    # non). true pour une caméra sans boucle (CAMERA_BOUCLE=0).
+    source_finie: bool | None = None
     # EDGE_TRAITEMENT (contrat, section 7) : « edge » (Edge-first) ou « cloud » (baseline
     # Cloud-only : l'Edge ne garde que l'original et l'envoie ; le Cloud transcode et transcrit).
     traitement: Literal["edge", "cloud"] = "edge"

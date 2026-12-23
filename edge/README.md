@@ -21,6 +21,7 @@ Décisions : D1, D3, D4, D5, D7 (voir `docs/JOURNAL.md`). Contrat entre les bloc
 | `EDGE_NODE_ID` | obligatoire | identité du nœud (`edge-a`, `edge-b`) |
 | `EDGE_BUFFER_DIR` | `/data/buffer` | volume de l'Edge |
 | `EDGE_SOURCE_URL` | vide (découpeur arrêté) | `rtsp://camera:8554/cam1`, un fichier vidéo, `mire` (image et son de test de ffmpeg) ou `mire:<durée en s>` |
+| `EDGE_SOURCE_FINIE` | déduit de la source | `true` : la source s'arrête pour de bon ; quand ffmpeg finit sans erreur, la vidéo est terminée (`fin.json`, `PUT …/fin`) et n'est plus relancée. Déduit : oui pour un fichier ou `mire:<durée>`, non pour RTSP et `mire`. `true` avec une caméra `CAMERA_BOUCLE=0` |
 | `EDGE_FLUX` | `cam1` | nom du flux, début de l'identifiant des vidéos |
 | `EDGE_TITRE` | `Caméra 1` | titre des vidéos du flux |
 | `EDGE_IMPORTS_DIR` | vide (ingestion arrêtée) | dossier des fichiers importés, sur son propre volume (`/data/imports` en dev) |
@@ -61,6 +62,14 @@ python -c "from pathlib import Path; from edge.decoupeur import *; \
 Decoupeur(ConfigDecoupeur('edge-a', 'cam1', 'Essai', 'mire:40', Path('/tmp/buffer'), temps_reel=False)).executer_reprise()"
 ls /tmp/buffer/a-envoyer /tmp/buffer/a-transcrire
 ```
+
+**Fin de la vidéo** (#169 ; contrat, section 7 : « fin n'est envoyée que si le flux s'arrête pour de bon ») : quand la source est **finie** et que ffmpeg s'arrête sans erreur (code 0), la vidéo est terminée. Le découpeur écrit `videos/<video>/fin.json`, le corps du `PUT …/fin` (`{"dernier_segment", "fin"}`), une seule fois. Il dépose ensuite son descripteur (type `fin`) dans `a-envoyer/`, puis ne relance plus ffmpeg : il ne rejoue pas la source.
+
+- **Source finie :** un fichier ou `mire:<durée>` ; non pour RTSP ni `mire`. Pour une caméra sans boucle (`CAMERA_BOUCLE=0`), il faut le déclarer par `EDGE_SOURCE_FINIE=true` : une caméra RTSP qui plante et redémarre fait aussi sortir ffmpeg avec le code 0 (constaté avec MediaMTX). Une caméra en boucle n'envoie donc jamais de fin.
+- **`dernier_segment` :** le numéro du dernier segment ; en traitement `cloud`, celui du dernier morceau de l'original (décision de Luciano du 2026-12-23).
+- **Import :** même chose à la fin du fichier, avant `decoupe.json`.
+- **Après un redémarrage du conteneur :** une vidéo terminée n'est pas rouverte ; le découpeur reste au repos. Pour une nouvelle vidéo, changer `EDGE_FLUX` ou effacer `flux/<flux>.json`.
+- **Limite :** un import découpé avant cette version n'aura pas de fin.
 
 Tests : `pytest tests/test_decoupeur.py` (ignorés si ffmpeg est absent).
 
@@ -146,7 +155,7 @@ Tests : `pytest tests/test_audio.py` (ffmpeg réel : flux Opus mono, conteneur O
 
 ## Envoyeur
 
-Parcourt `a-envoyer/` et envoie chaque élément au Cloud par un `PUT` adressé par sa clé (`docs/INTERFACES.md`, section 7) : la vidéo (`video.json`), puis les sous-titres (les plus récents d'abord), puis les segments 360p, puis 480p. Les éléments d'une vidéo attendent que la vidéo soit confirmée, sinon le Cloud répondrait 404.
+Parcourt `a-envoyer/` et envoie chaque élément au Cloud par un `PUT` adressé par sa clé (`docs/INTERFACES.md`, section 7) : la vidéo (`video.json`), sa fin quand elle est terminée (`fin.json`, `PUT …/fin`, #169), puis les sous-titres (les plus récents d'abord), puis les segments 360p, puis 480p. Les éléments d'une vidéo attendent que la vidéo soit confirmée, sinon le Cloud répondrait 404.
 
 | Réponse | Effet |
 |---|---|

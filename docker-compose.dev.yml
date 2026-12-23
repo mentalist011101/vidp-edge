@@ -113,6 +113,8 @@ services:
       EDGE_BUFFER_DIR: /data/buffer
       EDGE_CLOUD_URL: http://cloud:8000
       EDGE_SOURCE_URL: rtsp://camera:8554/cam1
+      # true avec CAMERA_BOUCLE=0 : la vidéo se termine (PUT …/fin) quand la caméra s'arrête.
+      EDGE_SOURCE_FINIE: ${EDGE_SOURCE_FINIE:-false}
       EDGE_IMPORTS_DIR: /data/imports   # déposer un fichier dans entree/ (edge/README.md)
     volumes:
       - edge-a-buffer:/data/buffer

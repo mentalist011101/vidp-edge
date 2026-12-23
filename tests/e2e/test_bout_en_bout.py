@@ -262,7 +262,9 @@ def attendre(condition: Callable[[], bool], quoi: str, delai_s: float = DELAI_S)
 def demarrer(edges: tuple[str, ...], videos: Path,
              fichiers: tuple[Path, ...] = (COMPOSE,)) -> Iterator[Tranche]:
     """Compose neuf (caméra en lecture unique), arrêté et vidé à la fin."""
-    env = {**os.environ, "CAMERA_VIDEOS_DIR": str(videos), "CAMERA_BOUCLE": "0"}
+    # Caméra sans boucle, déclarée comme telle aux Edge : la vidéo se termine (PUT …/fin, #169).
+    env = {**os.environ, "CAMERA_VIDEOS_DIR": str(videos), "CAMERA_BOUCLE": "0",
+           "EDGE_SOURCE_FINIE": "true"}
     t = Tranche(edges=edges, env=env, fichiers=fichiers)
     t.compose("down", "-v", "--remove-orphans")
     construction = ["--build"] if CONSTRUIRE else ["--no-build"]
@@ -349,6 +351,27 @@ def test_api_de_lecture(tranche: Tranche) -> None:
                      f"{tranche.repliques(node)} dans la base")
             for replique in transcription():
                 assert {"t", "fin", "texte", "langue", "version"} <= set(replique), replique
+
+
+def test_video_traitee_et_listes_hls_fermees(tranche: Tranche) -> None:
+    """#169 : la caméra s'arrête, l'Edge envoie la fin ; la vidéo passe à « traitee » et chaque
+    liste HLS reçoit sa marque de fin (#EXT-X-ENDLIST)."""
+    for node in tranche.edges:
+        attendre(lambda node=node: tranche.video(node) is not None, f"vidéo de {node} connue")
+        ident = f"{node}/{tranche.video(node)}"
+
+        def etat(ident: str = ident) -> str:
+            return lire_json(f"/api/v1/videos/{ident}")["etat"]
+
+        attendre(lambda etat=etat: etat() == "traitee", f"{ident} « traitee » (état : {etat()})",
+                 delai_s=DELAI_S + DUREE_VIDEO_S)
+        requete = f"SELECT fin_dernier_segment FROM videos WHERE node = '{noeud(node)}'"  # noqa: S608
+        dernier = tranche.sql(requete)[0][0]
+        assert int(dernier) + 1 == tranche.segments(node)["480p"]
+        for variante in ("360p", "480p"):
+            url = f"{CLOUD}/media/{ident}/{variante}/index.m3u8"
+            with urllib.request.urlopen(url, timeout=10) as reponse:  # noqa: S310
+                assert b"#EXT-X-ENDLIST" in reponse.read(), url
 
 
 # --- Scénario de coupure (#99, livrable du sprint 2) --------------------------------------
