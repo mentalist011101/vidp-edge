@@ -65,15 +65,29 @@ Ajoutée après S0-1 ter, dont deux règles ont dû être complétées ou interp
 
 Un dossier par essai dans `experiments/runs/` : horodatages par événement, export des métriques, journaux, configuration, version du code et empreintes des images.
 
-## Essais de S6 (écrit le 2026-12-23, avant toute mesure, #166)
+## Essais de S6 (écrit le 2026-12-23, avant toute mesure, #166 ; campagne sur 2 VM mesurées et reprise entre sessions, #207)
 
 Cette section dit comment se déroulent et s'analysent les essais de S6. Elle est écrite **avant tout essai**. Ce qu'elle laisse ouvert est listé au point 12 et doit être tranché avant la première campagne. Le script d'essai (S6-1) l'applique ; il ne la complète pas. Toute modification ultérieure est datée et justifiée, et ne peut pas s'appuyer sur un résultat déjà vu.
 
 ### 1. Machines et vidéos
 
-- **Machines** : 4 VM (D2) : `edge-a`, `edge-b`, `cloud`, `observation`. Leur processeur, leur nombre de vCPU, leur mémoire et leur noyau sont relevés à chaque essai.
+**Révisé le 2026-12-23, avant toute mesure** (#207, décision de Luciano) : les machines du professeur ne servent qu'au test et à la démo, et aucun PC du groupe ne peut porter 3 ou 4 VM de 2 vCPU. La campagne se fait donc dans GitHub Codespaces (4 cœurs, 16 Go, 32 Go de disque), avec **un seul Edge mesuré**. L'énoncé n'impose ni deux Edge, ni une machine d'observation à part, ni une taille de machine (page 4 : « Conteneurs sur le nœud Edge ; VM ou services dans le Cloud »). Version précédente : 4 VM (`edge-a`, `edge-b`, `cloud`, `observation`), `edge-b` servant de témoin.
+
+- **Machines** : 3 VM KVM créées par Terraform (#190) dans le Codespace. Seules `edge-a` et `cloud` sont mesurées.
+
+  | VM | Rôle | vCPU | Mémoire |
+  |---|---|---|---|
+  | `edge-a` | Edge et sa caméra | 2 | 4 Go |
+  | `cloud` | Cloud complet (D12) | 2 | 4 Go |
+  | `observation` | Prometheus, Loki, Grafana, référence de temps chrony | 1 | 1,5 Go |
+
+  Le processeur, le nombre de vCPU, la mémoire et le noyau de chaque VM sont relevés à chaque essai, ainsi que le processeur et la topologie du Codespace (`lscpu`).
+- **Observation sur une petite VM, pas sur le Codespace lui-même** (option envisagée puis écartée le même jour, avant toute mesure). Le rôle Ansible de l'observation installe Prometheus comme service système, sert l'heure aux autres machines par chrony et pose un pare-feu nftables. Sur le Codespace, il faudrait systemd, le droit de servir l'heure et une modification du réseau du Codespace, que CLAUDE.md exclut. La petite VM est la forme que le job « VM » de la CI déploie déjà (`deploy/terraform/ci.tfvars`). Repli si la mémoire ou le disque manquent : observation sur la VM du Cloud (inventaire `exemple-2-machines.yml`), déclaré dans le rapport.
+- **Cœurs partagés** : 5 vCPU de VM pour les 4 vCPU du Codespace, qui sont probablement 2 cœurs physiques (D12 : 2 vCPU de Codespace = 1 cœur). L'Edge et le Cloud se disputent donc les mêmes cœurs : la charge de l'un ralentit l'autre, et cette charge dépend du mode (en CO, le Cloud transcode tout). Cela peut biaiser les comparaisons entre modes. Limitation prévue, à vérifier à la répétition : si `lscpu` montre deux cœurs physiques à deux fils chacun, chaque VM mesurée est épinglée sur les deux fils d'un même cœur (`edge-a` sur l'un, `cloud` sur l'autre) ; l'observation et l'hôte restent libres. L'épinglage est le même pour toute la campagne et il est enregistré avec chaque essai. Si l'épinglage est impossible, la limite est déclarée.
+- **Mémoire du Cloud : 4 Go**, comme D12. La campagne confirme donc aussi #58 (Cloud complet et un seul processus turbo en 4 Go) sur une vraie VM. Si la répétition montre un arrêt faute de mémoire, le Cloud passe à 6 Go (taille de la CI) avant le premier essai mesuré, et c'est déclaré.
 - **Caméra simulée sur la machine de l'Edge** : chaque Edge lit une caméra qui tourne sur sa propre VM, par l'interface locale (loopback). La perturbation porte sur toute la carte réseau de l'Edge (D12). Si la caméra était sur une autre machine, une coupure WAN couperait aussi la source : l'Edge ne produirait plus rien, et l'essai ne mesurerait ni buffer ni reprise. La caméra simule un appareil du réseau local, pas un envoi par le WAN. Son conteneur est exclu du CPU, de la mémoire et de l'énergie de l'Edge, mais il est relevé à part.
-- **Vidéos** : `edge-a` diffuse **C1**, `edge-b` diffuse **C6**, en boucle. Ce sont les deux vidéos dont le WER du modèle du Cloud est mesuré sous 20 % (S0-1 ter : 19,3 % et 15,2 %). Les fichiers sont préparés une fois par `camera/preparer_source.sh` (H.264, 720 pixels au plus, S1-a). Leurs empreintes SHA-256 sont listées dans `experiments/videos.md`, puis vérifiées au début de chaque essai.
+- **Vidéo** : `edge-a` diffuse **C1** en boucle, une des deux vidéos dont le WER du modèle du Cloud est mesuré sous 20 % (S0-1 ter : 19,3 %). **C6** (15,2 %) ne sert plus qu'aux répétitions à deux Edge. Les fichiers sont préparés une fois par `camera/preparer_source.sh` (H.264, 720 pixels au plus, S1-a). Leurs empreintes SHA-256 sont listées dans `experiments/videos.md`, puis vérifiées au début de chaque essai.
+- **Deux Edge, hors campagne** : la démo s'adapte au nombre de machines que fournit le professeur (deux Edge dès 3 machines). Des répétitions à deux Edge (C1 sur `edge-a`, C6 sur `edge-b`) sont faites de notre côté pour vérifier le fonctionnement. Leurs chiffres ne sont pas comptés et ne servent à aucune décision.
 
 ### 2. Configuration des trois modes
 
@@ -87,7 +101,7 @@ Les autres variables gardent leur valeur par défaut. La configuration complète
 
 ### 3. Perturbations
 
-Une perturbation porte sur **`edge-a` seulement**. `edge-b` sert de **témoin** dans le même essai : si ses latences changent pendant la perturbation, c'est le Cloud qui limite, pas le lien de `edge-a`. Une variante où les deux Edge sont perturbés ensemble est de priorité 2.
+Une perturbation porte sur **`edge-a`**, le seul Edge mesuré. **Il n'y a plus de témoin** (révision du 2026-12-23, #207). Un second Edge non perturbé aurait montré si c'est le Cloud ou le lien qui limite. Cette attribution passe désormais par la **décomposition du retard par étape** (point 6) : capture, écriture dans le buffer de l'Edge, réception au Cloud, version finale. La variante « deux Edge perturbés ensemble » est retirée de la priorité 2.
 
 | Code | Perturbation | Mise en œuvre | Durée |
 |---|---|---|---|
@@ -122,7 +136,7 @@ Une perturbation porte sur **`edge-a` seulement**. `edge-b` sert de **témoin** 
 
 - **Priorité 1** : 3 modes × 3 perturbations (P1, P2, P3) × 5 répétitions = **45 essais**. Le régime nominal de chaque essai donne la mesure nominale ; il n'y a pas d'essai nominal à part.
 - **Priorité 1 bis** (P4 validé le 2026-12-23) : EF et HY × P4 × 5 = **10 essais**. Sans P4, Edge-first et hybride se comportent pareil sous une coupure ou un débit limité : le déport n'a lieu que si l'Edge est débordé avec un lien bon (règle de D5). La politique adaptative ne serait alors jamais mise à l'épreuve.
-- **Priorité 2** : HY × les 6 perturbations de priorité 2 × 5 = **30 essais**. Ensuite, si le temps le permet : CO à 3 et 1 Mbit/s, et la variante « deux Edge perturbés ».
+- **Priorité 2** : HY × les 6 perturbations de priorité 2 × 5 = **30 essais**. Ensuite, si le temps le permet : CO à 3 et 1 Mbit/s. La variante « deux Edge perturbés » est retirée (un seul Edge mesuré, #207).
 - **Ordre tiré au hasard, par blocs** (D10, essais alternés) : un bloc contient chaque configuration une fois. Le tirage est fait ici, avant toute mesure (Python `random.Random(20261223)`, une permutation par bloc) :
 
 | Bloc | Ordre de la priorité 1 |
@@ -145,6 +159,7 @@ Notations : `debut` est l'instant où le découpeur de l'Edge lance ffmpeg (sch�
 |---|---|---|
 | Latence d'un segment (360p, 480p) | `recu` (inscription dans `segments` au Cloud) − instant de capture. Calcul identique en CO, où le segment est produit au Cloud à partir de l'original | PostgreSQL du Cloud |
 | Latence d'un sous-titre final | `recu` de la version `finale` dans `sous_titres` − instant de capture du bloc | PostgreSQL du Cloud |
+| Décomposition du retard (ajoutée le 2026-12-23, #207, à la place du témoin) | Pour chaque segment 360p et chaque bloc : *part de l'Edge* = `produit` (écriture dans le buffer, horloge de l'Edge) − instant de capture ; *attente et WAN* = `recu` − `produit` ; *part du Cloud*, pour une version finale = son `recu` − `recu` du dernier élément dont le Cloud a besoin pour ce bloc (audio Opus en EF et HY ; dernier morceau de l'original qui couvre le bloc en CO). Médiane et p95 de chaque part, par phase. La part qui monte pendant la perturbation désigne le segment qui limite (Edge, WAN ou Cloud). L'incertitude d'horloge s'applique aux parts qui mêlent les deux horloges | SQLite de l'Edge, PostgreSQL |
 | Latence d'un brouillon (EF, HY) | Même calcul sur la version `brouillon`. **Rapportée, jamais comptée comme un résultat utile** : le brouillon ne tient pas la règle des 20 % (D7) | PostgreSQL du Cloud |
 | Incertitude d'horloge | `vidp:incertitude_delai_edge_cloud_secondes`, prise à sa valeur maximale sur la fenêtre mesurée. Elle est rapportée avec chaque latence, car `debut` est lu sur l'horloge de l'Edge et `recu` sur celle du Cloud | chrony (#155) |
 | Part de 480p remplacé | Positions 480p servies en 360p (table `substitutions`) / positions 480p de la fenêtre | PostgreSQL du Cloud |
@@ -153,13 +168,13 @@ Notations : `debut` est l'instant où le découpeur de l'Edge lance ffmpeg (sch�
 | Envois répétés | Hausse de `vidp_edge_envois{issue="deja_recu"}` pendant l'essai. Ce n'est pas une perte, mais un coût en octets | Prometheus |
 | Backlog | Côté Edge : `vidp_edge_attente_octets` et `vidp_edge_attente_elements`. Côté Cloud : les travaux en attente (`vidp_cloud_travaux`). On rapporte la courbe, le maximum, l'aire (octets × secondes) et la durée de retour au niveau nominal | Prometheus, toutes les 15 s |
 | Retard de `edge-a` à l'instant t | t − (`debut` + fin du dernier segment 360p reçu sans trou avant t), calculé a posteriori seconde par seconde à partir des `recu` (définition de `retard_s`, INTERFACES section 8) | PostgreSQL |
-| Temps de reprise | **Règle révisée le 2026-12-23, avant toute mesure** (#188, décision de Luciano). *Seuil* : pour chaque fenêtre glissante de 60 s entièrement comprise dans le régime nominal du même essai (pas de 1 s, soit 541 fenêtres pour 10 min), on prend le retard maximal de `edge-a` ; le seuil est le p95 de ces maxima (`numpy.percentile`, interpolation linéaire par défaut). *Reprise* : premier instant t ≥ retrait de la perturbation tel que le retard maximal sur [t, t + 60 s] ne dépasse pas le seuil ; temps de reprise = t − retrait. La fenêtre doit finir dans la récupération (15 min), sinon l'essai est « non repris » : le plus grand temps de reprise mesurable est donc 14 min. Le calcul est aussi rapporté pour le témoin `edge-b`, avec son propre seuil. *Raison* : l'ancienne règle (« retard sous le p95 du retard nominal pendant au moins 60 s ») n'était presque jamais remplie : le retard monte puis retombe à chaque segment de 6 s, et dépasse donc son propre p95 environ 5 % du temps, même en régime normal. Sur des données synthétiques avec un retour parfait après coupure, tous les essais auraient été « non repris » (ambiguïté trouvée par l'agent B, avant toute mesure). Comparer des maxima de fenêtres de même durée rend la règle juste par construction : une fenêtre nominale typique la remplit. Options écartées : médiane du retard sur 60 s sous le p95 (peut déclarer la reprise trop tôt, alors que des pics restent) ; maximum du régime nominal comme seuil (un seul point aberrant fausse tout) | PostgreSQL |
+| Temps de reprise | **Règle révisée le 2026-12-23, avant toute mesure** (#188, décision de Luciano). *Seuil* : pour chaque fenêtre glissante de 60 s entièrement comprise dans le régime nominal du même essai (pas de 1 s, soit 541 fenêtres pour 10 min), on prend le retard maximal de `edge-a` ; le seuil est le p95 de ces maxima (`numpy.percentile`, interpolation linéaire par défaut). *Reprise* : premier instant t ≥ retrait de la perturbation tel que le retard maximal sur [t, t + 60 s] ne dépasse pas le seuil ; temps de reprise = t − retrait. La fenêtre doit finir dans la récupération (15 min), sinon l'essai est « non repris » : le plus grand temps de reprise mesurable est donc 14 min. *Raison* : l'ancienne règle (« retard sous le p95 du retard nominal pendant au moins 60 s ») n'était presque jamais remplie : le retard monte puis retombe à chaque segment de 6 s, et dépasse donc son propre p95 environ 5 % du temps, même en régime normal. Sur des données synthétiques avec un retour parfait après coupure, tous les essais auraient été « non repris » (ambiguïté trouvée par l'agent B, avant toute mesure). Comparer des maxima de fenêtres de même durée rend la règle juste par construction : une fenêtre nominale typique la remplit. Options écartées : médiane du retard sur 60 s sous le p95 (peut déclarer la reprise trop tôt, alors que des pics restent) ; maximum du régime nominal comme seuil (un seul point aberrant fausse tout) | PostgreSQL |
 | Temps de vidange de la file du Cloud | Du retrait de la perturbation au retour de la file de travaux à son niveau nominal | Prometheus |
 | Octets WAN | Octets au niveau IP comptés par l'eBPF, par paire de nœuds, du début de la chauffe à la fin de la vidange, rapportés à **la minute de vidéo produite** pendant l'essai. Trois flux séparés : Edge → Cloud, Cloud → Edge, Edge → observation | eBPF (#150) |
 | Volume évité | (octets Edge → Cloud par minute de vidéo en CO − même grandeur dans le mode testé) / grandeur CO. Calculé pour la même perturbation, le même Edge et le même bloc de répétition | eBPF |
 | WSS | `container_memory_working_set_bytes` par conteneur, maximum et médiane par phase. Pour chaque machine : `MemTotal − MemAvailable` | cAdvisor, node_exporter |
 | CPU | Débit de `container_cpu_usage_seconds_total` sur 1 min, moyenne et p95 par phase, en vCPU. Même calcul par machine (temps non inactif) | cAdvisor, node_exporter |
-| Énergie par résultat utile | `observability/energie/energie.py` du début de la chauffe à la fin de la vidange, sur Edge A, Edge B et Cloud. Sont exclus : l'observation, les caméras et `stress-ng` (rapportés à part). E / R, avec R défini ci-dessous | #157 |
+| Énergie par résultat utile | `observability/energie/energie.py` du début de la chauffe à la fin de la vidange, sur `edge-a` et `cloud`. Le processeur du Codespace est partagé et peut changer d'une session à l'autre : E se compare entre modes, sa valeur absolue reste une estimation. Sont exclus : l'observation, les caméras et `stress-ng` (rapportés à part). E / R, avec R défini ci-dessous | #157 |
 
 **Résultat utile**, précision de la définition de D1 pour le calcul :
 - **Segment utile** : présent une seule fois au Cloud, avec la même empreinte SHA-256 qu'à l'Edge (en CO : produit au Cloud). Il doit aussi être décodable : `ffmpeg -v error -i <segment> -f null -` ne signale aucune erreur, et sa durée vaut 6 s à ± 0,5 s près, sauf le dernier. La vérification est faite sur le stockage du Cloud à la fin de la vidange ; seul son résultat est gardé.
@@ -171,7 +186,7 @@ L'écart entre l'inscription au Cloud et l'affichage réel dans le navigateur (h
 
 ### 7. SLO et violation
 
-- **Calcul, une seule fois**, sur les régimes nominaux des 15 essais HY de la priorité 1, les deux Edge réunis :
+- **Calcul, une seule fois**, sur les régimes nominaux des 15 essais HY de la priorité 1, ceux de `edge-a` (seul Edge mesuré depuis #207 ; environ 1 500 segments par variante, assez pour un p99) :
   - **SLO d'un segment** (360p, 480p) : borne haute de l'intervalle à 95 % du p99 nominal, × 1,5, arrondie aux 5 s supérieures ;
   - **SLO d'un sous-titre final** : de même avec le p95 (trop peu de blocs pour un p99), arrondi aux 30 s supérieures. Ce SLO n'existe que si la file du Cloud est stable en régime nominal, c'est-à-dire si l'intervalle à 95 % de la pente des travaux en attente contient 0 ou est négatif. Sinon, il n'y a pas de SLO des sous-titres finals. Le constat « la retranscription du Cloud ne suit pas le débit » est alors un résultat : leur retard croît avec la durée de l'essai, et leurs percentiles en dépendent.
 - **Figés avant l'analyse des perturbations** : le script d'analyse traite d'abord les seuls régimes nominaux. Les SLO sont inscrits ici, datés, par une PR. Ensuite seulement, les phases de perturbation sont analysées.
@@ -180,7 +195,7 @@ L'écart entre l'inscription au Cloud et l'affichage réel dans le navigateur (h
 ### 8. Analyse
 
 - **Statistiques par essai**, par phase et sur la fenêtre mesurée, séparément pour chaque Edge et chaque type d'événement.
-- **Percentiles** empiriques (`numpy.percentile`, méthode par défaut `linear`). Le p99 n'est rapporté que si les essais réunis de la configuration comptent au moins 1 000 événements dans la phase, sinon c'est écrit (D10). Ordre de grandeur attendu, non mesuré : environ 1 000 segments par variante en régime nominal pour 5 essais et 2 Edge ; environ 200 sous-titres finals par Edge sur la fenêtre.
+- **Percentiles** empiriques (`numpy.percentile`, méthode par défaut `linear`). Le p99 n'est rapporté que si les essais réunis de la configuration comptent au moins 1 000 événements dans la phase, sinon c'est écrit (D10). Ordre de grandeur attendu, non mesuré, avec un seul Edge (#207) : environ 500 segments par variante en régime nominal pour 5 essais (100 par essai), donc **pas de p99 du régime nominal par configuration**, ce qui est écrit dans le rapport. Sur la fenêtre mesurée entière (18 à 40 min par essai selon la perturbation et la reprise), environ 900 à 2 000 segments par variante pour 5 essais : le p99 n'y est rapporté que si le compte atteint 1 000. Environ 180 à 400 sous-titres finals pour 5 essais sur la fenêtre.
 - **Intervalles** : bootstrap par essai entier. On tire 5 essais avec remise, on réunit leurs événements et on recalcule la statistique ; 10 000 tirages, intervalle des percentiles à 95 %, graine fixe. Avec 5 essais, il n'y a que 126 tirages distincts, et l'intervalle est trop étroit. Le minimum et le maximum des valeurs par essai sont donc toujours rapportés à côté.
 - **Différences entre modes** : bootstrap par bloc de répétition. On tire les blocs avec remise, et on calcule la différence de la statistique entre les deux configurations sur les mêmes blocs.
 
@@ -190,9 +205,11 @@ Un essai est **invalide** quand c'est l'expérience qui échoue, pas le système
 - incertitude d'horloge Edge–Cloud > 0,1 s pendant la fenêtre mesurée ;
 - perturbation non appliquée, ou appliquée ou retirée à plus de 2 s de l'heure prévue ;
 - données de l'observation manquantes plus de 60 s après la vidange (pendant une coupure, l'agent Prometheus et Fluent Bit gardent les données et les renvoient ensuite) ;
-- vidéo de la caméra dont l'empreinte diffère, ou VM redémarrée ou déplacée par l'hébergeur.
+- vidéo de la caméra dont l'empreinte diffère, ou VM redémarrée ou déplacée par l'hébergeur ;
+- (ajouté le 2026-12-23, #207) essai interrompu : Codespace arrêté, quota épuisé, fin de session, ou script coupé (point 13, règle 2) ;
+- (de même) épinglage des VM différent de celui de la campagne, ou commit différent de celui de la campagne (point 13, règle 5).
 
-Un essai invalide garde son dossier, marqué `INVALIDE` avec la raison, et il est relancé juste après son bloc. Le nombre d'essais invalides est rapporté.
+Un essai invalide garde son dossier, marqué `INVALIDE` avec la raison, et il est relancé juste après son bloc (si le bloc s'est fini avec une session, au début de la suivante : point 13). Le nombre d'essais invalides est rapporté.
 
 **Restent valides et sont rapportés** : le redémarrage d'un service, un arrêt pour mémoire épuisée, une perte, une file qui ne se vide pas. Ce sont des comportements du système. Aucun essai n'est écarté pour ses résultats.
 
@@ -207,13 +224,15 @@ Un essai invalide garde son dossier, marqué `INVALIDE` avec la raison, et il es
 | `machines.json` | Processeur, vCPU, mémoire, noyau, nom de chaque VM |
 | `configuration/` | Variables d'environnement de chaque service, secrets exclus |
 | `phases.json` | Heures UTC à la milliseconde : démarrage des caméras, début et fin de chaque phase, chaque commande `tc`, `nft` ou `stress-ng` avec l'état lu ensuite |
-| `edge-a/`, `edge-b/` | Copie de `buffer.sqlite` et de `politique.json` à la fin de la vidange |
+| `session.json` (ajouté le 2026-12-23, #207) | Session : identifiant, pseudonyme du compte (`membre-1`, `membre-2`… ; aucun nom de compte réel dans le dépôt), type de Codespace, `lscpu` de l'hôte, épinglage des VM, rang de l'essai dans la session |
+| `edge-a/` | Copie de `buffer.sqlite` et de `politique.json` à la fin de la vidange |
 | `cloud/` | Tables `videos`, `segments`, `sous_titres`, `recus`, `travaux`, `substitutions` en CSV ; vérification du décodage de chaque segment |
 | `metriques/` | Export Prometheus (`query_range`, pas de 15 s) des séries du point 6, pour la durée de l'essai |
 | `journaux/` | Export Loki de la durée de l'essai, compressé |
 | `energie.csv` | Sortie de `energie.py` |
 | `cahier.md` | Notes de l'opérateur (S6-3) : incidents et anomalies, heure par heure |
 | `INVALIDE` | Seulement si l'essai est invalide, avec la raison |
+| `TERMINE` (ajouté le 2026-12-23, #207) | Écrit en dernier, une fois toutes les données exportées : sans lui, l'essai a été coupé (point 13) |
 
 Aucune vidéo n'est versionnée. Les résultats calculés vont dans un dossier `analyse/` à part : les données brutes ne sont jamais réécrites.
 
@@ -228,7 +247,7 @@ Aucune vidéo n'est versionnée. Les résultats calculés vont dans un dossier `
   - HY est pire qu'EF au-delà de la marge : le déport est désactivé par défaut ;
   - la différence reste dans la marge : le déport est gardé, et le constat « pas de gain mesurable sur nos machines » est rapporté.
 - *Cas non concluant* (intervalle qui contient à la fois 0 et la marge) : seuils de départ gardés, résultat rapporté comme non concluant.
-- *Toutes les vidéos* : les deux Edge sont rapportés, même si seul `edge-a` est perturbé.
+- *Toutes les vidéos* : une seule vidéo (C1) est mesurée depuis #207 ; c'est déclaré comme une limite.
 
 **Seuils des paliers (D4)** : le temps passé dans chaque palier est rapporté en priorité 2 (1 et 2 Mbit/s). Aucune règle de changement n'est prévue dans S6 ; une règle sera écrite avant toute modification.
 
@@ -243,8 +262,27 @@ Aucune vidéo n'est versionnée. Les résultats calculés vont dans un dossier `
 | `PUT …/fin` jamais envoyé par l'Edge | Ajouté par B après le mTLS (décision de Luciano, 2026-12-23) ; sans effet sur les mesures grâce à l'exclusion du dernier bloc (point 6) |
 | Fichiers de la caméra préparés, empreintes dans `experiments/videos.md` | À faire (S6-1) |
 | Script d'essai et d'analyse | S6-1 (Luciano) |
-| Vrai processeur des VM, pour l'énergie (#157) | À obtenir de l'hébergeur (S5) |
+| Vrai processeur des VM, pour l'énergie (#157) | Relevé dans le Codespace à chaque essai (`lscpu`, point 1) |
+| Répétition complète dans un Codespace (#207) : durée du déploiement, épinglage possible, Cloud en 4 Go, taille d'un dossier d'essai, arrêt pour inactivité | À faire avant le premier essai mesuré ; ses chiffres ne sont pas comptés |
+| Reprise d'une campagne entre sessions dans le script (point 13) | À faire (S6-1) |
+
+### 13. Campagne en sessions de 4 à 5 h (ajouté le 2026-12-23, avant toute mesure, #207)
+
+Une **session** est un Codespace de 4 cœurs ouvert par un membre du groupe pour 4 à 5 h. Estimation à partir du budget du point 4, pas une mesure : la priorité 1 et la priorité 1 bis demandent environ 37 h de machines, 69 h au pire. Une session perd environ 30 min de déploiement et la fin qui ne peut plus contenir un essai : il reste 3,5 à 4 h utiles. Il faut donc environ **10 à 11 sessions**, jusqu'à 18 à 20 au pire. Le quota gratuit d'un compte personnel est de 120 heures-cœurs par mois (documentation de GitHub sur la facturation de Codespaces, non rouverte ici), soit 30 h en 4 cœurs : il faut les comptes de 2 membres, 3 au pire.
+
+1. **Ordre inchangé** : le tableau du point 5, puis la priorité 1 bis. Une session reprend au premier essai du plan qui n'a pas encore de dossier terminé et valide. Aucun essai n'est sauté, avancé ou retiré pour gagner du temps.
+2. **L'état de la campagne, ce sont les dossiers d'essais** : un essai est fait quand son dossier porte `TERMINE` et pas `INVALIDE`. Au démarrage d'une session, un dossier qui n'a ni l'un ni l'autre vient d'un essai coupé ; il est marqué `INVALIDE` avec la raison « interrompu ». Il n'y a pas de fichier d'état à part, qui pourrait diverger des dossiers.
+3. **Essais invalides** : relancés juste après leur bloc (point 9). Si le bloc s'est fini avec une session, ils sont relancés au début de la suivante, avant le bloc suivant.
+4. **Fin de session** : le script reçoit l'heure de fin de la session et ne lance aucun essai qui pourrait la dépasser, soit 75 min (pire cas du point 4) plus 10 min d'export. Un essai n'est jamais coupé volontairement.
+5. **Début de session** : Codespace neuf, puis Terraform et `site.yml` depuis **le commit de la campagne**. Une session qui ne déploie pas ce commit ne mesure pas. Changer le code des services ou du déploiement en cours de campagne la recommence de zéro ; changer seulement l'analyse ou la documentation, non. Les vérifications du point 9 (empreintes des vidéos, chrony) sont faites avant le premier essai. Pas d'essai de chauffe en plus : chaque essai commence déjà par sa remise à zéro et 5 min de chauffe.
+6. **Hôte enregistré** dans `session.json` (point 10), sans nom de compte réel.
+7. **Données sorties après chaque essai** : le disque disparaît avec le Codespace. Chaque dossier est poussé sur une branche de la campagne dès qu'il porte `TERMINE` ou `INVALIDE`, puis versé dans `main` par une PR à la fin de la campagne. Le Codespace est supprimé à la fin de la session : le stockage gratuit (15 Go-mois, même source) ne permet pas d'en garder un de 32 Go. La taille d'un dossier est mesurée à la répétition ; si Git ne convient pas, un autre stockage est choisi avant le premier essai mesuré.
+8. **Arrêt pour inactivité** : délai réglé au maximum que permet GitHub (240 min, même source). La répétition vérifie qu'un essai en cours suffit à garder le Codespace allumé. Sinon, l'essai est coupé et la règle 2 s'applique.
+9. **Effet de session, contrôlé et rapporté** (rien n'est retiré pour ses résultats) :
+   - le p50 de latence 360p du régime nominal de chaque essai est tracé par session et par modèle de processeur de l'hôte ;
+   - les différences entre modes sont recalculées sans le premier essai de chaque session, puis sur les seuls blocs faits sur un même modèle de processeur. Si une conclusion change, elle est rapportée comme fragile ;
+   - un bloc (9 essais, 6 à 7 h) s'étend sur au moins deux sessions, donc parfois sur deux hôtes. L'ordre alterné et le bootstrap par bloc limitent cet effet sans l'annuler : c'est déclaré.
 
 ## Menaces sur la validité
 
-Variabilité des VM ; écart d'horloge ; seulement 5 essais par configuration pour le bootstrap ; file de retranscription du Cloud peut-être instable (percentiles des sous-titres dépendants de la durée de l'essai) ; `tc` sur une VM n'est pas un vrai WAN ; coût de l'observation elle-même (mesuré une fois avec et sans monitoring) ; énergie estimée et non mesurée (sauf accès à l'hyperviseur).
+Variabilité des VM ; un seul Edge et une seule vidéo mesurés (#207) ; VM imbriquées dans un Codespace aux cœurs partagés entre l'Edge et le Cloud ; hôte qui peut changer d'une session à l'autre ; écart d'horloge ; seulement 5 essais par configuration pour le bootstrap ; file de retranscription du Cloud peut-être instable (percentiles des sous-titres dépendants de la durée de l'essai) ; `tc` sur une VM n'est pas un vrai WAN ; coût de l'observation elle-même (mesuré une fois avec et sans monitoring) ; énergie estimée et non mesurée (sauf accès à l'hyperviseur).
