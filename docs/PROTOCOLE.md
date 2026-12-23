@@ -94,7 +94,7 @@ Une perturbation porte sur **`edge-a` seulement**. `edge-b` sert de **témoin** 
 | P1 | Coupure WAN | nftables : tout le trafic de la carte de `edge-a` est rejeté, dans les deux sens (D10, S2-4) | 2 min |
 | P2 | Débit limité à 10 Mbit/s | `tc netem rate 10mbit` en sortie de la carte de `edge-a` | 10 min |
 | P3 | Débit limité à 5 Mbit/s | `tc netem rate 5mbit`, de même | 10 min |
-| P4 (proposé, point 12) | Edge surchargé, lien bon | `stress-ng --cpu 1` sur `edge-a`, dans un conteneur à part | 10 min |
+| P4 (validé par Luciano le 2026-12-23) | Edge surchargé, lien bon | `stress-ng --cpu 1` sur `edge-a`, dans un conteneur à part | 10 min |
 | Priorité 2 | 3, 2, 1 Mbit/s ; délai de 100 ms ; 1 % de pertes ; combinaison 100 ms + 1 % + 2 Mbit/s | `tc netem` en sortie, de même | 10 min |
 
 - **Rétablissement planifié sur l'Edge lui-même** : pendant une coupure, la machine d'observation ne joint plus `edge-a`. Le script programme donc le retrait de la perturbation **sur `edge-a`**, avant de l'appliquer (par exemple avec `systemd-run --on-active=120`). Il ne compte pas sur le réseau pour l'enlever.
@@ -121,7 +121,7 @@ Une perturbation porte sur **`edge-a` seulement**. `edge-b` sert de **témoin** 
 ### 5. Campagnes et ordre des essais
 
 - **Priorité 1** : 3 modes × 3 perturbations (P1, P2, P3) × 5 répétitions = **45 essais**. Le régime nominal de chaque essai donne la mesure nominale ; il n'y a pas d'essai nominal à part.
-- **Priorité 1 bis**, si P4 est accepté : EF et HY × P4 × 5 = **10 essais**. Sans P4, Edge-first et hybride se comportent pareil sous une coupure ou un débit limité : le déport n'a lieu que si l'Edge est débordé avec un lien bon (règle de D5). La politique adaptative ne serait alors jamais mise à l'épreuve.
+- **Priorité 1 bis** (P4 validé le 2026-12-23) : EF et HY × P4 × 5 = **10 essais**. Sans P4, Edge-first et hybride se comportent pareil sous une coupure ou un débit limité : le déport n'a lieu que si l'Edge est débordé avec un lien bon (règle de D5). La politique adaptative ne serait alors jamais mise à l'épreuve.
 - **Priorité 2** : HY × les 6 perturbations de priorité 2 × 5 = **30 essais**. Ensuite, si le temps le permet : CO à 3 et 1 Mbit/s, et la variante « deux Edge perturbés ».
 - **Ordre tiré au hasard, par blocs** (D10, essais alternés) : un bloc contient chaque configuration une fois. Le tirage est fait ici, avant toute mesure (Python `random.Random(20261223)`, une permutation par bloc) :
 
@@ -238,8 +238,8 @@ Aucune vidéo n'est versionnée. Les résultats calculés vont dans un dossier `
 
 | Point | État |
 |---|---|
-| P4 (Edge surchargé) ajouté aux perturbations de D10 | **À valider par Luciano** : sans lui, la priorité 1 ne distingue pas l'hybride d'Edge-first |
-| Précision de « résultat utile » pour les sous-titres (WER par boucle complète, point 6) | **À valider par Luciano** (D1) |
+| P4 (Edge surchargé) ajouté aux perturbations de D10 | **Validé par Luciano le 2026-12-23** (#173) |
+| Précision de « résultat utile » pour les sous-titres (WER par boucle complète, point 6) | **Validé par Luciano le 2026-12-23** (#173) |
 | `PUT …/fin` jamais envoyé par l'Edge | Ajouté par B après le mTLS (décision de Luciano, 2026-12-23) ; sans effet sur les mesures grâce à l'exclusion du dernier bloc (point 6) |
 | Fichiers de la caméra préparés, empreintes dans `experiments/videos.md` | À faire (S6-1) |
 | Script d'essai et d'analyse | S6-1 (Luciano) |
