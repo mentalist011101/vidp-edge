@@ -86,23 +86,15 @@
   register: images_presentes
   changed_when: false
 
-- name: Copier les images du nœud
-  ansible.builtin.copy:
-    src: "{{ cache_controle }}/images/{{ item | regex_replace('^.*@sha256:', '') }}.tar"
-    dest: "/var/lib/vidp/images/{{ item | regex_replace('^.*@sha256:', '') }}.tar"
-    mode: "0600"
-  loop: "{{ images_noeud }}"
-  register: images_copiees
-
-- name: Importer dans containerd et donner le nom du manifeste
-  ansible.builtin.shell:
-    cmd: |
-      set -eu
-      k3s ctr -n k8s.io images import /var/lib/vidp/images/{{ item.item | regex_replace('^.*@sha256:', '') }}.tar
-      k3s ctr -n k8s.io images tag --force {{ images_noms[item.item].fichier | quote }} {{ images_noms[item.item].manifeste | quote }}
-    executable: /bin/bash
-  loop: "{{ images_copiees.results }}"
+# Une image à la fois, archive effacée aussitôt importée : le disque du nœud ne porte jamais
+# qu'une archive en plus des images (12 Go par VM, PROTOCOLE). Une image déjà présente sous le
+# nom de son manifeste n'est ni copiée ni importée.
+- name: Copier, importer puis effacer chaque image absente
+  ansible.builtin.include_tasks: importer_une.yml
+  loop: "{{ images_noeud | reject('in', images_deja_presentes) | list }}"
   loop_control:
-    label: "{{ item.item }}"
-  when: item.changed or images_noms[item.item].manifeste not in images_presentes.stdout_lines
-  changed_when: true
+    loop_var: image
+  vars:
+    images_deja_presentes: >-
+      {{ images_noms | dict2items | selectattr('value.manifeste', 'in', images_presentes.stdout_lines)
+         | map(attribute='key') | list }}

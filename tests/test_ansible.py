@@ -134,4 +134,7 @@ def test_deploiement_sans_internet() -> None:
             # Aucune tâche ne lit un dépôt (retirer un paquet n'en demande pas).
             assert "update_cache" not in texte, fichier
     importer = (ANSIBLE / "roles" / "images" / "tasks" / "importer.yml").read_text()
-    assert "skopeo" in importer and "images tag --force" in importer
+    assert "skopeo" in importer and "images_deja_presentes" in importer
+    # Une image à la fois, archive effacée après l'import (disque de 12 Go par VM).
+    une = (ANSIBLE / "roles" / "images" / "tasks" / "importer_une.yml").read_text()
+    assert une.index("images import") < une.index("images tag --force") < une.index("state: absent")
