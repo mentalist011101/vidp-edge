@@ -38,6 +38,7 @@ deploy/ansible/images.json
 *.tfstate
 *.tfstate.*
 *.tfvars
+!deploy/terraform/ci.tfvars
 
 # Divers
 .DS_Store
