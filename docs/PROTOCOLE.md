@@ -13,7 +13,7 @@ Le calcul exact de chaque grandeur pour les essais de S6 est précisé plus bas,
 | Latence | Du moment de capture de l'événement à sa disponibilité sur la page web |
 | Pertes | Événements produits − événements reçus une seule fois. Cible : 0 |
 | Backlog | Taille du buffer au cours du temps, en octets et en nombre d'éléments |
-| Temps de reprise | Du rétablissement du lien jusqu'à ce que le retard redevienne inférieur au p95 du régime nominal, et y reste au moins 60 s |
+| Temps de reprise | Du rétablissement du lien jusqu'au début de la première fenêtre de 60 s dont le retard maximal ne dépasse pas le seuil nominal : le p95 des retards maximaux des fenêtres de 60 s du régime nominal (règle révisée le 2026-12-23, avant toute mesure : voir « Essais de S6 », point 6) |
 | Volume évité | Octets WAN du Cloud-only − octets WAN de la configuration testée, sur les mêmes vidéos |
 | Énergie par résultat utile | E / R selon la norme SCI (ISO/IEC 21031:2024), E estimée par Cloud Carbon Footprint et Boavizta, R = nombre de résultats utiles ; Edge + Cloud, machine d'observation exclue |
 
@@ -110,7 +110,7 @@ Une perturbation porte sur **`edge-a` seulement**. `edge-b` sert de **témoin** 
 | Chauffe (exclue des statistiques) | 5 min | Durée fixe |
 | Régime nominal | 10 min | Durée fixe |
 | Perturbation | Selon le tableau du point 3 | Retrait planifié |
-| Récupération | 15 min au plus | Critère de reprise atteint pour `edge-a` (point 6), sinon la limite de 15 min. L'essai est alors noté « non repris » |
+| Récupération | 15 min au plus | Critère de reprise atteint pour `edge-a` (point 6) : la phase finit à la fin de la première fenêtre de 60 s qui le remplit ; sinon la limite de 15 min. L'essai est alors noté « non repris » |
 | Retour au nominal | 5 min | Durée fixe ; les caméras s'arrêtent à la fin de cette phase |
 | Vidange (rien n'est produit) | 30 min au plus | Plus rien en attente dans les buffers des Edge, et plus aucun travail en attente ou en cours au Cloud ; sinon la limite de 30 min. L'essai est alors noté « non vidé » |
 
@@ -153,7 +153,7 @@ Notations : `debut` est l'instant où le découpeur de l'Edge lance ffmpeg (sch�
 | Envois répétés | Hausse de `vidp_edge_envois{issue="deja_recu"}` pendant l'essai. Ce n'est pas une perte, mais un coût en octets | Prometheus |
 | Backlog | Côté Edge : `vidp_edge_attente_octets` et `vidp_edge_attente_elements`. Côté Cloud : les travaux en attente (`vidp_cloud_travaux`). On rapporte la courbe, le maximum, l'aire (octets × secondes) et la durée de retour au niveau nominal | Prometheus, toutes les 15 s |
 | Retard de `edge-a` à l'instant t | t − (`debut` + fin du dernier segment 360p reçu sans trou avant t), calculé a posteriori seconde par seconde à partir des `recu` (définition de `retard_s`, INTERFACES section 8) | PostgreSQL |
-| Temps de reprise | Du retrait de la perturbation au premier instant à partir duquel le retard de `edge-a` reste **sous le p95 du retard pendant le régime nominal du même essai**, pendant au moins 60 s. Il n'est pas atteint s'il dépasse la récupération (15 min). Le calcul est aussi rapporté pour le témoin `edge-b` | PostgreSQL |
+| Temps de reprise | **Règle révisée le 2026-12-23, avant toute mesure** (#188, décision de Luciano). *Seuil* : pour chaque fenêtre glissante de 60 s entièrement comprise dans le régime nominal du même essai (pas de 1 s, soit 541 fenêtres pour 10 min), on prend le retard maximal de `edge-a` ; le seuil est le p95 de ces maxima (`numpy.percentile`, interpolation linéaire par défaut). *Reprise* : premier instant t ≥ retrait de la perturbation tel que le retard maximal sur [t, t + 60 s] ne dépasse pas le seuil ; temps de reprise = t − retrait. La fenêtre doit finir dans la récupération (15 min), sinon l'essai est « non repris » : le plus grand temps de reprise mesurable est donc 14 min. Le calcul est aussi rapporté pour le témoin `edge-b`, avec son propre seuil. *Raison* : l'ancienne règle (« retard sous le p95 du retard nominal pendant au moins 60 s ») n'était presque jamais remplie : le retard monte puis retombe à chaque segment de 6 s, et dépasse donc son propre p95 environ 5 % du temps, même en régime normal. Sur des données synthétiques avec un retour parfait après coupure, tous les essais auraient été « non repris » (ambiguïté trouvée par l'agent B, avant toute mesure). Comparer des maxima de fenêtres de même durée rend la règle juste par construction : une fenêtre nominale typique la remplit. Options écartées : médiane du retard sur 60 s sous le p95 (peut déclarer la reprise trop tôt, alors que des pics restent) ; maximum du régime nominal comme seuil (un seul point aberrant fausse tout) | PostgreSQL |
 | Temps de vidange de la file du Cloud | Du retrait de la perturbation au retour de la file de travaux à son niveau nominal | Prometheus |
 | Octets WAN | Octets au niveau IP comptés par l'eBPF, par paire de nœuds, du début de la chauffe à la fin de la vidange, rapportés à **la minute de vidéo produite** pendant l'essai. Trois flux séparés : Edge → Cloud, Cloud → Edge, Edge → observation | eBPF (#150) |
 | Volume évité | (octets Edge → Cloud par minute de vidéo en CO − même grandeur dans le mode testé) / grandeur CO. Calculé pour la même perturbation, le même Edge et le même bloc de répétition | eBPF |

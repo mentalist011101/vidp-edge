@@ -110,15 +110,19 @@ jobs:
           echo "sans certificat : $code"; test "$code" = 400
       - name: Envoi réel Edge → Nginx (mTLS) → Cloud
         run: |
-          # La caméra diffuse une mire ; l'Edge découpe des segments de 6 s et les envoie.
+          # La caméra diffuse une mire ; l'Edge découpe des segments de 6 s et les envoie. Une
+          # vidéo en direct reste « en_cours » (duree_s nul) : on vérifie que le Cloud la liste
+          # et que Nginx a transmis des segments de l'Edge acceptés par le Cloud (201).
           for i in $(seq 60); do
             reponse=$(sudo k3s kubectl -n vidp exec deploy/cloud -- python -c "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:8000/api/v1/videos', timeout=5).read().decode())" || true)
-            if echo "$reponse" | python3 -c "import json,sys; v=json.load(sys.stdin); sys.exit(0 if any(x['site'] == 'vidp-ci' and (x['duree_s'] or 0) > 0 for x in v) else 1)" 2>/dev/null; then
-              echo "$reponse"; exit 0
-            fi
+            listee=$(echo "$reponse" | python3 -c "import json,sys; print(sum(x['site'] == 'vidp-ci' for x in json.load(sys.stdin)))" 2>/dev/null || echo 0)
+            acceptes=$(sudo k3s kubectl -n vidp logs deploy/nginx-mtls | grep -cE '"PUT /api/v1/segments/vidp-ci/[^ ]+ HTTP/1.1" 201' || true)
+            echo "vidéos de vidp-ci : $listee ; segments acceptés par Nginx puis le Cloud : $acceptes"
+            if [ "$listee" -ge 1 ] && [ "$acceptes" -ge 2 ]; then echo "$reponse"; exit 0; fi
             sleep 10
           done
-          echo "aucune vidéo de vidp-ci reçue par le Cloud en 10 min"
+          echo "pas d'envoi réussi de vidp-ci en 10 min"
+          echo "$reponse"
           sudo k3s kubectl -n vidp logs deploy/vidp-ci -c edge --tail=50 || true
           sudo k3s kubectl -n vidp logs deploy/nginx-mtls --tail=50 || true
           exit 1
