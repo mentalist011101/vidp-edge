@@ -1,0 +1,103 @@
+# Images sans registre (S5-4 c2, D12 : pas d'Internet à la démo). Sur le poste de contrôle,
+# skopeo copie une fois chaque image (linux/amd64) dans un fichier ; Ansible copie sur chaque
+# nœud k3s les images qu'il fait tourner, containerd les importe, puis chacune reçoit le nom
+# exact du manifeste (« dépôt@sha256:… ») : kubelet la trouve sur place et ne télécharge rien.
+# Les nôtres sont vérifiées par cosign avant (tasks/main.yml).
+---
+- name: Images de ce nœud
+  ansible.builtin.set_fact:
+    images_noeud: "{{ ((images_par_role.edge if 'edge' in group_names else [])
+                      + (images_par_role.cloud if 'cloud' in group_names else [])
+                      + [images_tierces.fluent_bit]) | unique }}"
+  vars:
+    vidp: "{{ (lookup('ansible.builtin.file', images_manifeste) | from_json).images }}"
+    images_par_role:
+      edge: ["{{ vidp.edge }}", "{{ vidp['exporteur-ebpf'] }}", "{{ images_tierces.camera }}"]
+      cloud: ["{{ vidp.cloud }}", "{{ vidp['cloud-worker'] }}", "{{ images_tierces.postgres }}",
+              "{{ images_tierces.nginx }}"]
+
+# Nom complet tel que containerd l'écrit (docker.io/… pour Docker Hub) : celui donné au fichier
+# (« dépôt:étiquette », « :vidp » sans étiquette), puis celui du manifeste (« dépôt@sha256:… »).
+- name: Noms des images dans containerd
+  ansible.builtin.set_fact:
+    images_noms: "{{ images_noms | default({}) | combine({item: {'fichier': fichier, 'manifeste': complet ~ '@' ~ item.split('@')[1]}}) }}"
+  loop: "{{ images_noeud }}"
+  vars:
+    depot_etiquette: "{{ item.split('@')[0] }}"
+    premier: "{{ depot_etiquette.split('/')[0] }}"
+    complet_avec_etiquette: "{{ depot_etiquette if ('.' in premier or ':' in premier or premier == 'localhost')
+                                else ('docker.io/' ~ ('library/' if '/' not in depot_etiquette else '') ~ depot_etiquette) }}"
+    a_etiquette: "{{ ':' in complet_avec_etiquette.split('/')[-1] }}"
+    complet: "{{ complet_avec_etiquette.rsplit(':', 1)[0] if a_etiquette else complet_avec_etiquette }}"
+    fichier: "{{ complet_avec_etiquette if a_etiquette else complet_avec_etiquette ~ ':vidp' }}"
+
+- name: Dossier des images sur le poste de contrôle
+  ansible.builtin.file:
+    path: "{{ cache_controle }}/images"
+    state: directory
+    mode: "0755"
+  delegate_to: localhost
+  run_once: true
+  vars:
+    ansible_become: false
+
+# Archive OCI : couches gardées compressées. Une archive docker-archive les décompresse, et
+# l'image occupait alors trois fois sa taille décompressée sur le nœud (archive, contenu,
+# extraction) : disque de 12 Go plein avec cloud-worker, vu en CI le 2026-12-23.
+# Fichier nommé d'après l'empreinte : une image déjà copiée n'est pas recopiée. Chaque source
+# (registre d'origine, puis miroir de images_miroirs) est désignée par la même empreinte ; une
+# copie partielle est effacée avant la source suivante.
+- name: Copier chaque image dans un fichier (skopeo, linux/amd64)
+  ansible.builtin.shell:
+    cmd: |
+      set -u
+      for source in {{ sources | map('quote') | join(' ') }}; do
+        if skopeo --override-os=linux --override-arch=amd64 copy --quiet --retry-times 2 \
+            "docker://$source" {{ ('oci-archive:' ~ archive ~ ':' ~ item.value.fichier) | quote }}; then
+          exit 0
+        fi
+        rm -f {{ archive | quote }}
+        echo "échec depuis $source" >&2
+      done
+      exit 1
+    executable: /bin/bash
+    creates: "{{ archive }}"
+  loop: "{{ ansible_play_hosts | map('extract', hostvars, 'images_noms') | map('dict2items') | flatten | unique }}"
+  loop_control:
+    label: "{{ item.key }}"
+  delegate_to: localhost
+  run_once: true
+  vars:
+    ansible_become: false
+    archive: "{{ cache_controle }}/images/{{ item.key | regex_replace('^.*@sha256:', '') }}.tar"
+    origine: "{{ item.value.manifeste }}"
+    sources: >-
+      {%- set liste = [origine] -%}
+      {%- for m in images_miroirs | dict2items if origine.startswith(m.key) -%}
+      {%- set _ = liste.append(m.value ~ origine[m.key | length:]) -%}
+      {%- endfor -%}
+      {{ liste }}
+
+- name: Dossier des images sur le nœud
+  ansible.builtin.file:
+    path: /var/lib/vidp/images
+    state: directory
+    mode: "0700"
+
+- name: Images déjà présentes dans containerd
+  ansible.builtin.command: k3s ctr -n k8s.io images ls -q
+  register: images_presentes
+  changed_when: false
+
+# Une image à la fois, archive effacée aussitôt importée : le disque du nœud ne porte jamais
+# qu'une archive en plus des images (12 Go par VM, PROTOCOLE). Une image déjà présente sous le
+# nom de son manifeste n'est ni copiée ni importée.
+- name: Copier, importer puis effacer chaque image absente
+  ansible.builtin.include_tasks: importer_une.yml
+  loop: "{{ images_noeud | reject('in', images_deja_presentes) | list }}"
+  loop_control:
+    loop_var: image
+  vars:
+    images_deja_presentes: >-
+      {{ images_noms | dict2items | selectattr('value.manifeste', 'in', images_presentes.stdout_lines)
+         | map(attribute='key') | list }}

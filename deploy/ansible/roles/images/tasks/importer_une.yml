@@ -1,0 +1,26 @@
+# Une image sur un nœud k3s : copie de l'archive, import dans containerd, nom du manifeste,
+# archive effacée (appelé par importer.yml, variable image).
+---
+- name: Copier l'archive de {{ image | regex_replace('@.*$', '') }}
+  ansible.builtin.copy:
+    src: "{{ cache_controle }}/images/{{ empreinte }}.tar"
+    dest: "/var/lib/vidp/images/{{ empreinte }}.tar"
+    mode: "0600"
+  vars:
+    empreinte: "{{ image | regex_replace('^.*@sha256:', '') }}"
+
+- name: Importer dans containerd et donner le nom du manifeste
+  ansible.builtin.shell:
+    cmd: |
+      set -eu
+      k3s ctr -n k8s.io images import /var/lib/vidp/images/{{ empreinte }}.tar
+      k3s ctr -n k8s.io images tag --force {{ images_noms[image].fichier | quote }} {{ images_noms[image].manifeste | quote }}
+    executable: /bin/bash
+  vars:
+    empreinte: "{{ image | regex_replace('^.*@sha256:', '') }}"
+  changed_when: true
+
+- name: Effacer l'archive importée
+  ansible.builtin.file:
+    path: "/var/lib/vidp/images/{{ image | regex_replace('^.*@sha256:', '') }}.tar"
+    state: absent

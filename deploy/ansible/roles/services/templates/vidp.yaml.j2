@@ -467,7 +467,7 @@ spec:
           image: {{ images_vidp['exporteur-ebpf'] }}
           securityContext: {privileged: true}
           env:
-            - {name: EBPF_INTERFACES, value: {{ hostvars[edge].ebpf_interfaces | default(hostvars[edge].ansible_default_ipv4.interface) | to_json }}}
+            - {name: EBPF_INTERFACES, value: {{ hostvars[edge].ebpf_interfaces | default(hostvars[edge].interface_privee) | to_json }}}
             - {name: EBPF_PORT, value: {{ metriques_port_ebpf | string | to_json }}}
             # Adresses → noms de nœuds : machines de l'inventaire (sans DNS sur les VM).
             - name: EBPF_NOEUDS

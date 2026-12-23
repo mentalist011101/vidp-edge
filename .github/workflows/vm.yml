@@ -56,6 +56,7 @@ jobs:
             tfvars: ci.tfvars
             edges: edge-a
             epingler: false
+            internet: true
             observation: 10.77.0.30
             observation_separee: true
             metriques: >-
@@ -66,6 +67,7 @@ jobs:
             tfvars: codespace.tfvars
             edges: edge-a
             epingler: true
+            internet: true
             observation: 10.77.0.30
             observation_separee: true
             metriques: >-
@@ -76,6 +78,7 @@ jobs:
             tfvars: deux-machines.tfvars
             edges: edge-a
             epingler: false
+            internet: true
             observation: 10.77.0.20
             observation_separee: false
             metriques: >-
@@ -85,12 +88,24 @@ jobs:
             tfvars: codespace-deux-edge.tfvars
             edges: edge-a edge-b
             epingler: false
+            internet: true
             observation: 10.77.0.30
             observation_separee: true
             metriques: >-
               observation:prometheus observation:node observation:chrony
               edge-a:node edge-a:chrony edge-a:cadvisor edge-a:edge edge-a:ebpf
               edge-b:node edge-b:chrony edge-b:cadvisor edge-b:edge edge-b:ebpf
+              cloud:node cloud:chrony cloud:cadvisor cloud:cloud cloud:cloud-worker
+          - nom: Sans Internet (images et paquets copiés, D12)
+            tfvars: ci.tfvars
+            edges: edge-a
+            epingler: false
+            internet: false
+            observation: 10.77.0.30
+            observation_separee: true
+            metriques: >-
+              observation:prometheus observation:node observation:chrony
+              edge-a:node edge-a:chrony edge-a:cadvisor edge-a:edge edge-a:ebpf
               cloud:node cloud:chrony cloud:cadvisor cloud:cloud cloud:cloud-worker
     env:
       OBSERVATION: ${{ matrix.observation }}
@@ -124,7 +139,7 @@ jobs:
           terraform fmt -check -diff
           terraform init -input=false
           terraform validate
-          terraform apply -input=false -auto-approve -var-file=${{ matrix.tfvars }} -var dossier_pool=/mnt/vidp-pool \
+          terraform apply -input=false -auto-approve -var-file=${{ matrix.tfvars }} -var dossier_pool=/mnt/vidp-pool -var internet=${{ matrix.internet }} \
             -var "image_ubuntu=$RUNNER_TEMP/ubuntu.img" -var "cle_ssh_publique=$(cat "$ANSIBLE_PRIVATE_KEY_FILE.pub")"
           terraform output -raw inventaire | tee "../ansible/$INVENTAIRE"
       - name: Épinglage appliqué par libvirt
@@ -156,7 +171,14 @@ jobs:
         working-directory: deploy/ansible
         run: |
           ansible all -i "$INVENTAIRE" -m ansible.builtin.wait_for_connection -a timeout=600
-          ansible all -i "$INVENTAIRE" -m ansible.builtin.command -a "cloud-init status --wait"
+          # En cas d'erreur, le détail est affiché et l'étape échoue, avec ou sans Internet.
+          ansible all -i "$INVENTAIRE" -m ansible.builtin.shell -a "cloud-init status --wait || { cloud-init status --long; exit 1; }"
+      - name: VM sans Internet (registre et Internet injoignables)
+        if: ${{ !matrix.internet }}
+        working-directory: deploy/ansible
+        run: |
+          ansible all -i "$INVENTAIRE" -m ansible.builtin.shell -a "! curl -s --max-time 5 -o /dev/null https://ghcr.io"
+          ansible all -i "$INVENTAIRE" -m ansible.builtin.shell -a "! curl -s --max-time 5 -o /dev/null http://1.1.1.1"
       - name: Déployer (site.yml)
         working-directory: deploy/ansible
         run: |

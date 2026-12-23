@@ -56,6 +56,15 @@
         {{ (groups['cloud'] + groups['edge']) | unique | map('regex_replace', '^', 'node/') | join(' ') }}
       changed_when: false
 
+- name: Images copiées sur chaque nœud k3s, sans registre (D12)
+  hosts: cloud:edge
+  tags: [services]
+  tasks:
+    - name: Importer les images du nœud
+      ansible.builtin.include_role:
+        name: images
+        tasks_from: importer.yml
+
 - name: Services de l'application sur k3s
   hosts: cloud:edge
   tags: [services]   # rejouée seule par le script d'essai : --tags services -e @mode.yml

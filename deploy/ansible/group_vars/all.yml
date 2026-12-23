@@ -2,7 +2,16 @@
 ---
 # Adresse par laquelle les machines se joignent entre elles. Par défaut, l'adresse de la carte
 # réseau principale. À fixer dans l'inventaire si les machines ont plusieurs cartes.
-adresse_privee: "{{ ansible_default_ipv4.address }}"
+# Sans Internet (D12), une machine peut n'avoir aucune route par défaut : on prend alors
+# l'adresse de l'inventaire.
+adresse_privee: "{{ (ansible_default_ipv4.address | default('')) or ansible_host }}"
+# Carte qui porte adresse_privee (eBPF de l'Edge) : celle de la route par défaut, sinon celle
+# qui a cette adresse.
+interface_privee: >-
+  {{ (ansible_default_ipv4.interface | default(''))
+     or (ansible_interfaces | map('replace', '-', '_') | map('regex_replace', '^', 'ansible_')
+         | map('extract', hostvars[inventory_hostname]) | selectattr('ipv4', 'defined')
+         | selectattr('ipv4.address', 'equalto', adresse_privee) | map(attribute='device') | first) }}
 
 # k3s : version du banc S2-6 (D6), artefacts officiels vérifiés par leur empreinte SHA-256.
 k3s_version: v1.35.11+k3s1
