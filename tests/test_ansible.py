@@ -131,6 +131,7 @@ def test_deploiement_sans_internet() -> None:
     for role in (ANSIBLE / "roles").iterdir():
         for fichier in (role / "tasks").glob("*.yml"):
             texte = fichier.read_text()
-            assert "ansible.builtin.apt:\n    name:" not in texte, fichier
+            # Aucune tâche ne lit un dépôt (retirer un paquet n'en demande pas).
+            assert "update_cache" not in texte, fichier
     importer = (ANSIBLE / "roles" / "images" / "tasks" / "importer.yml").read_text()
     assert "skopeo" in importer and "images tag --force" in importer
