@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import socket
@@ -79,15 +80,145 @@ def test_entrees_invalides_refusees(pki_complete: Path, args: tuple[str, ...]) -
     assert r.returncode != 0 and r.stderr
 
 
+def serie_de(cert: Path) -> str:
+    """Numéro de série tel qu'openssl l'affiche (zéros de tête compris)."""
+    return openssl("x509", "-in", cert, "-noout", "-serial").strip().split("=", 1)[1]
+
+
+def norme(serie: str) -> str:
+    """Forme des numéros de revoquees() : hexadécimal majuscule sans zéro de tête."""
+    return serie.lstrip("0").upper()
+
+
+def revoquees(crl: Path) -> set[str]:
+    """Numéros de série de la liste de révocation, en hexadécimal majuscule sans zéro de tête."""
+    texte = openssl("crl", "-in", crl, "-noout", "-text")
+    return {ligne.split(":", 1)[1].strip().lstrip("0").upper()
+            for ligne in texte.splitlines() if "Serial Number:" in ligne}
+
+
+def verifier_avec_crl(d: Path, cert: Path) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(["openssl", "verify", "-crl_check", "-CRLfile", str(d / "crl.pem"),  # noqa: S603, S607
+                           "-CAfile", str(d / "ca.crt"), str(cert)],
+                          capture_output=True, text=True, check=False)
+
+
+def test_crl_vide_puis_idempotente(pki_complete: Path) -> None:
+    d = pki_complete
+    r = pki("crl", d)
+    assert r.returncode == 0 and "refaite (absente)" in r.stdout
+    assert revoquees(d / "crl.pem") == set()
+    avant = (d / "crl.pem").read_bytes()
+    r = pki("crl", d)
+    assert r.returncode == 0 and "déjà à jour" in r.stdout
+    assert (d / "crl.pem").read_bytes() == avant
+    for noeud in ("edge-a", "edge-b"):
+        assert verifier_avec_crl(d, d / f"{noeud}.crt").returncode == 0
+
+
+def test_revoquer_un_edge(pki_complete: Path) -> None:
+    """Le certificat révoqué échoue à la vérification avec la liste ; edge-b passe toujours."""
+    d = pki_complete
+    serie = serie_de(d / "edge-a.crt")
+    r = pki("revoquer", d, "edge-a")
+    assert r.returncode == 0 and serie in r.stdout
+    assert norme(serie) in revoquees(d / "crl.pem")
+    ancien = d / "revoques" / f"edge-a-{serie}.crt"
+    assert ancien.exists() and not (d / "edge-a.key").exists() and not (d / "edge-a.crt").exists()
+    refus = verifier_avec_crl(d, ancien)
+    assert refus.returncode != 0 and "certificate revoked" in refus.stdout + refus.stderr
+    assert verifier_avec_crl(d, d / "edge-b.crt").returncode == 0
+    # Le nœud reçoit ensuite un certificat neuf (autre clé, autre série), accepté.
+    assert "créé" in pki("client", d, "edge-a").stdout
+    assert serie_de(d / "edge-a.crt") != serie
+    assert verifier_avec_crl(d, d / "edge-a.crt").returncode == 0
+    assert "déjà à jour" in pki("crl", d).stdout
+
+
+def test_revoquer_avec_serie_est_idempotent(pki_complete: Path) -> None:
+    d = pki_complete
+    serie = serie_de(d / "edge-a.crt")
+    assert pki("revoquer", d, "edge-a", serie).returncode == 0
+    pki("client", d, "edge-a")
+    neuf = (d / "edge-a.crt").read_bytes()
+    for forme in (serie, serie.lower()):
+        r = pki("revoquer", d, "edge-a", forme)
+        assert r.returncode == 0 and "déjà révoquée" in r.stdout
+    assert (d / "edge-a.crt").read_bytes() == neuf
+    # Une série qui n'est ni révoquée ni celle du certificat actuel : refus, rien ne change.
+    r = pki("revoquer", d, "edge-b", "ABCDEF")
+    assert r.returncode != 0 and "pas celle du certificat actuel" in r.stderr
+    assert (d / "edge-b.crt").exists()
+
+
+def test_revoquer_serie_a_zero_de_tete(pki_complete: Path) -> None:
+    """Une série sur 16 commence par 0 : openssl l'affiche avec, la liste sans. Les deux formes
+    désignent le même certificat (révocation, idempotence, liste)."""
+    d = pki_complete
+    (d / "ca.srl").write_text("0E" + "0" * 36 + "41\n")  # openssl prend la suivante
+    (d / "edge-c.crt").unlink(missing_ok=True)
+    assert "créé" in pki("client", d, "edge-c").stdout
+    serie = serie_de(d / "edge-c.crt")
+    assert serie.startswith("0E")
+    r = pki("revoquer", d, "edge-c", serie)
+    assert r.returncode == 0 and "révoqué" in r.stdout
+    assert norme(serie) in revoquees(d / "crl.pem")
+    for forme in (serie, norme(serie), serie.lower()):
+        r = pki("revoquer", d, "edge-c", forme)
+        assert r.returncode == 0 and "déjà révoquée" in r.stdout
+    assert "déjà à jour" in pki("crl", d).stdout
+
+
+def test_crl_refaite_avant_expiration(pki_complete: Path) -> None:
+    """Une liste périmée ferait refuser tous les Edge : elle est refaite dans la marge."""
+    d = pki_complete
+    pki("crl", d)
+    r = subprocess.run([str(PKI), "crl", str(d)], capture_output=True, text=True,  # noqa: S603
+                       check=False, env={**os.environ, "PKI_MARGE_CRL": "400"})
+    assert r.returncode == 0 and "refaite (expire" in r.stdout
+
+
+def test_crl_d_une_autre_ca_refaite(pki_complete: Path, tmp_path: Path) -> None:
+    d = pki_complete
+    autre = tmp_path / "autre"
+    pki("ca", autre)
+    pki("crl", autre)
+    shutil.copy(autre / "crl.pem", d / "crl.pem")
+    r = pki("crl", d)
+    assert r.returncode == 0 and "pas signée par cette CA" in r.stdout
+
+
+def test_poignee_de_main_refusee_pour_un_edge_revoque(pki_complete: Path) -> None:
+    """Vraie poignée de main TLS, serveur qui vérifie la liste : l'Edge révoqué est refusé."""
+    d = pki_complete
+    pki("crl", d)
+    # Le voleur a une copie de la clé et du certificat ; la révocation détruit ceux de la PKI.
+    vole = d.parent / "vole"
+    vole.mkdir()
+    for f in ("edge-a.crt", "edge-a.key"):
+        shutil.copy(d / f, vole / f)
+    assert poignee_de_main(d, vole / "edge-a.crt", vole / "edge-a.key", crl=True) == "edge-a"
+    pki("revoquer", d, "edge-a")
+    with pytest.raises((ssl.SSLError, ConnectionError)):
+        poignee_de_main(d, vole / "edge-a.crt", vole / "edge-a.key", crl=True)
+    assert poignee_de_main(d, d / "edge-b.crt", d / "edge-b.key", crl=True) == "edge-b"
+
+
 def test_client_sans_ca_refuse(tmp_path: Path) -> None:
     r = pki("client", tmp_path, "edge-a")
     assert r.returncode != 0 and "CA absente" in r.stderr
 
 
-def poignee_de_main(d: Path, cert: Path | None, cle: Path | None) -> str:
-    """Poignée de main TLS réelle : serveur exigeant un certificat client signé par la CA."""
+def poignee_de_main(d: Path, cert: Path | None, cle: Path | None, *, crl: bool = False) -> str:
+    """Poignée de main TLS réelle : serveur exigeant un certificat client signé par la CA.
+
+    `crl` : le serveur vérifie aussi la liste de révocation d/crl.pem, comme Nginx (ssl_crl).
+    """
     serveur_ctx = ssl.create_default_context(ssl.Purpose.CLIENT_AUTH, cafile=d / "ca.crt")
     serveur_ctx.verify_mode = ssl.CERT_REQUIRED
+    if crl:
+        serveur_ctx.load_verify_locations(cafile=d / "crl.pem")
+        serveur_ctx.verify_flags |= ssl.VERIFY_CRL_CHECK_LEAF
     serveur_ctx.load_cert_chain(d / "cloud.crt", d / "cloud.key")
     ecoute = socket.create_server(("127.0.0.1", 0))
     cn: list[str] = []
@@ -158,9 +289,9 @@ def test_role_ansible_pki_idempotent(tmp_path: Path) -> None:
         "[edge]\nedge-a ansible_connection=local\nedge-b ansible_connection=local\n"
         "[cloud]\ncloud ansible_connection=local ansible_host=10.0.0.5\n")
 
-    def jouer() -> str:
+    def jouer(*extra: str) -> str:
         r = subprocess.run(  # noqa: S603
-            [ANSIBLE, "-i", str(tmp_path / "inv.ini"), "pki.yml",
+            [ANSIBLE, "-i", str(tmp_path / "inv.ini"), "pki.yml", *extra,
              "-e", f"pki_travail={tmp_path / 'travail'}",
              "-e", f"pki_ca_conservee={tmp_path / 'conserve'}",
              "-e", f"pki_destination={tmp_path / 'dest'}/{{{{ inventory_hostname }}}}",
@@ -174,9 +305,26 @@ def test_role_ansible_pki_idempotent(tmp_path: Path) -> None:
     jouer()
     dest = tmp_path / "dest"
     assert sorted(p.relative_to(dest).as_posix() for p in dest.rglob("*") if p.is_file()) == [
-        "cloud/ca.crt", "cloud/cloud.crt", "cloud/cloud.key",
+        "cloud/ca.crt", "cloud/cloud.crt", "cloud/cloud.key", "cloud/crl.pem",
         "edge-a/ca.crt", "edge-a/edge-a.crt", "edge-a/edge-a.key",
         "edge-b/ca.crt", "edge-b/edge-b.crt", "edge-b/edge-b.key"]
     assert "IP Address:10.0.0.5" in openssl("x509", "-in", dest / "cloud" / "cloud.crt",
                                             "-noout", "-text")
     assert "changed=0" in jouer().split("PLAY RECAP")[1]
+    # La base de révocation est conservée avec la CA, pour un déploiement depuis un autre poste.
+    assert {f.name for f in (tmp_path / "conserve").iterdir()} >= {"index.txt", "crlnumber",
+                                                                   "crl.pem"}
+
+    # Révocation de edge-a par nœud et série : certificat neuf pour edge-a, liste sur le Cloud.
+    serie = serie_de(dest / "edge-a" / "edge-a.crt")
+    sortie = jouer("-e", json.dumps({"pki_revoquer": {"edge-a": serie}}))
+    assert "révoqué" in sortie
+    nouvelle = serie_de(dest / "edge-a" / "edge-a.crt")
+    assert nouvelle != serie
+    crl = dest / "cloud" / "crl.pem"
+    assert norme(serie) in revoquees(crl) and norme(nouvelle) not in revoquees(crl)
+    assert norme(serie) in revoquees(tmp_path / "conserve" / "crl.pem")
+    # Rejouer la même demande ne révoque pas le certificat neuf : rien ne change.
+    assert "changed=0" in jouer("-e", json.dumps({"pki_revoquer": {"edge-a": serie}})
+                                ).split("PLAY RECAP")[1]
+    assert serie_de(dest / "edge-a" / "edge-a.crt") == nouvelle

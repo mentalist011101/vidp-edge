@@ -23,3 +23,11 @@ pki_cloud_san: >-
 pki_destination: /etc/vidp/pki
 pki_uid: 10001  # utilisateur des images edge et cloud (Dockerfile) : il lit sa clé
 pki_gid: 10001
+
+# Révocation (#178, D9) : certificats à révoquer, nœud → numéro de série (hexadécimal, celui de
+# « openssl x509 -noout -serial -in deploy/ansible/pki/<nœud>.crt »). La série rend la demande
+# idempotente : une série déjà révoquée ne change rien, et le certificat neuf que le rôle donne
+# ensuite au nœud n'est pas touché. Exemple : -e '{"pki_revoquer": {"edge-a": "45797AD2…"}}'.
+pki_revoquer: {}
+# Base de révocation, publique, conservée avec la CA (à versionner).
+pki_fichiers_revocation: [index.txt, crlnumber, crl.pem]

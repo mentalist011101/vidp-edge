@@ -85,12 +85,13 @@ def test_sans_traitement_libere_quand_meme_les_expires(reserve, conn) -> None:
     assert etats(conn) == {"a": "en_attente"}
 
 
-def test_resultat_en_retard_ignore(reserve, conn) -> None:
+def test_resultat_en_retard_ignore(reserve, conn, base: str) -> None:
     """Le travail expire et un autre worker le reprend pendant le traitement du premier."""
     id_ = enfiler(conn, "essai", "a")
 
     def lent(travail: Travail) -> dict:
-        with psycopg.connect(conn.info.dsn, row_factory=dict_row, autocommit=True) as autre:
+        # Adresse de la base, pas conn.info.dsn : psycopg en retire le mot de passe.
+        with psycopg.connect(base, row_factory=dict_row, autocommit=True) as autre:
             autre.execute("UPDATE travaux SET echeance = now() - interval '1 second'"
                           " WHERE id = %s", (travail.id,))
             liberer_expires(autre)

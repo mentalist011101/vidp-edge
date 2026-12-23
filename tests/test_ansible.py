@@ -101,3 +101,16 @@ def test_variables_d_essai_de_l_edge_et_etiquette_services() -> None:
     etiquetees = [p["name"] for p in pieces if "services" in p.get("tags", [])]
     assert len(etiquetees) == 2
     assert any("Images" in nom for nom in etiquetees)
+
+
+def test_revocation_redemarre_nginx_et_l_edge() -> None:
+    """#178 : Nginx ne relit crl.pem qu'au démarrage ; l'Edge charge son certificat au démarrage.
+    L'empreinte de chacun dans le gabarit du pod fait redémarrer le pod quand le fichier change."""
+    gabarit = (ANSIBLE / "roles" / "services" / "templates" / "vidp.yaml.j2").read_text()
+    lire = "{{ lookup('ansible.builtin.file', services_pki_travail ~ "
+    assert f"vidp/crl-sha256: {lire}'/crl.pem')" in gabarit
+    assert f"vidp/certificat-sha256: {lire}'/' ~ edge ~ '.crt')" in gabarit
+    roles = ANSIBLE / "roles"
+    services = yaml.safe_load((roles / "services" / "defaults" / "main.yml").read_text())
+    pki = yaml.safe_load((roles / "pki" / "defaults" / "main.yml").read_text())
+    assert services["services_pki_travail"] == pki["pki_travail"]
