@@ -1,0 +1,139 @@
+"""Redéploiement chronométré (S5-4 c3, deploy/redeployer.py), commandes simulées."""
+
+import importlib.util
+import json
+import sys
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+import pytest
+
+RACINE = Path(__file__).resolve().parents[1]
+_spec = importlib.util.spec_from_file_location("redeployer", RACINE / "deploy" / "redeployer.py")
+redeployer = importlib.util.module_from_spec(_spec)
+sys.modules[_spec.name] = redeployer
+_spec.loader.exec_module(redeployer)
+
+INVENTAIRE = "all:\n  children:\n    edge: {hosts: {edge-a: {}}}\n"
+NGINX_SANS = 'cloud | CHANGED | rc=0 >>\n10.77.0.11 "GET /healthz HTTP/1.1" 200 2\n'
+NGINX_AVEC = NGINX_SANS + '10.77.0.11 "PUT /api/v1/segments/edge-a/cam1/3/360p HTTP/1.1" 201 12\n'
+
+
+class Horloge:
+    """Avance d'une seconde à chaque lecture."""
+
+    def __init__(self) -> None:
+        self.instant = datetime(2026, 12, 23, 21, 0, 0, tzinfo=UTC)
+
+    def __call__(self) -> datetime:
+        self.instant += timedelta(seconds=1)
+        return self.instant
+
+
+def fabriquer(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, echec: str | None = None,
+              nginx: list[str] | None = None, **options: object):
+    ansible = tmp_path / "ansible"
+    (ansible / "inventaires").mkdir(parents=True)
+    terraform = tmp_path / "terraform"
+    terraform.mkdir()
+    (terraform / "codespace.tfvars").write_text('machines = {}\n')
+    monkeypatch.setattr(redeployer, "ANSIBLE", ansible)
+    monkeypatch.setattr(redeployer, "TERRAFORM", terraform)
+    cle = tmp_path / "vidp"
+    cle.with_suffix(".pub").write_text("ssh-ed25519 AAAA test\n")
+    secrets = tmp_path / "secrets.yml"
+    secrets.write_text("postgres_mot_de_passe: ne-doit-pas-sortir\n")
+    lancees: list[list[str]] = []
+    reponses = list(nginx or [NGINX_AVEC])
+
+    def executeur(commande, journal, dossier):
+        lancees.append(list(commande))
+        journal.open("a").write(" ".join(commande) + "\n")
+        return 1 if echec and echec in commande else 0
+
+    def lecteur(commande, dossier):
+        if commande[:3] == ["terraform", "output", "-raw"]:
+            return INVENTAIRE
+        if commande[0] == "ansible-inventory":
+            return json.dumps({"edge": {"hosts": ["edge-a"]}})
+        if commande[0] == "ansible":
+            return reponses.pop(0) if len(reponses) > 1 else reponses[0]
+        if commande[:2] == ["git", "rev-parse"]:
+            return "abc123\n"
+        return ""
+
+    r = redeployer.Redeploiement(
+        tfvars="codespace.tfvars", secrets=secrets, image_ubuntu=tmp_path / "ubuntu.img",
+        cle_ssh=cle, executeur=executeur, lecteur=lecteur, horloge=Horloge(),
+        dormir=lambda s: None, **options)
+    return r, lancees
+
+
+def test_trois_etapes_chronometrees_et_dossier_termine(tmp_path, monkeypatch) -> None:
+    r, lancees = fabriquer(tmp_path, monkeypatch)
+    dossier = r.executer_essai(tmp_path / "runs")
+    assert dossier.name == "20261223T210001Z_redeploiement"
+    assert (dossier / "TERMINE").exists() and not (dossier / "INVALIDE").exists()
+    etapes = json.loads((dossier / "etapes.json").read_text())
+    assert [e["nom"] for e in etapes["etapes"]] == ["vm", "site", "premier_segment"]
+    for e in etapes["etapes"]:
+        assert e["debut"].endswith("Z") and "." in e["debut"] and e["duree_s"] > 0
+    assert etapes["total_s"] > 0
+    # Destruction avant (non chronométrée), puis création ; site.yml avec les secrets.
+    noms = [c[:2] for c in lancees]
+    assert noms.index(["terraform", "destroy"]) < noms.index(["terraform", "apply"])
+    assert ["ansible-playbook", "-i", "inventaires/terraform.yml", "site.yml", "-e",
+            f"@{tmp_path / 'secrets.yml'}"] in lancees
+    assert "children" in (tmp_path / "ansible" / "inventaires" / "terraform.yml").read_text()
+    assert json.loads((dossier / "version.json").read_text())["commit"] == "abc123"
+    assert (dossier / "configuration" / "codespace.tfvars").exists()
+    # Aucun secret dans le dossier de l'essai.
+    for fichier in dossier.rglob("*"):
+        if fichier.is_file():
+            assert "ne-doit-pas-sortir" not in fichier.read_text(), fichier
+
+
+def test_echec_d_une_commande_marque_l_essai_invalide(tmp_path, monkeypatch) -> None:
+    r, _ = fabriquer(tmp_path, monkeypatch, echec="site.yml")
+    with pytest.raises(redeployer.EchecEtape):
+        r.executer_essai(tmp_path / "runs")
+    (dossier,) = (tmp_path / "runs").iterdir()
+    assert "site.yml" in (dossier / "INVALIDE").read_text()
+    assert not (dossier / "TERMINE").exists()
+    etapes = json.loads((dossier / "etapes.json").read_text())
+    assert [e["nom"] for e in etapes["etapes"]] == ["vm", "site"]
+    assert etapes["total_s"] is None
+
+
+def test_attend_le_premier_segment_accepte(tmp_path, monkeypatch) -> None:
+    r, _ = fabriquer(tmp_path, monkeypatch, nginx=[NGINX_SANS, NGINX_SANS, NGINX_AVEC])
+    dossier = r.executer_essai(tmp_path / "runs")
+    journal = (dossier / "journaux" / "premier_segment.log").read_text()
+    assert "premier segment de edge-a accepté" in journal
+
+
+def test_sans_segment_dans_le_delai(tmp_path, monkeypatch) -> None:
+    r, _ = fabriquer(tmp_path, monkeypatch, nginx=[NGINX_SANS], attente_segment_s=10)
+    with pytest.raises(redeployer.EchecEtape, match="edge-a"):
+        r.executer_essai(tmp_path / "runs")
+
+
+def test_sans_internet_et_sans_detruire(tmp_path, monkeypatch) -> None:
+    r, lancees = fabriquer(tmp_path, monkeypatch, sans_internet=True, detruire=False)
+    r.executer_essai(tmp_path / "runs")
+    assert not any(c[:2] == ["terraform", "destroy"] for c in lancees)
+    apply = next(c for c in lancees if c[:2] == ["terraform", "apply"])
+    assert "-var=internet=false" in apply
+    cloud_init = next(c for c in lancees if "ansible.builtin.shell" in c)
+    assert "boot-finished" in cloud_init[-1]
+
+
+def test_le_workflow_vm_execute_le_script() -> None:
+    """Le script est exécuté de bout en bout en CI (variante « Trois VM »)."""
+    import yaml
+
+    workflow = yaml.safe_load((RACINE / ".github" / "workflows" / "vm.yml").read_text())
+    variantes = workflow["jobs"]["vm"]["strategy"]["matrix"]["include"]
+    assert sum(1 for v in variantes if v.get("redeployer")) == 1
+    texte = (RACINE / ".github" / "workflows" / "vm.yml").read_text()
+    assert "python3 deploy/redeployer.py" in texte
