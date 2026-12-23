@@ -234,7 +234,7 @@ ssh observation "curl -sG http://127.0.0.1:3100/loki/api/v1/query_range --data-u
 
 ## Sans Internet (S5-4 c2, D12)
 
-Les machines ne téléchargent rien : tout vient du poste de contrôle, qui garde un cache (`deploy/ansible/.cache`). Le même chemin sert avec ou sans Internet, et il est testé dans les deux cas (variante « Sans Internet » du workflow VM, avec des VM sans route par défaut).
+Les machines ne téléchargent rien : tout vient du poste de contrôle, qui garde un cache (`deploy/ansible/.cache`). Le même chemin sert avec ou sans Internet, et il est testé dans les deux cas (variante « Sans Internet » du workflow VM : réseau isolé sans NAT ni DNS, Internet et registres vérifiés injoignables).
 
 - **Images :**
   - sur le poste de contrôle, `skopeo` copie une fois chaque image (linux/amd64) dans un fichier, nommé d'après son empreinte ;
@@ -244,7 +244,7 @@ Les machines ne téléchargent rien : tout vient du poste de contrôle, qui gard
   Nos images sont vérifiées par cosign avant (D9).
 - **Paquets :** `ufw` et `curl` sont dans l'image Ubuntu 24.04. `chrony` et les deux dépendances qui y manquent (`tzdata-legacy`, `libcap2-bin`) sont téléchargés depuis le dépôt Ubuntu (empreintes épinglées, `roles/commun/defaults/main.yml`), copiés, puis installés sans dépôt.
 - **Binaires :** k3s et son archive d'images, Prometheus, les exporteurs, Loki et Grafana passent tous par le cache du poste de contrôle. L'archive de Loki y est dépaquetée.
-- **Adresse privée :** sans route par défaut, c'est l'adresse de l'inventaire ; la carte de l'eBPF est celle qui porte cette adresse.
+- **Route par défaut :** k3s en exige une, même sans Internet (routage des adresses de service). Les VM de test sans Internet gardent donc une route vers la passerelle d'un réseau isolé : elle ne mène nulle part. Sur une machine qui n'en aurait aucune, l'adresse privée retombe sur celle de l'inventaire, mais k3s ne démarrerait pas : il faut lui donner une route par défaut, même vers une interface factice.
 - **Avant la démo :**
   - lancer `site.yml` une fois avec Internet, pour remplir le cache ;
   - garder `deploy/ansible/.cache` ;
