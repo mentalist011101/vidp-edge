@@ -81,7 +81,13 @@ def test_entrees_invalides_refusees(pki_complete: Path, args: tuple[str, ...]) -
 
 
 def serie_de(cert: Path) -> str:
+    """Numéro de série tel qu'openssl l'affiche (zéros de tête compris)."""
     return openssl("x509", "-in", cert, "-noout", "-serial").strip().split("=", 1)[1]
+
+
+def norme(serie: str) -> str:
+    """Forme des numéros de revoquees() : hexadécimal majuscule sans zéro de tête."""
+    return serie.lstrip("0").upper()
 
 
 def revoquees(crl: Path) -> set[str]:
@@ -116,7 +122,7 @@ def test_revoquer_un_edge(pki_complete: Path) -> None:
     serie = serie_de(d / "edge-a.crt")
     r = pki("revoquer", d, "edge-a")
     assert r.returncode == 0 and serie in r.stdout
-    assert serie.lstrip("0") in revoquees(d / "crl.pem")
+    assert norme(serie) in revoquees(d / "crl.pem")
     ancien = d / "revoques" / f"edge-a-{serie}.crt"
     assert ancien.exists() and not (d / "edge-a.key").exists() and not (d / "edge-a.crt").exists()
     refus = verifier_avec_crl(d, ancien)
@@ -143,6 +149,24 @@ def test_revoquer_avec_serie_est_idempotent(pki_complete: Path) -> None:
     r = pki("revoquer", d, "edge-b", "ABCDEF")
     assert r.returncode != 0 and "pas celle du certificat actuel" in r.stderr
     assert (d / "edge-b.crt").exists()
+
+
+def test_revoquer_serie_a_zero_de_tete(pki_complete: Path) -> None:
+    """Une série sur 16 commence par 0 : openssl l'affiche avec, la liste sans. Les deux formes
+    désignent le même certificat (révocation, idempotence, liste)."""
+    d = pki_complete
+    (d / "ca.srl").write_text("0E" + "0" * 36 + "41\n")  # openssl prend la suivante
+    (d / "edge-c.crt").unlink(missing_ok=True)
+    assert "créé" in pki("client", d, "edge-c").stdout
+    serie = serie_de(d / "edge-c.crt")
+    assert serie.startswith("0E")
+    r = pki("revoquer", d, "edge-c", serie)
+    assert r.returncode == 0 and "révoqué" in r.stdout
+    assert norme(serie) in revoquees(d / "crl.pem")
+    for forme in (serie, norme(serie), serie.lower()):
+        r = pki("revoquer", d, "edge-c", forme)
+        assert r.returncode == 0 and "déjà révoquée" in r.stdout
+    assert "déjà à jour" in pki("crl", d).stdout
 
 
 def test_crl_refaite_avant_expiration(pki_complete: Path) -> None:
@@ -298,8 +322,8 @@ def test_role_ansible_pki_idempotent(tmp_path: Path) -> None:
     nouvelle = serie_de(dest / "edge-a" / "edge-a.crt")
     assert nouvelle != serie
     crl = dest / "cloud" / "crl.pem"
-    assert serie in revoquees(crl) and nouvelle not in revoquees(crl)
-    assert serie in revoquees(tmp_path / "conserve" / "crl.pem")
+    assert norme(serie) in revoquees(crl) and norme(nouvelle) not in revoquees(crl)
+    assert norme(serie) in revoquees(tmp_path / "conserve" / "crl.pem")
     # Rejouer la même demande ne révoque pas le certificat neuf : rien ne change.
     assert "changed=0" in jouer("-e", json.dumps({"pki_revoquer": {"edge-a": serie}})
                                 ).split("PLAY RECAP")[1]
