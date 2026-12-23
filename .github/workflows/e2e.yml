@@ -26,6 +26,7 @@ on:
       - deploy/pki/**
       - tests/e2e/**
       - tests/outils_envoi.py
+      - experiments/**
       - docker-compose.dev.yml
       - pyproject.toml
       - uv.lock
@@ -51,9 +52,14 @@ jobs:
       matrix:
         include:
           - partie: un puis deux Edge, journaux, mTLS
-            tests: tests/e2e --deselect tests/e2e/test_bout_en_bout.py::test_coupure_de_2_min_sans_perte
+            tests: >-
+              tests/e2e --deselect tests/e2e/test_bout_en_bout.py::test_coupure_de_2_min_sans_perte
+              --ignore tests/e2e/test_essai_compose.py
           - partie: coupure de 2 min
             tests: tests/e2e/test_bout_en_bout.py::test_coupure_de_2_min_sans_perte
+          # Script d'essai de S6 (S6-1) : un essai raccourci sur le Compose, puis son analyse.
+          - partie: script d'essai
+            tests: tests/e2e/test_essai_compose.py -s
     env:
       # Nom du projet Compose : les images attendues s'appellent <projet>-<service>.
       VIDP_E2E_PROJET: vidp-e2e
@@ -63,7 +69,9 @@ jobs:
         with:
           python-version: "3.12"
       - name: Installer ffmpeg (vidéo de test, ffprobe) et espeak-ng (voix de test)
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg espeak-ng
+        run: >-
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends
+          ffmpeg espeak-ng nftables
       - name: Installer uv (version épinglée)
         run: pip install "uv==0.13.9"
       - name: Installer les dépendances verrouillées
