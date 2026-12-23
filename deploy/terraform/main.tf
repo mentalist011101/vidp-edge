@@ -64,13 +64,20 @@ resource "libvirt_cloudinit_disk" "init" {
   network_config = yamlencode({
     version = 2
     ethernets = {
-      principale = {
-        match       = { macaddress = local.mac[each.key] }
-        set-name    = "eth0"
-        addresses   = ["${each.value.adresse}/${local.prefixe}"]
-        routes      = var.internet ? [{ to = "default", via = local.passerelle }] : []
-        nameservers = var.internet ? { addresses = [local.passerelle] } : null
-      }
+      # Sans Internet (D12) : ni route par défaut ni DNS. Les clés sont omises : netplan refuse
+      # « nameservers: null » (cloud-init en erreur, vu en CI le 2026-12-23).
+      principale = merge(
+        {
+          match     = { macaddress = local.mac[each.key] }
+          set-name  = "eth0"
+          addresses = ["${each.value.adresse}/${local.prefixe}"]
+        },
+        # Liste d'au plus un objet : une condition « ? {…} : {} » serait refusée (types différents).
+        [for reseau in [{
+          routes      = [{ to = "default", via = local.passerelle }]
+          nameservers = { addresses = [local.passerelle] }
+        }] : reseau if var.internet]...
+      )
     }
   })
 }
