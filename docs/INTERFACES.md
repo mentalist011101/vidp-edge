@@ -86,7 +86,7 @@ Racine : `EDGE_BUFFER_DIR` (`/data/buffer`), volume de l'Edge. Les trois blocs t
     360p/seg_000017.ts
     480p/seg_000017.ts
     audio/blk_000003.wav
-    audio/blk_000003.opus      # même bloc en Opus, écrit par B3 après le brouillon (2026-12-22)
+    audio/blk_000003.opus      # même bloc en Opus, écrit par le bloc audio (edge/audio.py, #126)
     original/orig_000017.ts    # morceau de l'original, recopié sans réencodage (2026-12-16)
     st/blk_000003.json         # sous-titres (schéma S, frontière F3)
   a-transcrire/<descripteur>.json   # écrit par B2, lu par B3
@@ -95,6 +95,7 @@ Racine : `EDGE_BUFFER_DIR` (`/data/buffer`), volume de l'Edge. Les trois blocs t
   transcrit/<descripteur>.json      # descripteur audio déplacé par B3 après transcription
   originaux/<descripteur>.json      # écrit par B2, lu par le buffer (S2-3) ; jamais envoyé en traitement « edge »
   flux/<flux>.json                  # vidéo en cours du flux (interne à B2)
+  politique.json                    # décision de la politique par flux (D5, #115, #134), écrit par B4, lu par B3
 ```
 
 Le nom d'un descripteur est la clé avec `/` remplacé par `__` : `edge-a__cam1-20261214-090000__17__480p.json`.
@@ -235,10 +236,12 @@ En développement : HTTP simple vers `EDGE_CLOUD_URL` (`http://cloud:8000`) ; mT
 | `PUT /api/v1/segments/{node}/{video}/{variante}/{n}` | octets du `.ts`, `Content-Type: video/mp2t` ; en-têtes `X-VidP-Sha256`, `X-VidP-Duree-S`, `X-VidP-Debut-S`, `X-VidP-Reprise`, `X-VidP-Produit`. `variante` : `360p`, `480p`, ou `original` (morceau de l'original, traitement `cloud` seulement, 2026-12-22) | 201 ; 200 déjà reçu (même empreinte) ; 409 empreinte différente ; 404 `video_inconnue` ; 422 empreinte ne correspondant pas au corps, ou `original` pour une vidéo en traitement `edge` |
 | `PUT /api/v1/audio/{node}/{video}/{bloc}` (2026-12-22) | octets du `.opus`, `Content-Type: audio/ogg` ; mêmes en-têtes que les segments | 201 ; 200 ; 409 ; 404 ; 422 |
 | `PUT /api/v1/sous-titres/{node}/{video}/{bloc}` | JSON, schéma S | 201 ; 200 ; 409 ; 404 ; 422 |
-| `PUT /api/v1/videos/{node}/{video}/fin` | `{"dernier_segment": 241, "fin": "…Z"}` | 201 ; 200 ; 404 |
+| `PUT /api/v1/videos/{node}/{video}/fin` | `{"dernier_segment": 241, "fin": "…Z"}` ; `dernier_segment` = numéro du dernier segment en traitement `edge`, **numéro du dernier morceau de l'original** en traitement `cloud` (2026-12-23) | 201 ; 200 ; 404 |
 
 - Corps de réponse : `{"cle": "edge-a/cam1-…/17/480p", "statut": "cree" | "deja_recu"}` ; en erreur `{"erreur": "video_inconnue", "detail": "…"}`.
-- L'envoyeur considère **200 et 201 comme une confirmation** (déplacer le descripteur dans `envoye/`), **409 et 422 comme une erreur à journaliser sans réessayer**, et tout le reste (404, 5xx, délai dépassé) comme **à réessayer plus tard**. 404 arrive si un segment passe avant `video.json`. **Ordre d'envoi** (D1, complété le 2026-12-22) : vidéo, sous-titres, 360p, **audio Opus**, 480p. Les sous-titres les plus récents passent d'abord (D4). L'audio passe après l'extrait utile, mais avant le 480p, qui est le plus lourd. En traitement `cloud`, il n'y a que la vidéo et les morceaux de l'original.
+- L'envoyeur considère **200 et 201 comme une confirmation** (déplacer le descripteur dans `envoye/`), **403, 409 et 422 comme une erreur à journaliser sans réessayer** (état `refuse`), et tout le reste (404, 5xx, délai dépassé) comme **à réessayer plus tard**. 404 arrive si un segment passe avant `video.json`. **Ordre d'envoi** (D1, complété le 2026-12-22) : vidéo, sous-titres, 360p, **audio Opus**, 480p. Les sous-titres les plus récents passent d'abord (D4). L'audio passe après l'extrait utile, mais avant le 480p, qui est le plus lourd. En traitement `cloud`, il n'y a que la vidéo et les morceaux de l'original.
+- **Nœud et certificat** (décision de Luciano, 2026-12-23, S5-1) : sur l'entrée mTLS, **Nginx** compare le `{node}` de l'adresse au nom de nœud porté par le certificat client. S'ils diffèrent, Nginx répond lui-même `403` avec `{"erreur": "noeud_certificat", "detail": "…"}`, sans transmettre la requête à l'API. Cela vaut pour toutes les routes de F4. L'API du Cloud ne change pas : le certificat n'est lu qu'à un seul endroit. Option écartée : contrôle par l'API à partir d'un en-tête posé par Nginx (il touche chaque route, et l'en-tête serait falsifiable par une requête qui contournerait Nginx).
+- **Fin d'une vidéo** (décision de Luciano, 2026-12-23) : l'envoyeur envoie `PUT …/fin` à la fin d'un import et à la fin d'une vidéo du direct (B, après le mTLS). Sans cet appel, la vidéo ne passe jamais à l'état « traitée » (F5), les listes ne reçoivent pas `#EXT-X-ENDLIST` (F6), et en traitement `cloud` les derniers blocs audio ne sont pas mis en file (#128).
 - **Paliers** (D4) : l'audio est suspendu dès le palier 1, comme le 480p. Le brouillon reste alors le seul sous-titre : dégradation déclarée. L'audio n'est pas jeté et part au rattrapage.
 - **Au Cloud** (tranché par l'agent D le 2026-12-22 sur délégation de Luciano ; S3-1 s'y aligne) :
   - **Bloc audio** reçu par `PUT /api/v1/audio/…` : il est stocké dans le volume du Cloud, puis un travail `retranscription` est mis en file. Ce travail porte **la clé de l'envoi**, `edge-a/<video>/<bloc>/opus`, pour relier journaux et horodatages de l'Edge et du Cloud (D8). Son résultat est la version `finale` des sous-titres du bloc, lue par F5 et les exports.
@@ -333,6 +336,8 @@ Décision du 2026-12-11 : le front est une application **React** développée à
 Points tranchés le 2026-12-11 : numérotation après une coupure (section 3) ; API JSON et front React (section 8) ; deux Edge dans le Compose de développement ; un seul conteneur par Edge (section 5).
 
 Points tranchés le 2026-12-22 (proposition de l'agent D sur #20, validée par Luciano) : audio envoyé en Opus 24 kbit/s (variante `opus`, appel `PUT /api/v1/audio/…`), dans l'ordre vidéo, sous-titres, 360p, audio, 480p ; brut du mode Cloud-only envoyé par l'appel des segments (variante `original`), avec le champ `traitement` de `video.json`. Options écartées : WAV brut (≈ 11 % du volume vidéo, D7) ; réutiliser la clé `…/audio` du WAV, qui casserait la règle « une clé, un seul descripteur » ; audio avant le 360p, qui retarderait l'extrait utile ; un chemin séparé pour le brut (D11 : un seul mécanisme) ; **l'audio par l'appel des segments** (variante `audio`). Cet appel a la logique HLS d'un segment vidéo : `video/mp2t`, numéro de segment, listes réécrites à chaque réception. Un bloc audio a un autre type de contenu et une autre numérotation (par bloc), et il n'entre dans aucune liste. Un appel dédié garde chaque règle de réception simple. Option proposée par l'agent C, écartée le 2026-12-22. Parties Edge (encodage Opus dans B3, ordre dans B4, `EDGE_TRAITEMENT` dans B2) : codées par l'agent B (décision de Luciano du 2026-12-22) ; partie Cloud : S3-1, agent C.
+
+Points tranchés le 2026-12-23 (décisions de Luciano) : `PUT …/fin`, que l'Edge n'envoyait pas (constat de #161), est ajouté à l'envoyeur par B après le mTLS ; `dernier_segment` vaut en traitement `cloud` le numéro du dernier morceau de l'original (proposition de l'agent C, #128) ; refus `403 noeud_certificat` par Nginx (section 7).
 
 Point tranché le 2026-12-15 : le 4e champ de `EventId` s'appelle `variante` (valeurs `360p`, `480p`, `st`), comme dans les chemins de F4 (section 3). Option écartée : garder `resolution`, inexact pour les sous-titres.
 
