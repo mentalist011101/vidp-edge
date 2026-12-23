@@ -23,11 +23,17 @@ tracepoint:tcp:tcp_retransmit_skb
 }
 
 // Temps d'aller-retour lissé de TCP (srtt, en microsecondes), relevé à chaque accusé reçu.
+// Adresses lues dans saddr et daddr du tracepoint (une sockaddr_in en IPv4 : adresse aux octets
+// 4 à 7), présents sur tous les noyaux ; le champ skaddr n'existe pas dans le noyau 6.8 d'Ubuntu
+// 24.04 (D12).
 tracepoint:tcp:tcp_probe
 /args->family == 2/
 {
-  $sk = (struct sock *)args->skaddr;
-  @srtt_us[ntop($sk->__sk_common.skc_rcv_saddr), ntop($sk->__sk_common.skc_daddr)] = args->srtt;
+  $source = (uint32)args->saddr[4] | (uint32)args->saddr[5] << 8
+    | (uint32)args->saddr[6] << 16 | (uint32)args->saddr[7] << 24;
+  $destination = (uint32)args->daddr[4] | (uint32)args->daddr[5] << 8
+    | (uint32)args->daddr[6] << 16 | (uint32)args->daddr[7] << 24;
+  @srtt_us[ntop($source), ntop($destination)] = args->srtt;
 }
 
 interval:s:5
