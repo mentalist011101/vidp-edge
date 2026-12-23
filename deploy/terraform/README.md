@@ -94,13 +94,38 @@ Une session de la campagne part d'un Codespace neuf de 4 cœurs, 16 Go et 32 Go 
 
 **Repli à 2 machines** (démo, ou mémoire insuffisante) : `deux-machines.tfvars`. Le Cloud porte aussi l'observation, et l'adresse du tunnel devient `10.77.0.20`.
 
+## Répétition de la démo à deux Edge (T4)
+
+Ces répétitions vérifient que la démo marche à deux Edge, comme avec les machines du professeur (PROTOCOLE.md point 1, « Deux Edge, hors campagne »). **Leurs chiffres ne sont pas comptés et ne servent à aucune décision.**
+
+1. **Mêmes étapes que la session ci-dessus**, avec deux différences :
+   - le fichier `codespace-deux-edge.tfvars`, qui ajoute edge-b (`10.77.0.12`) ;
+   - **pas d'épinglage** : il est prévu pour la campagne à un seul Edge, et 7 vCPU de VM pour 4 fils ne le permettent pas. Ne pas lancer `epinglage.py`, et supprimer un `epinglage.auto.tfvars.json` resté d'une session précédente.
+
+   ```bash
+   rm -f epinglage.auto.tfvars.json
+   terraform apply -input=false -auto-approve -var-file=codespace-deux-edge.tfvars \
+     -var image_ubuntu=/workspaces/ubuntu.img -var cle_ssh_publique="$(cat ~/.ssh/vidp.pub)"
+   ```
+
+2. **Vidéos :** C1 sur edge-a, C6 sur edge-b, avec les fichiers préparés listés dans `experiments/videos.md`, copiés tels quels dans `camera/videos/` avant `site.yml`. On vérifie leur empreinte :
+
+   ```bash
+   sha256sum camera/videos/cam1.mp4 camera/videos/cam2.mp4   # à comparer à experiments/videos.md
+   ```
+
+3. **Essais :** le script de S6 avec son option à deux Edge (T1, agent B). Le tableau Grafana montre les deux Edge (variable `Edge`).
+
+**Mémoire :** les 4 VM demandent 13,5 Go sur les 16 Go du Codespace. Une VM n'occupe sa mémoire qu'à l'usage, mais si l'hôte manque de mémoire, on réduit edge-b (`memoire_mo`), et on le déclare dans le compte rendu de la répétition.
+
 ## Vérification en CI
 
-Le workflow `VM` (`.github/workflows/vm.yml`) a trois variantes, qui tournent en parallèle :
+Le workflow `VM` (`.github/workflows/vm.yml`) a quatre variantes, qui tournent en parallèle :
 
 - **Trois VM** : `ci.tfvars`, Cloud en 6 Go.
 - **Codespace** : `codespace.tfvars`, Cloud en 4 Go, avec l'épinglage d'`epinglage.py`. Elle vérifie aussi #58 : au moins une retranscription faite par large-v3-turbo, aucun processus tué faute de mémoire, aucun conteneur redémarré.
 - **Deux machines** : `deux-machines.tfvars`, l'observation sur le Cloud (démo).
+- **Deux Edge** : `codespace-deux-edge.tfvars` (T4). Les deux Edge envoient en mTLS, et leurs métriques et journaux arrivent sur l'observation.
 
 Chaque variante :
 

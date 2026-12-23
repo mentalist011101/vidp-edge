@@ -24,7 +24,7 @@ def machines(texte: str) -> dict[str, tuple[list[str], str]]:
 
 def test_machines_par_defaut_et_ci_couvrent_les_roles() -> None:
     for fichier in (TF / "variables.tf", TF / "ci.tfvars", TF / "codespace.tfvars",
-                    TF / "deux-machines.tfvars"):
+                    TF / "deux-machines.tfvars", TF / "codespace-deux-edge.tfvars"):
         decl = machines(fichier.read_text())
         assert decl, fichier
         groupes = [g for gs, _ in decl.values() for g in gs]
@@ -41,7 +41,7 @@ def test_adresses_du_workflow_conformes_a_ci_tfvars() -> None:
     texte = WORKFLOW.read_text().replace("\\.", ".")  # adresses échappées dans les grep
     assert adresses["cloud"] in texte
     assert adresses["observation"] in texte
-    assert "segments/edge-a/" in texte and "edge-a" in adresses
+    assert "segments/$edge/" in texte and "edges: edge-a" in texte and "edge-a" in adresses
 
 
 def test_versions_epinglees() -> None:
@@ -69,7 +69,7 @@ def test_codespace_conforme_au_protocole() -> None:
 def test_variantes_du_workflow() -> None:
     matrice = yaml.safe_load(WORKFLOW.read_text())["jobs"]["vm"]["strategy"]["matrix"]["include"]
     assert {v["tfvars"] for v in matrice} == {
-        "ci.tfvars", "codespace.tfvars", "deux-machines.tfvars"}
+        "ci.tfvars", "codespace.tfvars", "deux-machines.tfvars", "codespace-deux-edge.tfvars"}
     suivis = __import__("subprocess").run(
         ["git", "ls-files", "deploy/terraform"], cwd=RACINE, capture_output=True, text=True,
         check=True).stdout.split()
@@ -83,3 +83,13 @@ def test_etat_et_inventaire_genere_ignores() -> None:
                   "deploy/terraform/epinglage.auto.tfvars.json",
                   "deploy/ansible/inventaires/terraform.yml"):
         assert motif in ignores
+
+
+def test_deux_edge_pour_les_repetitions() -> None:
+    """T4 : edge-a (C1, cam1) et edge-b (C6, cam2), plus le Cloud et l'observation."""
+    decl = machines((TF / "codespace-deux-edge.tfvars").read_text())
+    assert [n for n, (g, _) in decl.items() if g == ["edge"]] == ["edge-a", "edge-b"]
+    matrice = yaml.safe_load(WORKFLOW.read_text())["jobs"]["vm"]["strategy"]["matrix"]["include"]
+    variante = next(v for v in matrice if v["tfvars"] == "codespace-deux-edge.tfvars")
+    assert variante["edges"].split() == ["edge-a", "edge-b"]
+    assert "edge-b:edge" in variante["metriques"] and "edge-b:ebpf" in variante["metriques"]
