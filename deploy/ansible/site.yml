@@ -5,7 +5,10 @@
   hosts: localhost
   connection: local
   gather_facts: false
-  become: false   # poste de contrôle : cosign est dans le PATH de l'utilisateur
+  vars:
+    # Poste de contrôle, sans sudo (cosign est dans le PATH de l'utilisateur). Une variable :
+    # elle l'emporte sur ansible_become de l'inventaire, ce que le mot-clé become ne fait pas.
+    ansible_become: false
   roles:
     - images
 

@@ -53,10 +53,9 @@ jobs:
         run: for i in inventaires/*.yml; do ansible-playbook -i "$i" site.yml --syntax-check; done
       - name: Installer cosign (empreinte vérifiée)
         run: |
-          mkdir -p "$HOME/bin"
-          curl -sSfL -o "$HOME/bin/cosign" "https://github.com/sigstore/cosign/releases/download/${COSIGN_VERSION}/cosign-linux-amd64"
-          echo "${COSIGN_SHA256}  $HOME/bin/cosign" | sha256sum -c -
-          chmod +x "$HOME/bin/cosign" && echo "$HOME/bin" >> "$GITHUB_PATH"
+          curl -sSfL -o cosign "https://github.com/sigstore/cosign/releases/download/${COSIGN_VERSION}/cosign-linux-amd64"
+          echo "${COSIGN_SHA256}  cosign" | sha256sum -c -
+          sudo install -m 0755 cosign /usr/local/bin/cosign && rm cosign
       - name: images.json de la dernière exécution réussie du workflow « Images » sur main
         env:
           GH_TOKEN: ${{ github.token }}
