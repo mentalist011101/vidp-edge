@@ -32,6 +32,11 @@ env:
   COSIGN_VERSION: v3.1.7   # même version que le workflow « Images »
   COSIGN_SHA256: 51c91de4d1a42872db0067b48518175e8cb08f6c1d53c21bdc8cb1c552f53afe
 
+# Un nouveau commit sur une PR annule l'exécution précédente ; sur main, chaque fusion va au bout.
+concurrency:
+  group: ansible-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   playbook:
     name: Playbook sur une machine (socle, k3s, services, envoi mTLS)

@@ -21,6 +21,11 @@ on:
 permissions:
   contents: read
 
+# Un nouveau commit sur une PR annule l'exécution précédente ; sur main, chaque fusion va au bout.
+concurrency:
+  group: droits-cloud-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   droits:
     name: Droits des conteneurs du Cloud
