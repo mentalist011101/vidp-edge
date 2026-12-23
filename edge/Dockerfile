@@ -1,7 +1,7 @@
 # Image du rôle « edge » : n'installe que les dépendances communes et le groupe « edge ».
 # Construire depuis la racine du dépôt :
 #   docker build -f edge/Dockerfile -t vidp-edge .
-FROM python:3.12.16-slim-bookworm
+FROM python:3.12.16-slim-trixie
 
 COPY --from=ghcr.io/astral-sh/uv:0.13.9 /uv /usr/local/bin/uv
 
@@ -15,7 +15,7 @@ ENV UV_COMPILE_BYTECODE=1 \
 
 WORKDIR /app
 
-# ffmpeg et ffprobe pour le découpeur (S1-2) : version de Debian bookworm.
+# ffmpeg et ffprobe pour le découpeur (S1-2) : version de Debian trixie.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ffmpeg \
     && rm -rf /var/lib/apt/lists/*
