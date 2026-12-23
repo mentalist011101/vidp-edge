@@ -21,6 +21,23 @@ Les blocs non commencés de Serena, Douglas et Ida sont repris par les agents ; 
 
 Chaque ligne correspond à une issue GitHub, rangée dans le jalon du sprint.
 
+## État au 2026-12-23
+
+Relevé par l'agent D à partir des PR fusionnées, des issues et du journal (#205). « Proposé » signale une attribution que Luciano n'a pas encore décidée.
+
+| Sprint | Fait (PR) | Reste | Qui | Bloqué par |
+|---|---|---|---|---|
+| S0 | Tout (spikes, squelette, vidéos de test) | — | — | — |
+| S1 | Tout, front React compris (#148) : S1 close le 2026-12-22 | — | — | — |
+| S2 | Buffer, envoi, paliers, tests de panne, coupure de 2 min sans perte (#80, #95, #96, #103, #104) ; export SRT et WebVTT par l'API (#98) | — | — | — |
+| S3 | Workers, mode Cloud-only, politique adaptative, déport, bascule 360p/480p, retranscription au Cloud ; #58 tranché, option A (#135) | Confirmer #58 (mémoire du Cloud) sur une vraie VM de 2 vCPU et 4 Go | A, au premier déploiement réel | Choix des machines (S6) |
+| S4 | Métriques (#131, #133, #145), Prometheus et exporteurs (#146, #198), eBPF (#150, #202), Loki (#151), chrony (#155), énergie (#157) | **S4-5 : tableaux de bord Grafana** de la démo (aucun dans le dépôt) ; journaux (Fluent Bit, Loki) sur les VM | A (en cours) | — |
+| S5 | mTLS et révocation (#167, #182), durcissement du Cloud (#139), images signées (#156), Ansible et k3s (#162, #175, #196), Terraform et 3 VM en CI (#190) | c2 : essai sans Internet (chrony et ufw viennent encore d'apt) ; c3 : redéploiement chronométré ; S5-2 : droits des conteneurs de l'Edge, isolement de `tc` et de l'eBPF, SSH par clé ; S5-5 : README de redéploiement testé par quelqu'un qui n'a pas écrit le code | A (c2, c3) ; S5-2 : A ou C (proposé) ; S5-5 : esmirida | S5-5 attend c3 |
+| S6 | Protocole (#168, #174, #189), analyse et script d'essai (#192, #194, #200) | Empreintes des vidéos (#204, ouverte) ; confirmations sur VM (k3s de D6, #58) ; **campagnes** priorité 1 puis 1bis ; SLO figés après le nominal (règle écrite) ; **banc du chiffrement du disque de l'Edge (D9), pas commencé** : règle à écrire avant de mesurer ; S6-4 : WER selon la taille du modèle et effet du VAD sur l'énergie, pas commencé ; analyse, puis décisions tranchées par la mesure (D5, D7, D9, D11) | Campagnes : B (script), esmirida (cahier d'essais) ; chiffrement : D (règle) et B (script) (proposé) ; S6-4 : B (proposé) ; analyse : D (proposé) | **Décisions de Luciano** : où tourner les essais (machines du professeur, KVM sur un poste, VM payantes), processeur réel des VM pour l'énergie ; copier cam1 et cam2 sur la machine qui lance Ansible |
+| S7 | — | Rapport (S7-1), répétition de la démo (S7-2, après c3 et Grafana), vidéo (S7-3), relectures (R-1) ; #48 (blocs à deux langues) seulement s'il reste du temps, sinon dans les perspectives | Luciano, D (architecture, menace, protocole), esmirida | Résultats de S6 |
+
+Issues déjà livrées mais encore ouvertes, à fermer avec l'accord de Luciano : #19 (S2-5 : API par #98, boutons SRT et WebVTT dans le front), #20 (S3-1), #23 (S3-4, retard affiché et rafraîchi par le front React, qui remplace htmx), #24 (S4-1), #25 (S4-2), #34 (S6-1, après #204), #58 (après la confirmation sur VM). Ce sont des propositions : aucune n'est fermée.
+
 ## Vue d'ensemble
 
 | Sprint | Dates | Objectif | Livrable de fin de sprint |
