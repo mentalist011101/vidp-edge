@@ -238,3 +238,9 @@ def test_videos_md(tmp_path: Path) -> None:
 def test_instant_docker() -> None:
     assert instant_docker("2027-01-12T09:00:00.123456789Z") == pytest.approx(
         1799744400.123456, abs=1e-6)
+
+
+def test_couverture_observation_sans_metriques_nomme_l_observation(tmp_path):
+    # Sans machine d'observation, la raison d'invalidité doit nommer l'observation.
+    raisons = la.couverture_observation(tmp_path, 0.0)
+    assert len(raisons) == 1 and "observation" in raisons[0]

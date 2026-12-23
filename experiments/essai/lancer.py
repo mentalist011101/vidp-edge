@@ -157,7 +157,7 @@ def couverture_observation(dossier: Path, fin: float) -> list[str]:
     """Point 9 : séries des Edge qui s'arrêtent plus de 60 s avant la fin de la vidange."""
     chemin = dossier / "metriques" / "attente_octets.json"
     if not chemin.exists():
-        return ["métriques des Edge absentes"]
+        return ["données de l'observation absentes (métriques des Edge non exportées)"]
     raisons = []
     series = json.loads(chemin.read_text()).get("data", {}).get("result", [])
     vus = {s["metric"].get("node"): float(s["values"][-1][0]) for s in series if s["values"]}
