@@ -19,6 +19,9 @@ scrape_configs:
   - job_name: cadvisor
     static_configs:
       - targets: ["cadvisor:8080"]
+  - job_name: chrony   # synchronisation de l'horloge de la machine (S4-2 c)
+    static_configs:
+      - targets: ["host.docker.internal:9123"]   # chrony_exporter, réseau de l'hôte
   - job_name: ebpf   # octets par destination, retransmissions, aller-retour (S4-2 b)
     static_configs:
       - targets: ["ebpf-exporter:9435"]

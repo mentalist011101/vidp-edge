@@ -1,0 +1,18 @@
+# Règles du Prometheus d'observation (S4-2 c, D8) : incertitude due aux horloges.
+groups:
+  - name: horloges
+    rules:
+      # Erreur maximale de l'horloge d'une machine par rapport à la référence, selon chrony :
+      # écart actuel de l'horloge + dispersion accumulée + moitié du délai aller-retour jusqu'à
+      # la référence (borne donnée par la documentation de chrony pour « chronyc tracking »).
+      - record: vidp:horloge_erreur_max_secondes
+        expr: >
+          abs(chrony_tracking_system_time_seconds)
+          + chrony_tracking_root_dispersion_seconds
+          + chrony_tracking_root_delay_seconds / 2
+      # Un délai Edge → Cloud compare deux horloges : son incertitude est la somme des deux
+      # erreurs maximales (D10 : reportée avec chaque délai mesuré).
+      - record: vidp:incertitude_delai_edge_cloud_secondes
+        expr: >
+          vidp:horloge_erreur_max_secondes{node=~"edge-.*"}
+          + on() group_left() vidp:horloge_erreur_max_secondes{node="cloud"}

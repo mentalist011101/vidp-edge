@@ -152,6 +152,7 @@ services:
       - --web.enable-remote-write-receiver   # reçoit les échantillons des agents
     volumes:
       - ./observability/prometheus/observation.yml:/etc/prometheus/observation.yml:ro
+      - ./observability/prometheus/regles.yml:/etc/prometheus/regles.yml:ro
       - prometheus-donnees:/prometheus
     ports: ["9090:9090"]
 
@@ -165,6 +166,7 @@ services:
       # Échantillons gardés jusqu'à 24 h s'ils ne sont pas partis (4 h par défaut) : une coupure
       # plus longue que la rétention perdrait des métriques.
       - --storage.agent.retention.max-time=24h
+    extra_hosts: ["host.docker.internal:host-gateway"]   # exporteurs sur le réseau de l'hôte
     volumes:
       - ./observability/prometheus/agent-edge-a.yml:/etc/prometheus/agent.yml:ro
       - prometheus-agent-a:/prometheus
@@ -192,6 +194,18 @@ services:
       - /var/run:/var/run:ro
       - /sys:/sys:ro
       - /var/lib/docker/:/var/lib/docker:ro
+
+  # chrony_exporter (S4-2 c) : état de synchronisation du chronyd de l'hôte (chrony tourne sur
+  # l'hôte, pas dans un conteneur : observability/chrony/). Réseau de l'hôte pour lui parler sur
+  # 127.0.0.1:323 ; sans chronyd sur l'hôte, il répond avec chrony_up 0.
+  chrony-exporter:
+    build: { context: ., dockerfile: observability/chrony/Dockerfile }
+    profiles: [observation]
+    network_mode: host
+    command: ["--chrony.address=127.0.0.1:323", "--web.listen-address=:9123"]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
 
   # Exporteur eBPF (S4-2 b) : octets par destination, retransmissions TCP, aller-retour.
   # Conteneur dédié et privilégié (D9 : eBPF isolé). En développement, les conteneurs ont chacun
