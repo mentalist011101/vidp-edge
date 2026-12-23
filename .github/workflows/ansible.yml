@@ -16,6 +16,7 @@ on:
       - observability/prometheus/**
       - observability/loki/**
       - observability/fluent-bit/**
+      - observability/grafana/**
       - .github/workflows/ansible.yml
   push:
     branches: [main]
@@ -77,7 +78,7 @@ jobs:
       - name: Secrets (fichier jetable, hors dépôt)
         run: |
           umask 077
-          { echo "k3s_jeton: $(openssl rand -hex 24)"; echo "postgres_mot_de_passe: $(openssl rand -hex 24)"; } > "$RUNNER_TEMP/secrets.yml"
+          { echo "k3s_jeton: $(openssl rand -hex 24)"; echo "postgres_mot_de_passe: $(openssl rand -hex 24)"; echo "grafana_mot_de_passe: $(openssl rand -hex 24)"; } > "$RUNNER_TEMP/secrets.yml"
       - name: Premier passage
         run: ansible-playbook -i inventaires/ci-une-machine.yml site.yml -e "@$RUNNER_TEMP/secrets.yml"
       - name: Second passage sans changement (idempotence)
@@ -127,6 +128,18 @@ jobs:
           curl -s http://127.0.0.1:9091/api/v1/targets | python3 -m json.tool | grep -E '"(job|health|lastError|scrapeUrl)"' || true
           sudo journalctl -u vidp-prometheus-agent --no-pager | grep -v out-of-order | tail -30 || true
           exit 1
+      - name: Vérifier le tableau de la démo (Grafana de l'observation)
+        run: |
+          mdp=$(sed -n 's/^grafana_mot_de_passe: //p' "$RUNNER_TEMP/secrets.yml")
+          for i in $(seq 30); do curl -fs http://127.0.0.1:3000/api/health && break; sleep 5; done
+          curl -fs http://127.0.0.1:3000/api/dashboards/uid/vidp-demo | python3 -c "import json,sys; t=json.load(sys.stdin)['dashboard']; print(t['title']); assert t['uid'] == 'vidp-demo'"
+          for uid in prometheus loki; do
+            curl -fs -u "admin:$mdp" "http://127.0.0.1:3000/api/datasources/uid/$uid/health" || {
+              curl -s -u "admin:$mdp" "http://127.0.0.1:3000/api/plugins?type=datasource" | head -c 2000; echo
+              ls /opt/vidp/grafana-13.4.1 /opt/vidp/grafana-13.4.1/data/plugins-bundled || true
+              sudo journalctl -u vidp-grafana --no-pager | grep -iE "plugin|error" | tail -40; exit 1; }
+            echo
+          done
       - name: Vérifier les journaux (Loki de l'observation)
         working-directory: deploy/ansible
         run: |

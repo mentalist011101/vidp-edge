@@ -17,6 +17,7 @@ on:
       - observability/prometheus/**
       - observability/loki/**
       - observability/fluent-bit/**
+      - observability/grafana/**
       - .github/workflows/vm.yml
   push:
     branches: [main]
@@ -106,7 +107,7 @@ jobs:
         working-directory: deploy/ansible
         run: |
           umask 077
-          { echo "k3s_jeton: $(openssl rand -hex 24)"; echo "postgres_mot_de_passe: $(openssl rand -hex 24)"; } > "$RUNNER_TEMP/secrets.yml"
+          { echo "k3s_jeton: $(openssl rand -hex 24)"; echo "postgres_mot_de_passe: $(openssl rand -hex 24)"; echo "grafana_mot_de_passe: $(openssl rand -hex 24)"; } > "$RUNNER_TEMP/secrets.yml"
           ansible-playbook -i "$INVENTAIRE" site.yml -e "@$RUNNER_TEMP/secrets.yml"
       - name: Agent k3s sur une autre VM que le serveur
         working-directory: deploy/ansible
@@ -159,6 +160,17 @@ jobs:
           ansible observation -i "$INVENTAIRE" -m ansible.builtin.command \
             -a "curl -s http://127.0.0.1:9090/api/v1/query?query=up" || true
           exit 1
+      - name: Tableau de la démo sur le Grafana de l'observation
+        working-directory: deploy/ansible
+        run: |
+          mdp=$(sed -n 's/^grafana_mot_de_passe: //p' "$RUNNER_TEMP/secrets.yml")
+          # Grafana n'écoute que sur 127.0.0.1 de l'observation : requêtes sur place.
+          ansible observation -i "$INVENTAIRE" -m ansible.builtin.shell -a "curl -fs http://127.0.0.1:3000/api/dashboards/uid/vidp-demo | grep -q '\"uid\":\"vidp-demo\"'"
+          for uid in prometheus loki; do
+            ansible observation -i "$INVENTAIRE" -m ansible.builtin.shell -a "curl -fs -u admin:$mdp http://127.0.0.1:3000/api/datasources/uid/$uid/health" \
+              || { ansible observation -i "$INVENTAIRE" -m ansible.builtin.command -a "journalctl -u vidp-grafana --no-pager -n 40"; exit 1; }
+          done
+          if nc -z -w 5 10.77.0.30 3000; then echo "3000 joignable depuis l'hôte"; exit 1; fi
       - name: Journaux de chaque service sur le Loki de l'observation
         working-directory: deploy/ansible
         run: |

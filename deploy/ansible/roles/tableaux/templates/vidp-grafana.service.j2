@@ -1,0 +1,21 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Grafana de l'observation (VidP-Edge, S4-5)
+After=network-online.target vidp-prometheus.service vidp-loki.service
+
+[Service]
+User={{ tableaux_utilisateur }}
+WorkingDirectory={{ tableaux_opt }}
+Environment=VIDP_PROMETHEUS_URL=http://127.0.0.1:9090
+Environment=VIDP_LOKI_URL=http://127.0.0.1:3100
+ExecStart={{ tableaux_opt }}/bin/grafana server --homepath {{ tableaux_opt }} --config {{ tableaux_conf }}/grafana.ini
+Restart=always
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+# Les sources de données livrées avec Grafana écrivent dans /tmp : un /tmp privé, accessible en écriture.
+PrivateTmp=true
+ReadWritePaths={{ tableaux_donnees }}
+
+[Install]
+WantedBy=multi-user.target
