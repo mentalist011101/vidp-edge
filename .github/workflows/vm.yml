@@ -109,6 +109,7 @@ jobs:
               cloud:node cloud:chrony cloud:cadvisor cloud:cloud cloud:cloud-worker
     env:
       OBSERVATION: ${{ matrix.observation }}
+      INTERNET: ${{ matrix.internet }}
       EDGES: ${{ matrix.edges }}
     steps:
       - uses: actions/checkout@v4
@@ -171,7 +172,9 @@ jobs:
         working-directory: deploy/ansible
         run: |
           ansible all -i "$INVENTAIRE" -m ansible.builtin.wait_for_connection -a timeout=600
-          ansible all -i "$INVENTAIRE" -m ansible.builtin.command -a "cloud-init status --wait"
+          # Sans Internet, un module de cloud-init qui cherche le réseau finit en erreur : on
+          # affiche le détail, et on n'accepte que si le premier démarrage est allé à son terme.
+          ansible all -i "$INVENTAIRE" -m ansible.builtin.shell -a "cloud-init status --wait || { cloud-init status --long; grep -E 'WARNING|ERROR' /var/log/cloud-init.log | tail -n 20; [ $INTERNET = false ] && test -f /var/lib/cloud/instance/boot-finished; }"
       - name: VM sans Internet (aucune route par défaut, registre injoignable)
         if: ${{ !matrix.internet }}
         working-directory: deploy/ansible
