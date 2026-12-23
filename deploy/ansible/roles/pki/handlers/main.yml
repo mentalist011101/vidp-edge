@@ -1,0 +1,10 @@
+# Rôle pki (S5-1, #178).
+
+- name: Rappeler de versionner la base de révocation
+  delegate_to: localhost
+  run_once: true
+  become: false
+  ansible.builtin.debug:
+    msg: >-
+      Base de révocation modifiée dans {{ pki_ca_conservee }} ({{ pki_fichiers_revocation | join(', ') }}) :
+      la versionner, sinon un déploiement depuis un autre poste oublierait les révocations.

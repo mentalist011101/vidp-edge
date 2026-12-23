@@ -4,6 +4,7 @@
 #
 # 1. TLS mutuel : le Cloud présente cloud.crt ; l'Edge doit présenter un certificat signé par
 #    notre CA (ssl_verify_client on), sinon Nginx répond 400 sans rien transmettre.
+#    Un certificat révoqué (crl.pem, #178) est refusé de la même façon.
 # 2. Nœud / certificat (D9) : le nœud nommé dans l'URL (/api/v1/<ressource>/<nœud>/…) doit être
 #    le CN du certificat. edge-a ne peut pas envoyer au nom d'edge-b : 403 noeud_certificat.
 
@@ -35,6 +36,10 @@ server {
     ssl_client_certificate /etc/nginx/pki/ca.crt;
     ssl_verify_client on;
     ssl_verify_depth 1;  # notre CA signe directement les certificats des Edge
+    # Liste de révocation (#178, D9) : un Edge compromis est refusé comme un certificat invalide
+    # (400, sans rien transmettre). Lue au démarrage : après une révocation, « nginx -s reload ».
+    # Elle doit exister et ne pas être périmée, sinon Nginx refuse TOUS les Edge (pki.sh crl).
+    ssl_crl /etc/nginx/pki/crl.pem;
     ssl_session_cache shared:mtls:1m;  # reprise de session : moins d'octets WAN par reconnexion
 
     # Au-dessus du plafond de l'API (CLOUD_MAX_SEGMENT_OCTETS, 20 Mo) : c'est l'API qui refuse
