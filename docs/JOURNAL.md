@@ -87,7 +87,8 @@ Lecture : la qualité du modèle d'IA n'est notée nulle part. La note porte sur
 ### 1.8 Contraintes de travail
 - Équipe : 2 personnes aujourd'hui, peut-être 4, peut-être 1 → ne pas dimensionner le projet sur la taille de l'équipe.
 - Machine de développement : Windows, 8 Go de RAM. Conteneurs possibles (WSL2), plusieurs VM en parallèle non.
-- GitHub Codespaces : utilisable pour développer. À tester : `tc` et eBPF. Pas pour les mesures finales.
+- GitHub Codespaces : utilisable pour développer. À tester : `tc` et eBPF. Pas pour les mesures finales. **Révisé le 2026-12-23 (#207, décision de Luciano)** : la campagne de mesures de S6 se fait dans des Codespaces de 4 cœurs et 16 Go, un par membre, faute d'autres machines (D2, ligne « Machines des mesures de S6 »).
+- **Fusion des PR, exception du 2026-12-23** (autorisation de Luciano) : pour la nuit du 23 au 24 décembre 2026, jusqu'à 8 h (heure de Douala), l'agent C peut vérifier et fusionner à sa place les PR vertes, en exception à la règle de CLAUDE.md (« Luciano approuve et fusionne toutes les PR »). Règles : checks requis verts ; aucun conflit ; aucun contournement des protections de branche ; aucune PR touchant au contrat (`common/contrat.py`, `docs/INTERFACES.md`) sans décision notée dans le journal. C ne modifie pas le journal. Après 8 h, la règle de CLAUDE.md s'applique de nouveau.
 - Clés d'accès à un cloud fournies par le prof quand l'équipe est prête.
 - Vidéos de test : en français.
 - Document « point d'étape » (LaTeX/PDF, 8 pages) produit le 2026-11-19 pour le second membre du groupe.
@@ -736,3 +737,4 @@ Résolu : « vidéo 360 » = résolution 360p (et 480p). MQTT n'est pas exigé p
 - **2026-12-23 — Sprint 6 : script d'essai** (agent B) : analyse (#192), script d'essai avec pilotes Compose et k3s (#194, #200), envoi de la fin d'une vidéo (#181). Empreintes des vidéos des caméras en cours (#203). CI accélérée (#180) ; test du worker corrigé pour une base protégée par mot de passe (#186).
 - **2026-12-23 — Blocs à deux langues** (#48) : décision de Luciano, l'expérience n'est faite que si tout est fini et finalisé dans les temps, sinon elle passe dans les perspectives du rapport. État des sprints ajouté à SPRINTS.md (#205).
 - **2026-12-23 — Machines de la campagne de S6** (#207) : décision de Luciano, la campagne se fait dans GitHub Codespaces (4 cœurs, 16 Go) avec un seul Edge mesuré, le Cloud et une petite VM d'observation, en sessions de 4 à 5 h. D2 et PROTOCOLE.md (points 1, 3, 5 à 12, nouveau point 13 sur la reprise entre sessions) révisés avant toute mesure.
+- **2026-12-23 — Fusion des PR pendant la nuit** : Luciano autorise l'agent C à fusionner les PR vertes jusqu'au 24 décembre à 8 h (Douala), avec des règles (section 1.8).
