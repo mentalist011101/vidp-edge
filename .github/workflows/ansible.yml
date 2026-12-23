@@ -1,5 +1,7 @@
-# Ansible (S5-4 a) : lint, puis playbook joué pour de vrai sur la machine du job (Ubuntu 24.04,
-# root par sudo, systemd), vérification du résultat, et second passage sans changement.
+# Ansible (S5-4) : lint, puis playbook joué pour de vrai sur la machine du job (Ubuntu 24.04,
+# root par sudo, systemd) : socle, certificats, k3s et services, avec les images de la dernière
+# exécution réussie du workflow « Images » sur main. Puis vérification du résultat, envoi réel
+# Edge → Nginx (mTLS) → Cloud, et second passage sans changement.
 name: Ansible
 
 on:
@@ -7,23 +9,34 @@ on:
     branches: [main]
     paths:
       - deploy/ansible/**
+      - deploy/nginx/**
+      - deploy/pki/**
+      - camera/**
       - observability/chrony/**
       - .github/workflows/ansible.yml
   push:
     branches: [main]
     paths:
       - deploy/ansible/**
+      - deploy/nginx/**
+      - deploy/pki/**
+      - camera/**
       - observability/chrony/**
       - .github/workflows/ansible.yml
 
 permissions:
   contents: read
+  actions: read   # images.json, artefact du workflow « Images »
+
+env:
+  COSIGN_VERSION: v3.1.7   # même version que le workflow « Images »
+  COSIGN_SHA256: 51c91de4d1a42872db0067b48518175e8cb08f6c1d53c21bdc8cb1c552f53afe
 
 jobs:
   playbook:
-    name: Playbook sur une machine (chrony, pare-feu, k3s)
+    name: Playbook sur une machine (socle, k3s, services, envoi mTLS)
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     defaults:
       run:
         working-directory: deploy/ansible
@@ -38,10 +51,22 @@ jobs:
         run: ansible-lint --profile production
       - name: Syntaxe, pour chaque inventaire
         run: for i in inventaires/*.yml; do ansible-playbook -i "$i" site.yml --syntax-check; done
-      - name: Jeton du cluster (fichier jetable, hors dépôt)
+      - name: Installer cosign (empreinte vérifiée)
+        run: |
+          curl -sSfL -o cosign "https://github.com/sigstore/cosign/releases/download/${COSIGN_VERSION}/cosign-linux-amd64"
+          echo "${COSIGN_SHA256}  cosign" | sha256sum -c -
+          sudo install -m 0755 cosign /usr/local/bin/cosign && rm cosign
+      - name: images.json de la dernière exécution réussie du workflow « Images » sur main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run=$(gh run list -R "$GITHUB_REPOSITORY" --workflow images.yml --branch main --status success --limit 1 --json databaseId -q '.[0].databaseId')
+          gh run download "$run" -R "$GITHUB_REPOSITORY" --name images --dir .
+          cat images.json
+      - name: Secrets (fichier jetable, hors dépôt)
         run: |
           umask 077
-          echo "k3s_jeton: $(openssl rand -hex 24)" > "$RUNNER_TEMP/secrets.yml"
+          { echo "k3s_jeton: $(openssl rand -hex 24)"; echo "postgres_mot_de_passe: $(openssl rand -hex 24)"; } > "$RUNNER_TEMP/secrets.yml"
       - name: Premier passage
         run: ansible-playbook -i inventaires/ci-une-machine.yml site.yml -e "@$RUNNER_TEMP/secrets.yml"
       - name: Second passage sans changement (idempotence)
@@ -58,7 +83,7 @@ jobs:
           sudo ufw status verbose | tee ufw.txt
           grep -q "^Status: active" ufw.txt
           grep -q "deny (incoming)" ufw.txt
-          for p in "22/tcp" "6443/tcp" "123/udp" "8472/udp" "443/tcp"; do grep -q "^$p" ufw.txt || { echo "manque $p"; exit 1; }; done
+          for p in "22/tcp" "6443/tcp" "123/udp" "8472/udp" "443/tcp" "8443/tcp"; do grep -q "^$p" ufw.txt || { echo "manque $p"; exit 1; }; done
       - name: Vérifier k3s
         run: |
           sudo k3s kubectl get nodes -o wide
@@ -70,3 +95,25 @@ jobs:
           # Composants désactivés (Nginx sert le trafic, Prometheus les métriques).
           if sudo k3s kubectl -n kube-system get deploy traefik metrics-server 2>/dev/null; then exit 1; fi
           sudo k3s kubectl get pods -A
+      - name: Vérifier les services
+        run: |
+          sudo k3s kubectl -n vidp get pods -o wide
+          # Certificats posés par le rôle pki : CA, Cloud et Edge (la machine porte les deux rôles).
+          sudo ls -l /etc/vidp/pki
+          # Sans certificat client, Nginx refuse (400) avant de transmettre quoi que ce soit.
+          code=$(curl -sk -o /dev/null -w '%{http_code}' -X PUT https://127.0.0.1:8443/api/v1/videos/vidp-ci/essai)
+          echo "sans certificat : $code"; test "$code" = 400
+      - name: Envoi réel Edge → Nginx (mTLS) → Cloud
+        run: |
+          # La caméra diffuse une mire ; l'Edge découpe des segments de 6 s et les envoie.
+          for i in $(seq 60); do
+            reponse=$(sudo k3s kubectl -n vidp exec deploy/cloud -- python -c "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:8000/api/v1/videos', timeout=5).read().decode())" || true)
+            if echo "$reponse" | python3 -c "import json,sys; v=json.load(sys.stdin); sys.exit(0 if any(x['site'] == 'vidp-ci' and (x['duree_s'] or 0) > 0 for x in v) else 1)" 2>/dev/null; then
+              echo "$reponse"; exit 0
+            fi
+            sleep 10
+          done
+          echo "aucune vidéo de vidp-ci reçue par le Cloud en 10 min"
+          sudo k3s kubectl -n vidp logs deploy/vidp-ci -c edge --tail=50 || true
+          sudo k3s kubectl -n vidp logs deploy/nginx-mtls --tail=50 || true
+          exit 1

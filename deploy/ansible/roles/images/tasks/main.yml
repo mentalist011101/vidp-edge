@@ -1,0 +1,24 @@
+# Images de nos services (S5-4 b, D9) : sur le poste de contrôle, chaque image d'images.json
+# doit être désignée par son empreinte et signée par le workflow « Images » sur main. Une seule
+# image refusée arrête le déploiement, avant toute modification des machines.
+---
+- name: Lire images.json
+  ansible.builtin.set_fact:
+    images_vidp: "{{ (lookup('ansible.builtin.file', images_manifeste) | from_json).images }}"
+
+- name: Images attendues présentes
+  ansible.builtin.assert:
+    that: ["item in images_vidp", "'@sha256:' in images_vidp[item]"]
+    fail_msg: "{{ item }} manque dans {{ images_manifeste }}, ou n'y est pas désignée par son empreinte."
+    quiet: true
+  loop: [edge, cloud, cloud-worker]
+
+- name: Vérifier que cosign est présent sur le poste de contrôle
+  ansible.builtin.command: cosign version
+  changed_when: false
+
+- name: Vérifier la signature de chaque image (cosign)
+  ansible.builtin.command:
+    argv: ["{{ playbook_dir }}/../images/verifier_image.sh", "{{ images_vidp[item] }}"]
+  loop: [edge, cloud, cloud-worker]
+  changed_when: false

@@ -1,0 +1,15 @@
+---
+# Espace de noms Kubernetes de l'application.
+services_espace: vidp
+# Fichiers des secrets sur les machines, montés en lecture seule dans les conteneurs (D9).
+services_secrets: /etc/vidp/secrets
+# Fichier unique des manifestes, appliqué par k3s dès qu'il change (manifestes « auto-deploy »).
+services_manifeste: /var/lib/rancher/k3s/server/manifests/vidp.yaml
+# Vidéos de la caméra simulée sur chaque Edge. Sans vidéo, la caméra diffuse une mire.
+services_videos: /var/lib/vidp/camera/videos
+# Dossier du poste de contrôle dont les vidéos (cam1.mp4, cam2.mp4…) sont copiées sur les Edge.
+services_videos_controle: "{{ playbook_dir }}/../../camera/videos"
+# Adresse du Cloud pour les Edge : nom présent dans le certificat du Cloud (rôle pki).
+services_cloud_url: https://cloud:8443
+services_utilisateur: 10001   # utilisateur des images edge et cloud (Dockerfile)
+services_utilisateur_postgres: 70   # utilisateur postgres de l'image alpine

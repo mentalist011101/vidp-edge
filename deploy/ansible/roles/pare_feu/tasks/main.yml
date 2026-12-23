@@ -27,6 +27,19 @@
   loop_control:
     label: "{{ item.0.port }}/{{ item.0.proto }} depuis {{ item.1 }}"
 
+- name: Ports ouverts aux seuls Edge
+  community.general.ufw:
+    rule: allow
+    src: "{{ item.1 }}"
+    port: "{{ item.0.port }}"
+    proto: "{{ item.0.proto }}"
+    comment: "vidp edge {{ item.0.port }}/{{ item.0.proto }}"
+  loop: >-
+    {{ pare_feu_roles | select('in', pare_feu_depuis_edge) | map('extract', pare_feu_depuis_edge)
+       | flatten | product(pare_feu_edges) | list }}
+  loop_control:
+    label: "{{ item.0.port }}/{{ item.0.proto }} depuis {{ item.1 }}"
+
 - name: Réseaux des pods et des services de k3s (documentation de k3s pour ufw)
   community.general.ufw:
     rule: allow

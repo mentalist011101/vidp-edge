@@ -20,3 +20,16 @@ k3s_desactives: [traefik, servicelb, metrics-server]
 
 # Dossier du poste de contrôle où les artefacts sont téléchargés une fois, puis copiés.
 cache_controle: "{{ playbook_dir }}/.cache"
+
+# Images de nos services (S5-4 b) : images.json du workflow « Images » sur main (artefact
+# « images »), chaque image désignée par son empreinte. Vérifiées par cosign avant tout
+# déploiement (deploy/images/verifier_image.sh, D9).
+images_manifeste: "{{ playbook_dir }}/images.json"
+# Images tierces, désignées par leur empreinte (D9). Registre public d'AWS : mêmes images
+# officielles que Docker Hub, sans limite de téléchargement anonyme.
+images_tierces:
+  postgres: public.ecr.aws/docker/library/postgres:17.12-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
+  nginx: public.ecr.aws/nginx/nginx-unprivileged:1.29.5-alpine@sha256:42a7d7f2ee23e9f5a1dcdf3647ba5c585bbd18f79e79cd817e70e8cd61c55779
+  camera: bluenviron/mediamtx:1.22.1-ffmpeg@sha256:60dfca38d79bdf40b608011396ef4f0ed8435c8d5419d99776dee0d0964d180e
+# Mot de passe de PostgreSQL : secret, dans le fichier chiffré par Ansible Vault (D9).
+# postgres_mot_de_passe: …
