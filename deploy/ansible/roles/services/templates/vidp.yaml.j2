@@ -52,7 +52,7 @@ kind: Namespace
 metadata: {name: {{ services_espace }}}
 ---
 # Agents Prometheus des nœuds (S5-4 c, D8, rôle metriques) : lecture seule des pods de VidP et des
-# métriques des kubelets (cAdvisor). Jeton lu par Ansible et posé dans /etc/vidp/secrets.
+# métriques des kubelets (cAdvisor). Jeton lu par Ansible et posé dans /etc/vidp/prometheus.
 apiVersion: v1
 kind: ServiceAccount
 metadata: {name: prometheus-agent, namespace: {{ services_espace }}}

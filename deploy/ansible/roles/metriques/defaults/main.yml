@@ -19,7 +19,7 @@ metriques_utilisateur: vidp-mesure
 metriques_opt: /opt/vidp
 metriques_conf: /etc/vidp/prometheus
 metriques_donnees: /var/lib/vidp
-metriques_jeton: /etc/vidp/secrets/prometheus-jeton
+metriques_jeton: /etc/vidp/prometheus/jeton   # lisible par vidp-mesure seul (0600)
 # Ports locaux (127.0.0.1) : seul le Prometheus de la machine les lit.
 metriques_port_node: 9100
 metriques_port_chrony: 9123
