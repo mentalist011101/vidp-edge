@@ -5,6 +5,7 @@
   hosts: localhost
   connection: local
   gather_facts: false
+  become: false   # poste de contrôle : cosign est dans le PATH de l'utilisateur
   roles:
     - images
 
