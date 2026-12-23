@@ -1,0 +1,69 @@
+# {{ ansible_managed }}
+# Agent Prometheus du nœud {{ inventory_hostname }} (S5-4 c, D8) : mêmes jobs qu'en
+# développement (observability/prometheus/agent-edge-a.yml), découverts sur ce nœud seulement.
+global:
+  scrape_interval: 15s
+  external_labels:
+    node: {{ inventory_hostname | to_json }}   # tout ce qui vient de cet agent porte le nom du nœud
+
+scrape_configs:
+  - job_name: node
+    static_configs:
+      - targets: ["127.0.0.1:{{ metriques_port_node }}"]
+  - job_name: chrony   # synchronisation de l'horloge de la machine (S4-2 c)
+    static_configs:
+      - targets: ["127.0.0.1:{{ metriques_port_chrony }}"]
+  - job_name: cadvisor   # conteneurs du nœud, par le cAdvisor intégré au kubelet
+    scheme: https
+    metrics_path: /metrics/cadvisor
+    authorization:
+      credentials_file: {{ metriques_jeton }}
+    tls_config:
+      insecure_skip_verify: true   # certificat auto-signé du kubelet, joint en local seulement
+    static_configs:
+      - targets: ["127.0.0.1:10250"]
+  # Applications (edge, cloud, cloud-worker) des pods de ce nœud : job = nom du conteneur, comme
+  # en développement. Port 8000, /metrics, joint par l'adresse du pod.
+  - job_name: vidp
+    kubernetes_sd_configs:
+      - role: pod
+        api_server: https://{{ hostvars[groups['cloud'][0]].adresse_privee }}:6443
+        authorization:
+          credentials_file: {{ metriques_jeton }}
+        tls_config:
+          ca_file: /var/lib/rancher/k3s/agent/server-ca.crt
+        namespaces:
+          names: [{{ metriques_espace }}]
+        selectors:
+          - role: pod
+            field: spec.nodeName={{ inventory_hostname }}
+    relabel_configs:
+      - source_labels: [__meta_kubernetes_pod_container_name]
+        regex: edge|cloud|cloud-worker
+        action: keep
+      - source_labels: [__meta_kubernetes_pod_container_init]
+        regex: "true"
+        action: drop
+      - source_labels: [__meta_kubernetes_pod_ip]
+        target_label: __address__
+        replacement: "$1:8000"
+      - source_labels: [__meta_kubernetes_pod_container_name]
+        target_label: job
+      - source_labels: [__meta_kubernetes_pod_name]
+        target_label: pod
+{% if 'edge' in group_names %}
+  - job_name: ebpf   # octets par destination, retransmissions, aller-retour (S4-2 b)
+    static_configs:
+      - targets: ["127.0.0.1:{{ metriques_port_ebpf }}"]
+{% endif %}
+
+remote_write:
+  - url: http://{{ hostvars[groups['observation'][0]].adresse_privee }}:9090/api/v1/write
+    # Débit d'envoi limité (D8), mêmes valeurs qu'en développement : au retour du lien, le
+    # rattrapage des métriques ne doit pas prendre tout le WAN bridé.
+    queue_config:
+      max_shards: 1
+      max_samples_per_send: 500
+      batch_send_deadline: 5s
+      min_backoff: 1s
+      max_backoff: 30s

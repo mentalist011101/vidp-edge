@@ -1,0 +1,96 @@
+# Métriques des machines (S5-4 c, D8) : exporteurs sur toutes les machines, Prometheus serveur
+# sur l'observation. L'agent des nœuds k3s est dans agent.yml : il lui faut le cluster.
+---
+- name: Archives sur le poste de contrôle
+  ansible.builtin.import_tasks: telecharger.yml
+  delegate_to: localhost
+  run_once: true
+  vars:
+    ansible_become: false
+
+- name: Utilisateur système des outils de mesure
+  ansible.builtin.user:
+    name: "{{ metriques_utilisateur }}"
+    system: true
+    shell: /usr/sbin/nologin
+    create_home: false
+
+- name: Dossiers
+  ansible.builtin.file:
+    path: "{{ item.chemin }}"
+    state: directory
+    owner: "{{ item.proprietaire | default('root') }}"
+    mode: "{{ item.mode | default('0755') }}"
+  loop:
+    - {chemin: "{{ metriques_opt }}"}
+    - {chemin: "{{ metriques_conf }}"}
+    - {chemin: "{{ metriques_donnees }}"}
+  loop_control:
+    label: "{{ item.chemin }}"
+
+- name: Exporteurs
+  ansible.builtin.include_tasks: installer.yml
+  loop:
+    - {outil: node_exporter, redemarrer: Redémarrer node_exporter}
+    - {outil: chrony_exporter, redemarrer: Redémarrer chrony_exporter}
+  loop_control:
+    label: "{{ item.outil }}"
+  vars:
+    outil: "{{ item.outil }}"
+    redemarrer: "{{ item.redemarrer }}"
+
+- name: Prometheus (serveur sur l'observation, agent sur les nœuds k3s)
+  ansible.builtin.include_tasks: installer.yml
+  vars:
+    outil: prometheus
+    redemarrer: "{{ ['Redémarrer Prometheus'] if 'observation' in group_names else [] }}"
+
+- name: Services des exporteurs
+  ansible.builtin.template:
+    src: "{{ item }}.service.j2"
+    dest: "/etc/systemd/system/{{ item }}.service"
+    mode: "0644"
+  loop: [vidp-node-exporter, vidp-chrony-exporter]
+  notify: Recharger systemd
+
+- name: Prometheus de l'observation
+  when: "'observation' in group_names"
+  block:
+    - name: Données de Prometheus
+      ansible.builtin.file:
+        path: "{{ metriques_donnees }}/prometheus"
+        state: directory
+        owner: "{{ metriques_utilisateur }}"
+        mode: "0750"
+
+    - name: Configuration et règles
+      ansible.builtin.template:
+        src: observation.yml.j2
+        dest: "{{ metriques_conf }}/observation.yml"
+        mode: "0644"
+      notify: Redémarrer Prometheus
+
+    - name: Règles (observability/prometheus/regles.yml)
+      ansible.builtin.copy:
+        src: "{{ metriques_fichiers }}/regles.yml"
+        dest: "{{ metriques_conf }}/regles.yml"
+        mode: "0644"
+      notify: Redémarrer Prometheus
+
+    - name: Service Prometheus
+      ansible.builtin.template:
+        src: vidp-prometheus.service.j2
+        dest: /etc/systemd/system/vidp-prometheus.service
+        mode: "0644"
+      notify: Recharger systemd
+
+- name: Appliquer les services modifiés
+  ansible.builtin.meta: flush_handlers
+
+- name: Services démarrés au démarrage de la machine
+  ansible.builtin.service:
+    name: "{{ item }}"
+    state: started
+    enabled: true
+  loop: "{{ ['vidp-node-exporter', 'vidp-chrony-exporter']
+            + (['vidp-prometheus'] if 'observation' in group_names else []) }}"

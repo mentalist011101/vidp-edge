@@ -11,7 +11,7 @@
     that: ["item in images_vidp", "'@sha256:' in images_vidp[item]"]
     fail_msg: "{{ item }} manque dans {{ images_manifeste }}, ou n'y est pas désignée par son empreinte."
     quiet: true
-  loop: [edge, cloud, cloud-worker]
+  loop: [edge, cloud, cloud-worker, exporteur-ebpf]
 
 - name: Vérifier que cosign est présent sur le poste de contrôle
   ansible.builtin.command: cosign version
@@ -20,5 +20,5 @@
 - name: Vérifier la signature de chaque image (cosign)
   ansible.builtin.command:
     argv: ["{{ playbook_dir }}/../images/verifier_image.sh", "{{ images_vidp[item] }}"]
-  loop: [edge, cloud, cloud-worker]
+  loop: [edge, cloud, cloud-worker, exporteur-ebpf]
   changed_when: false

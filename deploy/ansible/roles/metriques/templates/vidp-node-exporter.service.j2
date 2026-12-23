@@ -1,0 +1,15 @@
+# {{ ansible_managed }}
+[Unit]
+Description=node_exporter (VidP-Edge, D8)
+After=network-online.target
+
+[Service]
+User={{ metriques_utilisateur }}
+ExecStart=/usr/local/bin/node_exporter --web.listen-address=127.0.0.1:{{ metriques_port_node }}
+Restart=always
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=read-only
+
+[Install]
+WantedBy=multi-user.target

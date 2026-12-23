@@ -50,6 +50,47 @@ spec:
 apiVersion: v1
 kind: Namespace
 metadata: {name: {{ services_espace }}}
+---
+# Agents Prometheus des nœuds (S5-4 c, D8, rôle metriques) : lecture seule des pods de VidP et des
+# métriques des kubelets (cAdvisor). Jeton lu par Ansible et posé dans /etc/vidp/secrets.
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: prometheus-agent, namespace: {{ services_espace }}}
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: Secret
+type: kubernetes.io/service-account-token
+metadata:
+  name: prometheus-agent
+  namespace: {{ services_espace }}
+  annotations: {kubernetes.io/service-account.name: prometheus-agent}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: prometheus-agent, namespace: {{ services_espace }}}
+rules:
+  - {apiGroups: [""], resources: [pods], verbs: [get, list, watch]}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: prometheus-agent, namespace: {{ services_espace }}}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: prometheus-agent}
+subjects:
+  - {kind: ServiceAccount, name: prometheus-agent, namespace: {{ services_espace }}}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata: {name: vidp-prometheus-agent}
+rules:
+  - {apiGroups: [""], resources: [nodes/metrics], verbs: [get]}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata: {name: vidp-prometheus-agent}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: vidp-prometheus-agent}
+subjects:
+  - {kind: ServiceAccount, name: prometheus-agent, namespace: {{ services_espace }}}
 {{ volume_local('postgres-donnees', '10Gi') }}
 {{ volume_local('cloud-media', '20Gi') }}
 {{ volume_local('cloud-travail', '10Gi') }}
@@ -291,4 +332,43 @@ spec:
         - {name: videos, hostPath: {path: {{ services_videos }}, type: Directory}}
         - {name: tmp, emptyDir: {}}
         - {name: tmp-camera, emptyDir: {}}
+---
+# Exporteur eBPF de {{ edge }} (S4-2 b, D8) : octets par destination, retransmissions TCP,
+# aller-retour. Privilégié et seul de son espace (D9 : eBPF isolé), sur le réseau de l'hôte pour
+# voir la carte de la machine ; l'agent Prometheus du nœud le lit sur 127.0.0.1 (pare-feu fermé).
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: {{ (edge ~ '-ebpf') | to_json }}, namespace: {{ services_espace }}}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: ebpf, noeud: {{ edge }}}}
+  template:
+    metadata:
+      labels: {app: ebpf, noeud: {{ edge }}}
+    spec:
+      nodeSelector: {kubernetes.io/hostname: {{ edge }}}
+      tolerations:
+        - {key: node.kubernetes.io/unreachable, operator: Exists, effect: NoExecute}
+        - {key: node.kubernetes.io/not-ready, operator: Exists, effect: NoExecute}
+      hostNetwork: true
+      dnsPolicy: ClusterFirstWithHostNet
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      containers:
+        - name: ebpf
+          image: {{ images_vidp['exporteur-ebpf'] }}
+          securityContext: {privileged: true}
+          env:
+            - {name: EBPF_INTERFACES, value: {{ hostvars[edge].ebpf_interfaces | default(hostvars[edge].ansible_default_ipv4.interface) | to_json }}}
+            - {name: EBPF_PORT, value: {{ metriques_port_ebpf | string | to_json }}}
+            # Adresses → noms de nœuds : machines de l'inventaire (sans DNS sur les VM).
+            - name: EBPF_NOEUDS
+              value: {{ groups['all'] | map('extract', hostvars) | map(attribute='inventory_hostname') | zip(groups['all'] | map('extract', hostvars, 'adresse_privee')) | map('join', '=') | join(',') | to_json }}
+          volumeMounts:
+            - {name: tracing, mountPath: /sys/kernel/tracing, readOnly: true}
+            - {name: btf, mountPath: /sys/kernel/btf, readOnly: true}
+      volumes:
+        - {name: tracing, hostPath: {path: /sys/kernel/tracing, type: Directory}}
+        - {name: btf, hostPath: {path: /sys/kernel/btf, type: Directory}}
 {% endfor %}

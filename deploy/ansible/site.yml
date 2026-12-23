@@ -18,6 +18,7 @@
     - commun
     - chrony
     - pare_feu
+    - metriques   # exporteurs ; Prometheus serveur sur l'observation
 
 - name: Certificats du mTLS (S5-1)
   hosts: all
@@ -50,5 +51,23 @@
 
 - name: Services de l'application sur k3s
   hosts: cloud:edge
+  pre_tasks:
+    # Adresses de toutes les machines (eBPF, agents) même quand le socle n'est pas rejoué.
+    - name: Faits des autres machines  # noqa: run-once[task] (stratégie linéaire)
+      ansible.builtin.setup:
+        gather_subset: [network]
+      delegate_to: "{{ item }}"
+      delegate_facts: true
+      run_once: true
+      loop: "{{ groups['all'] | difference(ansible_play_hosts) }}"
+      when: hostvars[item].ansible_default_ipv4 is not defined
   roles:
     - services
+
+- name: Agents Prometheus des nœuds k3s
+  hosts: cloud:edge
+  tasks:
+    - name: Agent
+      ansible.builtin.include_role:
+        name: metriques
+        tasks_from: agent.yml
