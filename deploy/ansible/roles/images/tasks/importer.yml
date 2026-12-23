@@ -50,7 +50,7 @@
       - --override-arch=amd64
       - copy
       - --quiet
-      - "docker://{{ item }}"
+      - "docker://{{ item.value.manifeste }}"
       - "docker-archive:{{ cache_controle }}/images/{{ item.key | regex_replace('^.*@sha256:', '') }}.tar:{{ item.value.fichier }}"
     creates: "{{ cache_controle }}/images/{{ item.key | regex_replace('^.*@sha256:', '') }}.tar"
   loop: "{{ ansible_play_hosts | map('extract', hostvars, 'images_noms') | map('dict2items') | flatten | unique }}"
