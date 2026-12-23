@@ -88,6 +88,7 @@ resource "libvirt_domain" "vm" {
   }
 
   # Épinglage des VM mesurées sur un cœur physique chacune (T3, epinglage.py), s'il est demandé.
+  # La transformation XSLT passe par xsltproc (installé par preparer_hote.sh).
   dynamic "xml" {
     for_each = lookup(var.epinglage, each.key, "") == "" ? [] : [var.epinglage[each.key]]
     content {

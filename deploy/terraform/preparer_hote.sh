@@ -32,7 +32,7 @@ sudo chmod 666 /dev/kvm
 
 sudo apt-get update -q
 sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends \
-  libvirt-daemon-system qemu-system-x86 qemu-utils genisoimage dnsmasq-base netcat-openbsd \
+  libvirt-daemon-system qemu-system-x86 qemu-utils genisoimage dnsmasq-base netcat-openbsd xsltproc \
   unzip curl ca-certificates
 
 # Disques hors des dossiers que connaît AppArmor : pas de profil par VM.
