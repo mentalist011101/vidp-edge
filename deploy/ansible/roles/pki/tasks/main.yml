@@ -46,6 +46,46 @@
           {{ pki_travail }}/ca.crt dans {{ pki_ca_conservee }}/, et versionner ces deux fichiers.
 
 
+    - name: Dossier de la CA conservée
+      ansible.builtin.file:
+        path: "{{ pki_ca_conservee }}"
+        state: directory
+        mode: "0755"
+
+    - name: Chercher la liste de révocation conservée
+      ansible.builtin.stat:
+        path: "{{ pki_ca_conservee }}/index.txt"
+      register: pki_revocation_conservee
+
+    - name: Reprendre la base de révocation conservée (publique)
+      when: pki_revocation_conservee.stat.exists
+      ansible.builtin.copy:
+        src: "{{ pki_ca_conservee }}/{{ item }}"
+        dest: "{{ pki_travail }}/{{ item }}"
+        mode: "0644"
+      loop: "{{ pki_fichiers_revocation }}"
+
+    - name: Révoquer les certificats demandés (nœud et série)
+      ansible.builtin.command:
+        argv: ["{{ pki_script }}", revoquer, "{{ pki_travail }}", "{{ item.key }}", "{{ item.value }}"]
+      loop: "{{ pki_revoquer | dict2items }}"
+      register: pki_revoque
+      changed_when: "'révoqué (' in pki_revoque.stdout"
+
+    - name: Liste de révocation à jour (refaite si périmée ou en retard)
+      ansible.builtin.command:
+        argv: ["{{ pki_script }}", crl, "{{ pki_travail }}"]
+      register: pki_crl
+      changed_when: "'refaite' in pki_crl.stdout"
+
+    - name: Conserver la base de révocation (à versionner)
+      ansible.builtin.copy:
+        src: "{{ pki_travail }}/{{ item }}"
+        dest: "{{ pki_ca_conservee }}/{{ item }}"
+        mode: "0644"
+      loop: "{{ pki_fichiers_revocation }}"
+      notify: Rappeler de versionner la base de révocation
+
     - name: Certificat du Cloud (SAN)
       ansible.builtin.command:
         argv: "{{ [pki_script, 'serveur', pki_travail, 'cloud'] + pki_cloud_san }}"
@@ -59,10 +99,11 @@
       register: pki_edge
       changed_when: "'créé' in pki_edge.stdout"
 
-    - name: Vérifier que chaque certificat est signé par cette CA
+    - name: Vérifier que chaque certificat est signé par cette CA et non révoqué
       # Un dossier de travail resté d'une autre CA donnerait des certificats que Nginx refuse.
       ansible.builtin.command:
-        argv: "{{ ['openssl', 'verify', '-CAfile', pki_travail ~ '/ca.crt']
+        argv: "{{ ['openssl', 'verify', '-CAfile', pki_travail ~ '/ca.crt', '-crl_check',
+                   '-CRLfile', pki_travail ~ '/crl.pem']
                   + (['cloud'] + groups[pki_groupe_edge] | default([]))
                   | map('regex_replace', '^(.*)$', pki_travail ~ '/\\1.crt') | list }}"
       changed_when: false
@@ -92,3 +133,14 @@
   loop: "{{ [['ca', 'crt']] + pki_noms | product(['crt', 'key']) | list }}"
   loop_control:
     label: "{{ item | join('.') }}"
+
+- name: Copier la liste de révocation sur le Cloud (lue par Nginx)
+  # Nginx la lit au démarrage : le rôle services met son empreinte dans le pod de Nginx, que
+  # k3s redémarre quand elle change (#178).
+  when: inventory_hostname in (groups[pki_groupe_cloud] | default([]))
+  ansible.builtin.copy:
+    src: "{{ pki_travail }}/crl.pem"
+    dest: "{{ pki_destination }}/crl.pem"
+    owner: "{{ pki_uid }}"
+    group: "{{ pki_gid }}"
+    mode: "0644"

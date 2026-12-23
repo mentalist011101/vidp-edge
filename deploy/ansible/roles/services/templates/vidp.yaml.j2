@@ -176,7 +176,12 @@ spec:
   strategy: {type: Recreate}   # réseau de l'hôte : un seul processus sur le port 8443
   selector: {matchLabels: {app: nginx-mtls}}
   template:
-    metadata: {labels: {app: nginx-mtls}}
+    metadata:
+      labels: {app: nginx-mtls}
+      # Nginx ne lit la liste de révocation qu'au démarrage (#178) : son empreinte dans le
+      # gabarit du pod fait redémarrer Nginx quand elle change, donc après une révocation.
+      annotations:
+        vidp/crl-sha256: {{ lookup('ansible.builtin.file', services_pki_travail ~ '/crl.pem') | hash('sha256') | to_json }}
     spec:
       nodeSelector: {vidp/cloud: "true"}
       # Réseau de l'hôte : les Edge arrivent par l'adresse du nœud Cloud (D6), et le pare-feu
@@ -229,7 +234,11 @@ spec:
   strategy: {type: Recreate}   # un seul processus sur le buffer (D4)
   selector: {matchLabels: {app: edge, noeud: {{ edge }}}}
   template:
-    metadata: {labels: {app: edge, noeud: {{ edge }}}}
+    metadata:
+      labels: {app: edge, noeud: {{ edge }}}
+      # Certificat neuf (après une révocation, #178) : le pod redémarre et le charge.
+      annotations:
+        vidp/certificat-sha256: {{ lookup('ansible.builtin.file', services_pki_travail ~ '/' ~ edge ~ '.crt') | hash('sha256') | to_json }}
     spec:
       nodeSelector: {kubernetes.io/hostname: {{ edge }}}
       # Banc S2-6 : sans ces tolérances, une coupure du WAN de plus de 5 min fait évincer le

@@ -91,3 +91,16 @@ def test_manifestes_edge_tolerent_la_coupure() -> None:
     assert "tolerationSeconds" not in gabarit  # sans délai : jamais évincé (banc S2-6)
     assert "hostNetwork: true" in gabarit  # Nginx : le pare-feu filtre le port 8443
     assert "image: {{ images_vidp[" in gabarit and ":latest" not in gabarit
+
+
+def test_revocation_redemarre_nginx_et_l_edge() -> None:
+    """#178 : Nginx ne relit crl.pem qu'au démarrage ; l'Edge charge son certificat au démarrage.
+    L'empreinte de chacun dans le gabarit du pod fait redémarrer le pod quand le fichier change."""
+    gabarit = (ANSIBLE / "roles" / "services" / "templates" / "vidp.yaml.j2").read_text()
+    lire = "{{ lookup('ansible.builtin.file', services_pki_travail ~ "
+    assert f"vidp/crl-sha256: {lire}'/crl.pem')" in gabarit
+    assert f"vidp/certificat-sha256: {lire}'/' ~ edge ~ '.crt')" in gabarit
+    roles = ANSIBLE / "roles"
+    services = yaml.safe_load((roles / "services" / "defaults" / "main.yml").read_text())
+    pki = yaml.safe_load((roles / "pki" / "defaults" / "main.yml").read_text())
+    assert services["services_pki_travail"] == pki["pki_travail"]
