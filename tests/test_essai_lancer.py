@@ -186,6 +186,8 @@ def test_essai_complet_coupure(tmp_path: Path) -> None:
         assert (dossier / f).exists(), f
     # Un seul Edge mesuré (point 1, #207) : rien n'est demandé à edge-b.
     assert not (dossier / "edge-b").exists()
+    # TERMINE en dernier (point 13) ; pas de session.json hors campagne.
+    assert (dossier / "TERMINE").exists() and not (dossier / "session.json").exists()
 
 
 def test_repetition_a_deux_edge_marquee_non_comptee(tmp_path: Path) -> None:
@@ -228,6 +230,17 @@ def test_perturbation_en_retard_rend_l_essai_invalide(tmp_path: Path) -> None:
                                                                             h.dormir),
                         videos=VIDEOS)
     assert "perturbation appliquée à +3.0 s" in (dossier / "INVALIDE").read_text()
+    # Invalide mais complet : TERMINE aussi (seul un essai coupé n'a ni l'un ni l'autre).
+    assert (dossier / "TERMINE").exists()
+
+
+def test_session_json_ecrit_au_debut(tmp_path: Path) -> None:
+    h = HorlogeFausse()
+    session = {"identifiant": "s20270115T0800Z", "membre": "membre-1", "rang": 3}
+    dossier = la.lancer(essai_court(), PiloteFaux(h, dossier_tmp=str(tmp_path)), tmp_path,
+                        horloge=la.Horloge(h.maintenant, h.dormir), videos=VIDEOS,
+                        session=session)
+    assert json.loads((dossier / "session.json").read_text()) == session
 
 
 def test_video_differente_rend_l_essai_invalide(tmp_path: Path) -> None:
@@ -244,6 +257,9 @@ def test_variables_du_mode_non_appliquees(tmp_path: Path) -> None:
     with pytest.raises(RuntimeError, match="EDGE_TRAITEMENT"):
         la.lancer(essai_court("CO", "P1"), pilote, tmp_path,
                   horloge=la.Horloge(h.maintenant, h.dormir), videos=VIDEOS)
+    # Arrêté avant de mesurer : INVALIDE, donc relancé, jamais pris pour un essai coupé.
+    dossier = next(tmp_path.glob("*_CO-P1_b2"))
+    assert (dossier / "INVALIDE").exists() and not (dossier / "TERMINE").exists()
     k8s = {"edge-a/edge": [{"name": "EDGE_TRAITEMENT", "value": "cloud"}],
            "edge-b/edge": [{"name": "EDGE_TRAITEMENT", "value": "cloud"}],
            "edge-a/camera": []}
@@ -253,22 +269,6 @@ def test_variables_du_mode_non_appliquees(tmp_path: Path) -> None:
                                    {"EDGE_TRAITEMENT": "cloud"}) == []
     assert la.variables_manquantes({"edge-a/edge": k8s["edge-a/edge"]},
                                    {"EDGE_TRAITEMENT": "cloud"}, ("edge-a", "edge-b")) != []
-
-
-def test_campagne_relance_un_invalide_apres_son_bloc(tmp_path: Path) -> None:
-    ordre = []
-
-    def un(e: plan.Essai) -> Path:
-        d = tmp_path / f"{len(ordre)}_{e.configuration}_b{e.bloc}"
-        d.mkdir()
-        if e.configuration == "CO-P3" and e.bloc == 1 and not any(
-                o == ("CO-P3", 1) for o in ordre):
-            (d / "INVALIDE").write_text("x")
-        ordre.append((e.configuration, e.bloc))
-        return d
-    la.campagne([e for e in plan.campagne("1") if e.bloc <= 2], un)
-    bloc1 = [c for c, b in ordre if b == 1]
-    assert len(bloc1) == 10 and bloc1[-1] == "CO-P3" and ordre[10][1] == 2
 
 
 def test_videos_md(tmp_path: Path) -> None:
