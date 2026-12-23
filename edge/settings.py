@@ -14,6 +14,11 @@ class EdgeSettings(BaseSettings):
     node_id: str  # EDGE_NODE_ID, obligatoire : identité du nœud dans chaque événement
     buffer_dir: Path = Path("/data/buffer")  # EDGE_BUFFER_DIR : volume dédié (D4)
     cloud_url: str = "http://cloud:8000"  # EDGE_CLOUD_URL : adresse du Cloud pour l'envoyeur
+    # mTLS (S5-1, D9) avec une adresse https:// : CA du Cloud, certificat et clé de cet Edge,
+    # fichiers montés au démarrage (secrets hors de l'image). Vides : HTTP simple (développement).
+    tls_ca: Path | None = None  # EDGE_TLS_CA
+    tls_cert: Path | None = None  # EDGE_TLS_CERT
+    tls_cle: Path | None = None  # EDGE_TLS_CLE
     envoyeur: bool = True  # EDGE_ENVOYEUR=false : envoyeur non démarré (S1-5)
     envois_simultanes: int = 2  # EDGE_ENVOIS_SIMULTANES : D4, « 2 ou 3, à mesurer » (S2-2)
     part_rattrapage: float = 0.3  # EDGE_PART_RATTRAPAGE : part des octets au rattrapage (S2-2)
