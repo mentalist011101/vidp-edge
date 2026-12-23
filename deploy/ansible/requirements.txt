@@ -1,4 +1,4 @@
 # Outils du poste de contrôle (S5-4), versions épinglées. Le paquet « ansible » apporte
-# ansible-core et les collections utilisées (community.general pour ufw).
+# ansible-core et les collections utilisées (community.general pour ufw). Python 3.13 ou plus.
 ansible==15.1.0
 ansible-lint==26.11.1
