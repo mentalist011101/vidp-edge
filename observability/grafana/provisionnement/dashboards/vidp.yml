@@ -1,0 +1,11 @@
+# Tableaux de bord provisionnés depuis le dépôt (S4-5) : lus dans un dossier, non modifiables
+# dans l'interface (une modification passe par une PR).
+apiVersion: 1
+providers:
+  - name: vidp
+    folder: VidP-Edge
+    type: file
+    disableDeletion: true
+    allowUiUpdates: false
+    options:
+      path: /var/lib/grafana/tableaux

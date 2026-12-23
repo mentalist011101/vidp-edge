@@ -1,0 +1,21 @@
+# Sources de données de Grafana (S4-5, D8) : le Prometheus et le Loki de l'observation. Les uid
+# fixes sont ceux des requêtes du tableau (tableaux/vidp-demo.json). Les adresses viennent des
+# variables d'environnement : `prometheus:9090` et `loki:3100` en développement, 127.0.0.1 sur la
+# VM d'observation.
+apiVersion: 1
+datasources:
+  - name: Prometheus
+    uid: prometheus
+    type: prometheus
+    access: proxy
+    url: ${VIDP_PROMETHEUS_URL}
+    isDefault: true
+    editable: false
+    jsonData:
+      timeInterval: 15s   # intervalle de collecte des agents
+  - name: Loki
+    uid: loki
+    type: loki
+    access: proxy
+    url: ${VIDP_LOKI_URL}
+    editable: false

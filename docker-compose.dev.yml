@@ -223,6 +223,27 @@ services:
       - /sys/kernel/tracing:/sys/kernel/tracing:ro
       - /sys/kernel/btf:/sys/kernel/btf:ro
 
+  # Tableaux de bord (S4-5, D8) : le tableau de la démo et ses sources de données, provisionnés
+  # depuis observability/grafana. Accès anonyme en lecture seule, sur le poste de développement.
+  grafana:
+    image: grafana/grafana:13.4.1@sha256:5733544633c2af3000acf7cb689848aaa9a87f8562d15e3f27b3f0f1341263a7
+    profiles: [observation]
+    environment:
+      VIDP_PROMETHEUS_URL: http://prometheus:9090
+      VIDP_LOKI_URL: http://loki:3100
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/tableaux/vidp-demo.json
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_NEWS_NEWS_FEED_ENABLED: "false"
+    volumes:
+      - ./observability/grafana/provisionnement:/etc/grafana/provisioning:ro
+      - ./observability/grafana/tableaux:/var/lib/grafana/tableaux:ro
+      - grafana-donnees:/var/lib/grafana
+    ports: ["3000:3000"]
+
   # Journaux (S4-3, D8) : Fluent Bit lit les journaux de tous les conteneurs de la machine et les
   # envoie à Loki, avec un buffer sur disque pour les coupures. En développement, tout tourne sur
   # une machine : un seul Fluent Bit. Sur les VM, un par machine (Ansible, S5-4).
@@ -256,5 +277,6 @@ volumes:
   prometheus-donnees:
   prometheus-agent-a:
   prometheus-agent-b:
+  grafana-donnees:
   loki-donnees:
   fluent-bit-stockage:
