@@ -1,0 +1,31 @@
+# Tests des règles (promtool test rules observability/prometheus/regles_test.yml).
+rule_files: [regles.yml]
+evaluation_interval: 1m
+tests:
+  - interval: 1m
+    input_series:
+      - series: chrony_tracking_system_time_seconds{node="edge-a"}
+        values: "-0.002"
+      - series: chrony_tracking_root_dispersion_seconds{node="edge-a"}
+        values: "0.001"
+      - series: chrony_tracking_root_delay_seconds{node="edge-a"}
+        values: "0.004"
+      - series: chrony_tracking_system_time_seconds{node="cloud"}
+        values: "0.0005"
+      - series: chrony_tracking_root_dispersion_seconds{node="cloud"}
+        values: "0.0002"
+      - series: chrony_tracking_root_delay_seconds{node="cloud"}
+        values: "0.0006"
+    promql_expr_test:
+      - expr: vidp:horloge_erreur_max_secondes
+        eval_time: 1m
+        exp_samples:
+          - labels: 'vidp:horloge_erreur_max_secondes{node="edge-a"}'
+            value: 0.005   # 0,002 + 0,001 + 0,004 / 2
+          - labels: 'vidp:horloge_erreur_max_secondes{node="cloud"}'
+            value: 0.001   # 0,0005 + 0,0002 + 0,0006 / 2
+      - expr: vidp:incertitude_delai_edge_cloud_secondes
+        eval_time: 1m
+        exp_samples:
+          - labels: 'vidp:incertitude_delai_edge_cloud_secondes{node="edge-a"}'
+            value: 0.006

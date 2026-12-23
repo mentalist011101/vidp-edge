@@ -53,7 +53,35 @@ Points à connaître :
 
 C'est un contrôle, pas une mesure.
 
-Reste à faire dans S4-2 (#25) : chrony et l'écart d'horloge mesuré (partie c).
+## Horloges : chrony (S4-2, partie c)
+
+Un délai Edge → Cloud se calcule avec deux horloges : celle de l'Edge, qui horodate le départ, et celle du Cloud, qui horodate l'arrivée. D8 demande donc de synchroniser les horloges avec chrony et de reporter l'écart restant comme une incertitude.
+
+| Fichier | Rôle |
+|---|---|
+| `chrony/observation.conf` | chrony de la machine d'observation. Il suit les serveurs d'Ubuntu quand Internet est là ; sinon il sert lui-même de référence (`local stratum 10 orphan`, D12 : pas d'Internet à la démo). Il répond aux adresses privées. |
+| `chrony/noeud.conf` | chrony des Edge et du Cloud : l'heure vient de `observation`. |
+| `chrony/Dockerfile`, service `chrony-exporter` | chrony_exporter 0.16.0, le binaire officiel vérifié par son empreinte SHA-256. Il lit chronyd sur `127.0.0.1:323` et expose ses métriques sur le port 9123. |
+| `prometheus/regles.yml` | Règles du Prometheus d'observation, testées par `prometheus/regles_test.yml` (`promtool test rules`). |
+
+Règles :
+
+- **`vidp:horloge_erreur_max_secondes{node}` :** erreur maximale de l'horloge d'une machine, soit `|écart actuel| + dispersion + délai jusqu'à la référence / 2`. C'est la borne que donne la documentation de chrony pour `chronyc tracking`.
+- **`vidp:incertitude_delai_edge_cloud_secondes{node}` :** somme des erreurs maximales d'un Edge et du Cloud. C'est l'incertitude à reporter avec chaque délai Edge → Cloud (D10).
+
+Points à connaître :
+
+- **chrony tourne sur l'hôte** (`/etc/chrony/chrony.conf`), pas dans un conteneur : seul l'hôte règle l'horloge du noyau. Ces fichiers seront posés par Ansible (S5-4), avec l'entrée `observation` dans `/etc/hosts`.
+- **L'exporteur est sur le réseau de l'hôte**, sans privilège : il parle à chronyd par la boucle locale. Les agents l'atteignent par `host.docker.internal:9123`. Sans chronyd sur l'hôte, il répond `chrony_up 0`.
+- **Développement :** une seule machine, donc une seule horloge. L'agent de edge-a la collecte, et l'incertitude Edge → Cloud n'a pas de sens tant qu'il n'y a pas de série `node="cloud"`. Elle n'en prendra que sur les VM.
+- **Pendant une coupure du WAN**, l'Edge ne joint plus `observation`. Son horloge dérive lentement, et la dispersion relevée par chrony augmente l'erreur maximale. C'est voulu : l'incertitude grandit avec la coupure.
+
+**Vérification de fonctionnement** (2026-12-23, chrony 4.5, hors Docker, en mode `-x` qui ne touche pas à l'horloge) :
+- un chronyd servait de référence et un second le suivait ;
+- chrony_exporter et Prometheus 3.17.0, avec `regles.yml`, ont donné `vidp:horloge_erreur_max_secondes{node="edge-a"}` = 13,8 µs ;
+- chronyc donnait au même moment 1,7 + 5,0 + 15,8 / 2 ≈ 14,6 µs, ce qui est cohérent (relevés à des instants proches mais différents).
+
+C'est un contrôle, pas une mesure : l'écart réel entre les VM sera mesuré en S6.
 
 
 ## Journaux (S4-3)
