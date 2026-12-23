@@ -80,6 +80,9 @@ def test_fichier_accepte_devient_une_video_import(tmp_path: Path) -> None:
     fait = json.loads((dossier / FAIT).read_text())
     assert fait["video"] == VIDEO and fait["fin_s"] == pytest.approx(20, abs=0.1)
     assert imp.a_decouper() == []
+    # Vidéo terminée : corps du PUT …/fin, dernier segment = dernier numéro publié.
+    fin = json.loads((buffer / "videos" / VIDEO / "fin.json").read_text())
+    assert fin["dernier_segment"] == segs[-1].numero
 
 
 def test_reprise_apres_arret_sans_trou_ni_doublon(tmp_path: Path) -> None:

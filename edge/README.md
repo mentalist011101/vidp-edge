@@ -21,6 +21,7 @@ Décisions : D1, D3, D4, D5, D7 (voir `docs/JOURNAL.md`). Contrat entre les bloc
 | `EDGE_NODE_ID` | obligatoire | identité du nœud (`edge-a`, `edge-b`) |
 | `EDGE_BUFFER_DIR` | `/data/buffer` | volume de l'Edge |
 | `EDGE_SOURCE_URL` | vide (découpeur arrêté) | `rtsp://camera:8554/cam1`, un fichier vidéo, `mire` (image et son de test de ffmpeg) ou `mire:<durée en s>` |
+| `EDGE_SOURCE_FINIE` | déduit de la source | `true` : la source s'arrête pour de bon ; quand ffmpeg finit sans erreur, la vidéo est terminée (`fin.json`, `PUT …/fin`) et n'est plus relancée. Déduit : oui pour un fichier ou `mire:<durée>`, non pour RTSP et `mire`. `true` avec une caméra `CAMERA_BOUCLE=0` |
 | `EDGE_FLUX` | `cam1` | nom du flux, début de l'identifiant des vidéos |
 | `EDGE_TITRE` | `Caméra 1` | titre des vidéos du flux |
 | `EDGE_IMPORTS_DIR` | vide (ingestion arrêtée) | dossier des fichiers importés, sur son propre volume (`/data/imports` en dev) |

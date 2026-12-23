@@ -9,7 +9,8 @@ Pour chacun, du plus ancien au plus récent, un à la fois :
    même vidéo), `mode` = `import`, titre = nom du fichier déposé ;
 3. pas de morceaux d'original : l'original d'un import est le fichier déposé, gardé tel quel dans
    `acceptes/<id>/source.<ext>` (volume des imports, hors du buffer plafonné) ;
-4. quand ffmpeg finit le fichier (code 0), `decoupe.json` est écrit dans `acceptes/<id>/` : le
+4. quand ffmpeg finit le fichier (code 0), la vidéo est terminée (`videos/<video>/fin.json`,
+   envoyée au Cloud par `PUT …/fin`), puis `decoupe.json` est écrit dans `acceptes/<id>/` : le
    fichier n'est plus repris.
 
 Après un arrêt en cours de fichier, la découpe reprend à la fin du dernier segment publié
@@ -145,6 +146,7 @@ class Importeur:
                 continue
             if code == 0:
                 assert decoupeur.video is not None  # noqa: S101
+                decoupeur.terminer()  # fin.json, envoyée au Cloud (PUT …/fin) ; avant FAIT
                 ecrire_json(dossier / FAIT, {
                     "schema": 1, "video": decoupeur.video.video, "termine": utc_now(),
                     "fin_s": decoupeur.etat.fin_s, "reprises": len(decoupeur.etat.reprises),

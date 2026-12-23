@@ -20,7 +20,9 @@ Fichiers internes au découpeur :
 - videos/<video>/<variante>/index-rN.m3u8, audio/blocs-rN.csv, original/morceaux-rN.csv : listes
   tenues par ffmpeg pour la reprise N (un élément est terminé quand il y apparaît ; bornes depuis
   le début de la reprise) ;
-- videos/<video>/ffmpeg-rN.log : erreurs de ffmpeg pour la reprise N.
+- videos/<video>/ffmpeg-rN.log : erreurs de ffmpeg pour la reprise N ;
+- videos/<video>/fin.json : vidéo terminée (source finie, ffmpeg sorti sans erreur), corps du
+  `PUT …/fin` : {"dernier_segment", "fin"}. Écrit une fois, renvoyé tel quel (idempotence).
 
 Le découpeur, le transcripteur et l'envoyeur tournent dans le même conteneur (décision du
 2026-12-11) mais ne communiquent que par ces fichiers.
@@ -62,6 +64,7 @@ RETARD_ORIGINAL_MAX = 3
 # Files où un descripteur publié peut se trouver ; transcrit/ : blocs audio déjà traités par B3 ;
 # originaux/ : morceaux de l'original.
 FILES = ("a-envoyer", "a-transcrire", "envoye", "transcrit", "originaux")
+FIN = "fin.json"  # dans videos/<video>/ : vidéo terminée
 
 _EXTINF = re.compile(r"^#EXTINF:([0-9.]+)")
 _NUMERO = re.compile(r"_(\d+)\.(?:ts|wav)$")
@@ -92,6 +95,18 @@ class ConfigDecoupeur:
     mode: Literal["direct", "import"] = "direct"
     video: str | None = None
     original: bool = True
+    # Source finie (PUT …/fin, contrat section 7 : « fin n'est envoyée que si le flux s'arrête
+    # pour de bon ») : quand ffmpeg finit sans erreur, la vidéo est terminée et n'est plus
+    # relancée. None : déduit de la source (un fichier ou « mire:<durée> » finissent ; RTSP et
+    # « mire » non). Une caméra RTSP sans boucle (CAMERA_BOUCLE=0) se déclare par
+    # EDGE_SOURCE_FINIE : ffmpeg sort aussi avec le code 0 si la caméra plante et redémarre.
+    source_finie: bool | None = None
+
+    @property
+    def finie(self) -> bool:
+        if self.source_finie is not None:
+            return self.source_finie
+        return not (self.source.startswith("rtsp://") or self.source == "mire")
 
     def __post_init__(self) -> None:
         for nom in ("node", "flux"):
@@ -279,8 +294,8 @@ class Decoupeur:
 
     # Vidéo et état
 
-    def ouvrir_video(self, audio: bool) -> None:
-        """Reprend la vidéo en cours du flux s'il y en a une, sinon en commence une."""
+    def reprendre(self) -> bool:
+        """Reprend la vidéo en cours du flux (pointeur flux/<flux>.json) ; vrai s'il y en a une."""
         pointeur = self.cfg.racine / "flux" / f"{self.cfg.flux}.json"
         if pointeur.exists():
             dossier = self.cfg.racine / "videos" / json.loads(pointeur.read_text())["video"]
@@ -288,7 +303,14 @@ class Decoupeur:
                 self.video = VideoMeta.model_validate_json((dossier / "video.json").read_text())
                 self.etat = EtatDecoupeur.model_validate_json((dossier / "etat.json").read_text())
                 log.info("reprise de la vidéo en cours", extra={"video": self.video.video})
-                return
+                return True
+        return False
+
+    def ouvrir_video(self, audio: bool) -> None:
+        """Reprend la vidéo en cours du flux s'il y en a une, sinon en commence une."""
+        pointeur = self.cfg.racine / "flux" / f"{self.cfg.flux}.json"
+        if self.reprendre():
+            return
         if nouvelles_videos_refusees(self.cfg.racine):  # D4, S2-3 : refus visible
             log.error("nouvelle vidéo refusée : espace des originaux plein de morceaux protégés",
                       extra={"flux": self.cfg.flux})
@@ -307,6 +329,31 @@ class Decoupeur:
         self._publier_video()
         ecrire_json(pointeur, {"video": self.video.video})
         log.info("nouvelle vidéo", extra={"video": self.video.video, "audio": audio})
+
+    @property
+    def terminee(self) -> bool:
+        return self.video is not None and (self.dossier / FIN).exists()
+
+    def terminer(self) -> dict | None:
+        """Écrit fin.json une fois (vidéo terminée) ; renvoie son contenu, ou None si vide.
+
+        `dernier_segment` (décision de Luciano du 2026-12-23) : numéro du dernier segment en
+        traitement `edge` ; numéro du dernier morceau de l'original en traitement `cloud`.
+        """
+        assert self.video is not None  # noqa: S101
+        fichier = self.dossier / FIN
+        if fichier.exists():
+            return json.loads(fichier.read_text())
+        dernier = (self.etat.prochain_original if self.video.traitement == "cloud"
+                   else self.etat.prochain_segment) - 1
+        if dernier < 0:
+            log.warning("vidéo terminée sans segment : pas de fin à envoyer",
+                        extra={"video": self.video.video})
+            return None
+        corps = {"dernier_segment": dernier, "fin": utc_now()}
+        ecrire_json(fichier, corps)
+        log.info("vidéo terminée", extra={"video": self.video.video, **corps})
+        return corps
 
     def _enregistrer_etat(self) -> None:
         ecrire_json(self.dossier / "etat.json", self.etat)
@@ -501,13 +548,28 @@ class Decoupeur:
         return code
 
     def executer(self, arret: threading.Event) -> None:
-        """Boucle du découpeur : relance ffmpeg après chaque arrêt, attente croissante."""
+        """Boucle du découpeur : relance ffmpeg après chaque arrêt, attente croissante.
+
+        Source finie et ffmpeg sorti sans erreur : la vidéo est terminée (fin.json), ffmpeg
+        n'est plus relancé. Un redémarrage du conteneur ne la rouvre pas : rien ne se passe
+        jusqu'à l'arrêt (pour une nouvelle vidéo, changer EDGE_FLUX ou effacer flux/<flux>.json).
+        """
         attente = 1.0
         while not arret.is_set():
+            if self.video is None:
+                self.reprendre()
+            if self.terminee:
+                log.info("vidéo du flux terminée : découpeur au repos",
+                         extra={"video": self.video.video})
+                arret.wait()
+                break
             debut = time.monotonic()
-            self.executer_reprise(arret)
+            code = self.executer_reprise(arret)
             if arret.is_set():
                 break
+            if code == 0 and self.cfg.finie:
+                self.terminer()
+                continue
             # Une reprise qui a tenu plus d'une minute remet l'attente à 1 s.
             if time.monotonic() - debut > 60:
                 attente = 1.0
