@@ -2,6 +2,9 @@
 # Ansible y déploie tout (site.yml), comme sur de vraies machines. Vérifie ce qu'une seule
 # machine ne montre pas : agent k3s sur une autre VM que le serveur, chrony entre machines,
 # pare-feu entre machines, envoi mTLS d'une VM Edge vers la VM Cloud.
+#
+# Trois variantes (T3) : « trois VM » (ci.tfvars), « Codespace » (codespace.tfvars : Cloud en 4 Go
+# pour vérifier #58, épinglage selon lscpu) et « deux machines » (démo : observation sur le Cloud).
 name: VM
 
 on:
@@ -35,52 +38,63 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  TERRAFORM_VERSION: 1.17.3
-  TERRAFORM_SHA256: c020da3e2b9e6ab1484119034bfe4233aa2b1669fc10e2455edded020ccd0510
-  UBUNTU_IMAGE: https://cloud-images.ubuntu.com/releases/noble/release-20261213/ubuntu-24.04-server-cloudimg-amd64.img
-  UBUNTU_SHA256: ce8aacfc51dca2628edf87901336f21d0443bb9961d8523e727f33d76c2c77e2
-  COSIGN_VERSION: v3.1.7   # même version que le workflow « Images »
-  COSIGN_SHA256: 51c91de4d1a42872db0067b48518175e8cb08f6c1d53c21bdc8cb1c552f53afe
+  # Versions et empreintes de Terraform, cosign et de l'image Ubuntu : deploy/terraform/preparer_hote.sh.
   ANSIBLE_HOST_KEY_CHECKING: "False"
   ANSIBLE_PRIVATE_KEY_FILE: /home/runner/.ssh/vidp
   INVENTAIRE: inventaires/terraform.yml
 
 jobs:
   vm:
-    name: Trois VM (Terraform, Ansible, pare-feu, mTLS)
+    name: ${{ matrix.nom }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - nom: Trois VM (Terraform, Ansible, pare-feu, mTLS)
+            tfvars: ci.tfvars
+            epingler: false
+            observation: 10.77.0.30
+            observation_separee: true
+            metriques: >-
+              observation:prometheus observation:node observation:chrony
+              edge-a:node edge-a:chrony edge-a:cadvisor edge-a:edge edge-a:ebpf
+              cloud:node cloud:chrony cloud:cadvisor cloud:cloud cloud:cloud-worker
+          - nom: Codespace (Cloud en 4 Go, épinglage)
+            tfvars: codespace.tfvars
+            epingler: true
+            observation: 10.77.0.30
+            observation_separee: true
+            metriques: >-
+              observation:prometheus observation:node observation:chrony
+              edge-a:node edge-a:chrony edge-a:cadvisor edge-a:edge edge-a:ebpf
+              cloud:node cloud:chrony cloud:cadvisor cloud:cloud cloud:cloud-worker
+          - nom: Deux machines (observation sur le Cloud)
+            tfvars: deux-machines.tfvars
+            epingler: false
+            observation: 10.77.0.20
+            observation_separee: false
+            metriques: >-
+              cloud:prometheus cloud:node cloud:chrony cloud:cadvisor cloud:cloud cloud:cloud-worker
+              edge-a:node edge-a:chrony edge-a:cadvisor edge-a:edge edge-a:ebpf
+    env:
+      OBSERVATION: ${{ matrix.observation }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"   # ansible 15
-      - name: Outils du poste de contrôle
+      - name: Outils du poste de contrôle (Ansible)
+        run: pip install -r deploy/ansible/requirements.txt
+      - name: Préparer l'hôte (KVM, libvirt, Terraform, cosign, image Ubuntu)
+        run: deploy/terraform/preparer_hote.sh /mnt/vidp-pool "$RUNNER_TEMP/ubuntu.img"
+      - name: Épinglage selon lscpu
+        if: matrix.epingler
+        working-directory: deploy/terraform
         run: |
-          pip install -r deploy/ansible/requirements.txt
-          curl -sSfL -o tf.zip "https://releases.hashicorp.com/terraform/${TERRAFORM_VERSION}/terraform_${TERRAFORM_VERSION}_linux_amd64.zip"
-          echo "${TERRAFORM_SHA256}  tf.zip" | sha256sum -c -
-          sudo unzip -o -q tf.zip terraform -d /usr/local/bin && rm tf.zip
-          curl -sSfL -o cosign "https://github.com/sigstore/cosign/releases/download/${COSIGN_VERSION}/cosign-linux-amd64"
-          echo "${COSIGN_SHA256}  cosign" | sha256sum -c -
-          sudo install -m 0755 cosign /usr/local/bin/cosign && rm cosign
-      - name: KVM et libvirt sur la machine du job
-        run: |
-          # Accès à /dev/kvm pour tous (recette de GitHub pour les machines Linux hébergées).
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-          sudo apt-get update -q
-          sudo apt-get install -y -q --no-install-recommends libvirt-daemon-system qemu-system-x86 qemu-utils genisoimage dnsmasq-base netcat-openbsd
-          # Disques dans /mnt (grand disque temporaire) : pas de profil AppArmor par VM ici.
-          echo 'security_driver = "none"' | sudo tee -a /etc/libvirt/qemu.conf
-          sudo systemctl restart libvirtd
-          sudo chmod 666 /var/run/libvirt/libvirt-sock
-          sudo mkdir -p /mnt/vidp-pool
-          ls -l /dev/kvm && virsh -c qemu:///system version
-      - name: Image Ubuntu 24.04 (empreinte vérifiée)
-        run: |
-          curl -sSfL -o "$RUNNER_TEMP/ubuntu.img" "$UBUNTU_IMAGE"
-          echo "${UBUNTU_SHA256}  $RUNNER_TEMP/ubuntu.img" | sha256sum -c -
+          lscpu
+          lscpu -p=CPU,CORE,SOCKET | python3 epinglage.py --sortie epinglage.auto.tfvars.json
       - name: images.json de la dernière exécution réussie du workflow « Images » sur main
         env:
           GH_TOKEN: ${{ github.token }}
@@ -95,9 +109,34 @@ jobs:
           terraform fmt -check -diff
           terraform init -input=false
           terraform validate
-          terraform apply -input=false -auto-approve -var-file=ci.tfvars \
+          terraform apply -input=false -auto-approve -var-file=${{ matrix.tfvars }} -var dossier_pool=/mnt/vidp-pool \
             -var "image_ubuntu=$RUNNER_TEMP/ubuntu.img" -var "cle_ssh_publique=$(cat "$ANSIBLE_PRIVATE_KEY_FILE.pub")"
           terraform output -raw inventaire | tee "../ansible/$INVENTAIRE"
+      - name: Épinglage appliqué par libvirt
+        if: matrix.epingler
+        working-directory: deploy/terraform
+        run: |
+          python3 - <<'PY'
+          import json, re, subprocess
+
+          def fils(cpuset):  # « 0,2 » ou « 0-1 » (forme réécrite par libvirt) -> {0, 2}
+              ens = set()
+              for part in cpuset.split(","):
+                  a, _, b = part.partition("-")
+                  ens |= set(range(int(a), int(b or a) + 1))
+              return ens
+
+          voulu = json.load(open("epinglage.auto.tfvars.json"))["epinglage"]
+          print("épinglage demandé :", voulu or "aucun (topologie de l'hôte, voir l'étape précédente)")
+          for vm, cpuset in voulu.items():
+              xml = subprocess.run(["virsh", "-c", "qemu:///system", "dumpxml", f"vidp-{vm}"],
+                                   capture_output=True, text=True, check=True).stdout
+              ligne = next(l.strip() for l in xml.splitlines() if "<vcpu" in l)
+              print(vm, ligne)
+              applique = re.search(r"cpuset=['\"]([^'\"]+)", ligne)
+              assert applique and fils(applique.group(1)) == fils(cpuset), ligne
+          PY
+          for vm in edge-a cloud observation; do virsh -c qemu:///system vcpupin "vidp-$vm" 2>/dev/null || true; done
       - name: Attendre les VM (SSH, cloud-init)
         working-directory: deploy/ansible
         run: |
@@ -120,11 +159,13 @@ jobs:
       - name: chrony entre machines (l'observation sert de référence)
         working-directory: deploy/ansible
         run: |
+          # Avec l'observation sur le Cloud, le Cloud est la référence : seul l'Edge la suit.
+          clients=${{ matrix.observation_separee && 'edge,cloud' || 'edge' }}
           for i in $(seq 30); do
-            if ansible edge,cloud -i "$INVENTAIRE" -m ansible.builtin.shell -a "chronyc -n sources | grep -E '^\^\* +10\.77\.0\.30 '"; then exit 0; fi
+            if ansible "$clients" -i "$INVENTAIRE" -m ansible.builtin.shell -a "chronyc -n sources | grep -E '^\^\* +${OBSERVATION//./\\.} '"; then exit 0; fi
             sleep 10
           done
-          ansible edge,cloud -i "$INVENTAIRE" -m ansible.builtin.command -a "chronyc -n sources"
+          ansible "$clients" -i "$INVENTAIRE" -m ansible.builtin.command -a "chronyc -n sources"
           exit 1
       - name: Pare-feu entre machines
         working-directory: deploy/ansible
@@ -132,20 +173,20 @@ jobs:
           set -x
           # 8443 (entrée mTLS) : ouvert à l'Edge, fermé à l'observation et à la machine hôte.
           ansible edge -i "$INVENTAIRE" -m ansible.builtin.command -a "nc -z -w 5 10.77.0.20 8443"
-          ansible observation -i "$INVENTAIRE" -m ansible.builtin.shell -a "! nc -z -w 5 10.77.0.20 8443"
+          if ${{ matrix.observation_separee }}; then
+            ansible observation -i "$INVENTAIRE" -m ansible.builtin.shell -a "! nc -z -w 5 10.77.0.20 8443"
+          fi
           # « ! commande » ne fait pas échouer une étape bash (set -e l'ignore) : test explicite.
           if nc -z -w 5 10.77.0.20 8443; then echo "8443 joignable depuis la machine hôte"; exit 1; fi
           # 6443 (API k3s) : ouvert aux machines de l'inventaire, fermé à la machine hôte.
-          ansible observation -i "$INVENTAIRE" -m ansible.builtin.command -a "nc -z -w 5 10.77.0.20 6443"
+          ansible edge -i "$INVENTAIRE" -m ansible.builtin.command -a "nc -z -w 5 10.77.0.20 6443"
           if nc -z -w 5 10.77.0.20 6443; then echo "6443 joignable depuis la machine hôte"; exit 1; fi
           # 123/udp (NTP) de l'observation : chrony des autres machines la joint (étape précédente).
           nc -z -w 5 10.77.0.20 22
       - name: Métriques de chaque machine sur le Prometheus de l'observation
         working-directory: deploy/ansible
         run: |
-          attendus="observation:prometheus observation:node observation:chrony
-            edge-a:node edge-a:chrony edge-a:cadvisor edge-a:edge edge-a:ebpf
-            cloud:node cloud:chrony cloud:cadvisor cloud:cloud cloud:cloud-worker"
+          attendus="${{ matrix.metriques }}"
           for i in $(seq 30); do
             # Le port 9090 n'est ouvert qu'aux machines de l'inventaire : requête sur place.
             ansible observation -i "$INVENTAIRE" -m ansible.builtin.command \
@@ -170,7 +211,7 @@ jobs:
             ansible observation -i "$INVENTAIRE" -m ansible.builtin.shell -a "curl -fs -u admin:$mdp http://127.0.0.1:3000/api/datasources/uid/$uid/health" \
               || { ansible observation -i "$INVENTAIRE" -m ansible.builtin.command -a "journalctl -u vidp-grafana --no-pager -n 40"; exit 1; }
           done
-          if nc -z -w 5 10.77.0.30 3000; then echo "3000 joignable depuis l'hôte"; exit 1; fi
+          if nc -z -w 5 "$OBSERVATION" 3000; then echo "3000 joignable depuis l'hôte"; exit 1; fi
       - name: Journaux de chaque service sur le Loki de l'observation
         working-directory: deploy/ansible
         run: |
@@ -200,6 +241,22 @@ jobs:
           done
           ansible cloud -i "$INVENTAIRE" -m ansible.builtin.shell -a "k3s kubectl -n vidp get pods -o wide; k3s kubectl -n vidp logs deploy/edge-a -c edge --tail=30; k3s kubectl -n vidp logs deploy/nginx-mtls --tail=30"
           exit 1
+      - name: Cloud en 4 Go (#58) - aucun arrêt faute de mémoire, une retranscription turbo faite
+        if: matrix.tfvars == 'codespace.tfvars'
+        working-directory: deploy/ansible
+        run: |
+          ansible cloud -i "$INVENTAIRE" -m ansible.builtin.command -a "free -m"
+          for i in $(seq 90); do
+            faits=$(ansible cloud -i "$INVENTAIRE" -m ansible.builtin.shell -a "k3s kubectl -n vidp exec deploy/postgres -- psql -U vidp -d vidp -tAc \"SELECT count(*) FROM travaux WHERE type = 'retranscription' AND etat = 'fait'\"" | tail -1)
+            echo "retranscriptions faites au Cloud : $faits"
+            if [ "${faits:-0}" -ge 1 ] 2>/dev/null; then break; fi
+            sleep 20
+          done
+          [ "${faits:-0}" -ge 1 ] 2>/dev/null || { ansible cloud -i "$INVENTAIRE" -m ansible.builtin.shell -a "k3s kubectl -n vidp logs deploy/cloud-worker --tail=40"; exit 1; }
+          # Aucun processus tué par le noyau faute de mémoire, aucun conteneur redémarré.
+          ansible cloud -i "$INVENTAIRE" -m ansible.builtin.shell -a "journalctl -k --no-pager | grep -iE 'out of memory|oom-kill' && exit 1 || true"
+          ansible cloud -i "$INVENTAIRE" -m ansible.builtin.shell -a "k3s kubectl -n vidp get pods -o custom-columns=NOM:.metadata.name,REDEMARRAGES:.status.containerStatuses[*].restartCount,RAISON:.status.containerStatuses[*].lastState.terminated.reason"
+          ansible cloud -i "$INVENTAIRE" -m ansible.builtin.shell -a "! k3s kubectl -n vidp get pods -o jsonpath='{.items[*].status.containerStatuses[*].lastState.terminated.reason}' | grep -q OOMKilled"
       - name: État des VM en cas d'échec
         if: failure()
         run: |

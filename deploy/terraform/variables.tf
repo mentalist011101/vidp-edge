@@ -62,3 +62,13 @@ variable "machines" {
     error_message = "Il faut au moins un Edge, une observation, et exactement un Cloud."
   }
 }
+
+variable "epinglage" {
+  description = "Fils de l'hôte réservés à chaque VM (cpuset libvirt, par exemple \"0,2\"), écrit par epinglage.py. Vide : aucune VM épinglée."
+  type        = map(string)
+  default     = {}
+  validation {
+    condition     = alltrue([for c in values(var.epinglage) : can(regex("^[0-9]+([,-][0-9]+)*$", c))])
+    error_message = "Chaque valeur d'epinglage est une liste de fils de l'hôte, par exemple \"0,2\" ou \"0-1\"."
+  }
+}
