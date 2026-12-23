@@ -234,7 +234,11 @@ def test_videos_md(tmp_path: Path) -> None:
                   "| edge-b | C6 | cam2.mp4 | à remplir | à remplir |\n")
     assert la.lire_videos(md) == {"edge-a": {"video": "C1", "fichier": "cam1.mp4",
                                              "sha256": "a" * 64, "duree_s": 187.5}}
-    assert la.lire_videos(la.VIDEOS_MD) == {}  # tableau du dépôt pas encore rempli
+    # Tableau du dépôt : C1 sur edge-a, C6 sur edge-b, empreintes complètes.
+    depot = la.lire_videos(la.VIDEOS_MD)
+    assert {e: (v["video"], v["fichier"]) for e, v in depot.items()} == {
+        "edge-a": ("C1", "cam1.mp4"), "edge-b": ("C6", "cam2.mp4")}
+    assert all(len(v["sha256"]) == 64 and v["duree_s"] > 0 for v in depot.values())
     assert la.controle_videos(VIDEOS, {"edge-a:cam1.mp4": "a" * 64, "cam2.mp4": "b" * 64}) == []
 
 
