@@ -56,6 +56,7 @@ class Entree:
         pki("serveur", self.pki, "cloud", "DNS:cloud", "IP:127.0.0.1")
         for noeud in (NODE, "edge-b"):
             pki("client", self.pki, noeud)
+        pki("crl", self.pki)  # Nginx exige la liste de révocation (ssl_crl, #178)
         self.autre = dossier / "autre-ca"
         pki("ca", self.autre)
         pki("client", self.autre, NODE)
@@ -99,6 +100,12 @@ class Entree:
                 if time.monotonic() > limite:
                     raise AssertionError(docker("logs", self.nom, verifier=False)) from None
                 time.sleep(0.5)
+
+    def recharger(self) -> None:
+        """Nginx relit crl.pem (ssl_crl) : à faire après une révocation."""
+        for cle in self.pki.glob("*.key"):
+            cle.chmod(0o644)
+        docker("exec", self.nom, "nginx", "-s", "reload")
 
     def arreter(self) -> None:
         docker("rm", "-f", self.nom, verifier=False)
@@ -170,3 +177,40 @@ def test_seuls_les_put_de_reception_passent(entree: Entree) -> None:
     assert entree.requete("PUT", "/api/v1/autre/edge-a/x", ctx, b"{}")[0] == 403
     assert entree.requete("GET", "/healthz", ctx)[0] == 404
     assert not entree.etat.journal
+
+
+def test_edge_revoque_refuse_les_autres_passent(entree: Entree, tmp_path: Path) -> None:
+    """Critère de #178 : après révocation et rechargement de Nginx, le certificat volé d'edge-b
+    est refusé (400 ou poignée de main coupée), et edge-a envoie toujours tout."""
+    vole = tmp_path / "vole"
+    vole.mkdir()
+    for f in ("edge-b.crt", "edge-b.key"):
+        shutil.copy(entree.pki / f, vole / f)
+    ctx_vole = entree.contexte(vole / "edge-b.crt", vole / "edge-b.key")
+    def essai_vole() -> int:
+        try:
+            return entree.requete("PUT", "/api/v1/videos/edge-b/x", ctx_vole, b"{}")[0]
+        except (ssl.SSLError, ConnectionError):
+            return 0  # TLS 1.3 : Nginx peut aussi couper la poignée de main
+
+    assert essai_vole() not in (0, 400)  # avant la révocation, le certificat volé passe
+
+    pki("revoquer", entree.pki, "edge-b")
+    entree.recharger()
+    # Le rechargement est asynchrone : les anciens processus de Nginx servent encore un instant.
+    limite = time.monotonic() + 15
+    while essai_vole() not in (0, 400) and time.monotonic() < limite:
+        time.sleep(0.5)
+    # Une fois la liste en place, chaque essai est refusé et rien n'atteint le Cloud.
+    journal_avant = len(entree.etat.journal)
+    assert all(code in (0, 400) for code in (essai_vole() for _ in range(5)))
+    assert len(entree.etat.journal) == journal_avant
+
+    tous = deposer_tout(tmp_path / "buffer", segments=1, blocs=0)
+    e = envoyeur(tmp_path / "buffer", entree, entree.pki / f"{NODE}.crt",
+                 entree.pki / f"{NODE}.key")
+    for _ in range(20):
+        e.passe()
+        if not e.a_envoyer():
+            break
+    assert {chemin(d) for d in tous} <= set(entree.etat.recus)
