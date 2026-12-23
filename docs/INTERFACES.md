@@ -329,7 +329,6 @@ Décision du 2026-12-11 : le front est une application **React** développée à
 
 | Point | Source | Proposition pour la tranche |
 |---|---|---|
-| Machine de la caméra simulée au déploiement | S1-a | Service à part dans le Compose ; déploiement plus tard |
 | Mesure de confiance et seuil « incertain » | D1 bis | `logprob` moyen enregistré ; seuil plus tard |
 | Définition de `debut` et de `lancee` | D8, S1-2 | Instant où le découpeur lance ffmpeg ; l'écart avec l'image réellement captée n'est pas mesuré (approximation déclarée) |
 
@@ -338,6 +337,8 @@ Points tranchés le 2026-12-11 : numérotation après une coupure (section 3) ; 
 Points tranchés le 2026-12-22 (proposition de l'agent D sur #20, validée par Luciano) : audio envoyé en Opus 24 kbit/s (variante `opus`, appel `PUT /api/v1/audio/…`), dans l'ordre vidéo, sous-titres, 360p, audio, 480p ; brut du mode Cloud-only envoyé par l'appel des segments (variante `original`), avec le champ `traitement` de `video.json`. Options écartées : WAV brut (≈ 11 % du volume vidéo, D7) ; réutiliser la clé `…/audio` du WAV, qui casserait la règle « une clé, un seul descripteur » ; audio avant le 360p, qui retarderait l'extrait utile ; un chemin séparé pour le brut (D11 : un seul mécanisme) ; **l'audio par l'appel des segments** (variante `audio`). Cet appel a la logique HLS d'un segment vidéo : `video/mp2t`, numéro de segment, listes réécrites à chaque réception. Un bloc audio a un autre type de contenu et une autre numérotation (par bloc), et il n'entre dans aucune liste. Un appel dédié garde chaque règle de réception simple. Option proposée par l'agent C, écartée le 2026-12-22. Parties Edge (encodage Opus dans B3, ordre dans B4, `EDGE_TRAITEMENT` dans B2) : codées par l'agent B (décision de Luciano du 2026-12-22) ; partie Cloud : S3-1, agent C.
 
 Points tranchés le 2026-12-23 (décisions de Luciano) : `PUT …/fin`, que l'Edge n'envoyait pas (constat de #161), est ajouté à l'envoyeur par B après le mTLS ; `dernier_segment` vaut en traitement `cloud` le numéro du dernier morceau de l'original (proposition de l'agent C, #128) ; refus `403 noeud_certificat` par Nginx (section 7).
+
+Point tranché le 2026-12-23 (#166) : la caméra simulée tourne **sur la machine de chaque Edge**, lue par l'interface locale. Une coupure WAN de l'Edge (D12 : `tc` sur toute la carte) ne doit pas couper sa source ; la caméra simule un appareil du réseau local (PROTOCOLE.md, « Essais de S6 », point 1).
 
 Point tranché le 2026-12-15 : le 4e champ de `EventId` s'appelle `variante` (valeurs `360p`, `480p`, `st`), comme dans les chemins de F4 (section 3). Option écartée : garder `resolution`, inexact pour les sous-titres.
 
