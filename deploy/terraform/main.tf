@@ -96,6 +96,13 @@ resource "libvirt_domain" "vm" {
     volume_id = libvirt_volume.disque[each.key].id
   }
 
+  # Pas d'écran SPICE (choix par défaut du fournisseur, absent des QEMU de serveur) : VNC local
+  # seulement, la console série sert au diagnostic.
+  graphics {
+    type        = "vnc"
+    listen_type = "none"
+  }
+
   console {
     type        = "pty"
     target_type = "serial"
