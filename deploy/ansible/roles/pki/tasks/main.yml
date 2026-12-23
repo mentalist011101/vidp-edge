@@ -3,7 +3,10 @@
 - name: Reprendre la CA conservée (clé déchiffrée par Ansible Vault)
   delegate_to: localhost
   run_once: true
-  become: false
+  vars:
+    # Sur le poste de contrôle, sans sudo. Une variable l'emporte sur ansible_become de
+    # l'inventaire, ce que le mot-clé become ne fait pas.
+    ansible_become: false
   block:
     - name: Chercher la CA conservée
       ansible.builtin.stat:

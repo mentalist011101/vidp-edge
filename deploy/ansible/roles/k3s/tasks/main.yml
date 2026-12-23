@@ -11,7 +11,10 @@
   ansible.builtin.import_tasks: telecharger.yml
   delegate_to: localhost
   run_once: true
-  become: false
+  vars:
+    # Sur le poste de contrôle, sans sudo. Une variable l'emporte sur ansible_become de
+    # l'inventaire, ce que le mot-clé become ne fait pas.
+    ansible_become: false
 
 - name: Dossiers de k3s
   ansible.builtin.file:
