@@ -86,7 +86,7 @@ Racine : `EDGE_BUFFER_DIR` (`/data/buffer`), volume de l'Edge. Les trois blocs t
     360p/seg_000017.ts
     480p/seg_000017.ts
     audio/blk_000003.wav
-    audio/blk_000003.opus      # même bloc en Opus, écrit par B3 après le brouillon (2026-12-22)
+    audio/blk_000003.opus      # même bloc en Opus, écrit par le bloc audio (edge/audio.py, #126)
     original/orig_000017.ts    # morceau de l'original, recopié sans réencodage (2026-12-16)
     st/blk_000003.json         # sous-titres (schéma S, frontière F3)
   a-transcrire/<descripteur>.json   # écrit par B2, lu par B3
@@ -95,6 +95,7 @@ Racine : `EDGE_BUFFER_DIR` (`/data/buffer`), volume de l'Edge. Les trois blocs t
   transcrit/<descripteur>.json      # descripteur audio déplacé par B3 après transcription
   originaux/<descripteur>.json      # écrit par B2, lu par le buffer (S2-3) ; jamais envoyé en traitement « edge »
   flux/<flux>.json                  # vidéo en cours du flux (interne à B2)
+  politique.json                    # décision de la politique par flux (D5, #115, #134), écrit par B4, lu par B3
 ```
 
 Le nom d'un descripteur est la clé avec `/` remplacé par `__` : `edge-a__cam1-20261214-090000__17__480p.json`.
@@ -328,6 +329,8 @@ Décision du 2026-12-11 : le front est une application **React** développée à
 |---|---|---|
 | Machine de la caméra simulée au déploiement | S1-a | Service à part dans le Compose ; déploiement plus tard |
 | Mesure de confiance et seuil « incertain » | D1 bis | `logprob` moyen enregistré ; seuil plus tard |
+| `PUT …/fin` jamais envoyé par l'Edge (constaté le 2026-12-23, #161) | F4, D1 | Le Cloud le gère, mais aucun code de l'Edge ne l'envoie : aucune vidéo ne passe à l'état « traitée » (F5) ni ne reçoit `#EXT-X-ENDLIST` (F6). À faire par le lot de l'Edge : l'envoyer à la fin d'un import, et à la fin d'une vidéo du direct |
+| `dernier_segment` dans `PUT …/fin` en traitement `cloud` | #128 | L'Edge n'y produit aucun segment. Proposition de l'agent C : numéro du dernier morceau de l'original. À trancher avec le point précédent |
 | Définition de `debut` et de `lancee` | D8, S1-2 | Instant où le découpeur lance ffmpeg ; l'écart avec l'image réellement captée n'est pas mesuré (approximation déclarée) |
 
 Points tranchés le 2026-12-11 : numérotation après une coupure (section 3) ; API JSON et front React (section 8) ; deux Edge dans le Compose de développement ; un seul conteneur par Edge (section 5).
