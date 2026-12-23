@@ -64,19 +64,19 @@ resource "libvirt_cloudinit_disk" "init" {
   network_config = yamlencode({
     version = 2
     ethernets = {
-      # Sans Internet (D12) : ni route par défaut ni DNS. Les clés sont omises : netplan refuse
-      # « nameservers: null » (cloud-init en erreur, vu en CI le 2026-12-23).
+      # Sans Internet (D12) : réseau libvirt isolé, sans NAT. La route par défaut vers la
+      # passerelle reste, car k3s en a besoin (routage des adresses de service, doc. de k3s sur
+      # l'installation sans Internet) ; elle ne mène nulle part. Seul le DNS est omis : netplan
+      # refuse « nameservers: null » (cloud-init en erreur, vu en CI le 2026-12-23).
       principale = merge(
         {
           match     = { macaddress = local.mac[each.key] }
           set-name  = "eth0"
           addresses = ["${each.value.adresse}/${local.prefixe}"]
+          routes    = [{ to = "default", via = local.passerelle }]
         },
         # Liste d'au plus un objet : une condition « ? {…} : {} » serait refusée (types différents).
-        [for reseau in [{
-          routes      = [{ to = "default", via = local.passerelle }]
-          nameservers = { addresses = [local.passerelle] }
-        }] : reseau if var.internet]...
+        [for dns in [{ nameservers = { addresses = [local.passerelle] } }] : dns if var.internet]...
       )
     }
   })

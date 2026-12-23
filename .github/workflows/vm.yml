@@ -173,12 +173,12 @@ jobs:
           ansible all -i "$INVENTAIRE" -m ansible.builtin.wait_for_connection -a timeout=600
           # En cas d'erreur, le détail est affiché et l'étape échoue, avec ou sans Internet.
           ansible all -i "$INVENTAIRE" -m ansible.builtin.shell -a "cloud-init status --wait || { cloud-init status --long; exit 1; }"
-      - name: VM sans Internet (aucune route par défaut, registre injoignable)
+      - name: VM sans Internet (registre et Internet injoignables)
         if: ${{ !matrix.internet }}
         working-directory: deploy/ansible
         run: |
-          ansible all -i "$INVENTAIRE" -m ansible.builtin.shell -a "! ip route | grep -q '^default'"
           ansible all -i "$INVENTAIRE" -m ansible.builtin.shell -a "! curl -s --max-time 5 -o /dev/null https://ghcr.io"
+          ansible all -i "$INVENTAIRE" -m ansible.builtin.shell -a "! curl -s --max-time 5 -o /dev/null http://1.1.1.1"
       - name: Déployer (site.yml)
         working-directory: deploy/ansible
         run: |
