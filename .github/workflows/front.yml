@@ -13,6 +13,11 @@ on:
 permissions:
   contents: read
 
+# Un nouveau commit sur une PR annule l'exécution précédente ; sur main, chaque fusion va au bout.
+concurrency:
+  group: front-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   front:
     name: Front (types, style, tests, compilation)

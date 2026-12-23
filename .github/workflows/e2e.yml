@@ -1,0 +1,99 @@
+# Test de bout en bout (tests/e2e) : Compose de dev, un puis deux Edge, coupure du WAN, journaux,
+# mTLS. Il ne fait pas partie du contrôle obligatoire (« Style et tests », ci.yml).
+#
+# - Sur une PR : lancé seulement si un fichier dont dépend le test change (code, Compose,
+#   Dockerfiles, configuration de la caméra, de l'observation et de Nginx, tests). Une PR de
+#   documentation ne le lance pas.
+# - Sur main : lancé à chaque fusion, sans filtre.
+# - Deux parties en parallèle : le test de coupure (2 min de coupure, environ 7 min) et le reste.
+# - Images construites avant les tests, en relisant le cache de couches du workflow « Images »
+#   (mêmes Dockerfiles, mêmes portées) ; les tests les utilisent sans reconstruire.
+name: Bout en bout
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+    paths:
+      - edge/**
+      - cloud/**
+      - common/**
+      - camera/**
+      - observability/**
+      - deploy/nginx/**
+      - deploy/pki/**
+      - tests/e2e/**
+      - tests/outils_envoi.py
+      - docker-compose.dev.yml
+      - pyproject.toml
+      - uv.lock
+      - .python-version
+      - .dockerignore
+      - .github/workflows/e2e.yml
+      - "!**/*.md"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  e2e:
+    name: Bout en bout (${{ matrix.partie }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - partie: un puis deux Edge, journaux, mTLS
+            tests: tests/e2e --deselect tests/e2e/test_bout_en_bout.py::test_coupure_de_2_min_sans_perte
+          - partie: coupure de 2 min
+            tests: tests/e2e/test_bout_en_bout.py::test_coupure_de_2_min_sans_perte
+    env:
+      # Nom du projet Compose : les images attendues s'appellent <projet>-<service>.
+      VIDP_E2E_PROJET: vidp-e2e
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Installer ffmpeg (vidéo de test, ffprobe) et espeak-ng (voix de test)
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg espeak-ng
+      - name: Installer uv (version épinglée)
+        run: pip install "uv==0.13.9"
+      - name: Installer les dépendances verrouillées
+        run: uv sync --locked --all-extras
+
+      - uses: docker/setup-buildx-action@v3
+      # Cache en lecture seule : le workflow « Images » l'écrit (portées edge et cloud) à chaque
+      # changement sur main ; ne pas le réécrire ici évite de doubler la place prise.
+      - name: Image du Cloud (API)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: cloud/Dockerfile
+          target: api
+          load: true
+          tags: ${{ env.VIDP_E2E_PROJET }}-cloud
+          cache-from: type=gha,scope=cloud
+      - name: Image de l'Edge
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: edge/Dockerfile
+          load: true
+          tags: |
+            ${{ env.VIDP_E2E_PROJET }}-edge-a
+            ${{ env.VIDP_E2E_PROJET }}-edge-b
+          cache-from: type=gha,scope=edge
+
+      - name: Test de bout en bout
+        env:
+          VIDP_E2E: "1"
+          VIDP_E2E_BUILD: "0"   # images construites ci-dessus
+        run: uv run pytest ${{ matrix.tests }} -v
