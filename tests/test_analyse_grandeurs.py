@@ -112,3 +112,81 @@ def test_episodes_de_violation(essai: g.Essai) -> None:
 
 def test_part_480p_remplace(essai: g.Essai) -> None:
     assert g.part_480p_remplace(essai, "edge-a") == 0.0
+
+
+def _essai_decoupe(mode: str, traitement: str, segments: list[dict], recus: list[dict],
+                   finales: list[dict]) -> g.Essai:
+    """Essai minimal : une vidéo de edge-a qui commence à T0, régime nominal de 10 min."""
+    from tests.outils_essai import pg
+
+    def lignes(xs: list[dict]) -> list[dict]:
+        return [{k: pg(v) if k in ("produit", "recu") else v for k, v in x.items()}
+                for x in xs]
+
+    return g.Essai(
+        dossier=Path("."), mode=mode, perturbation="P1", bloc=1,
+        phases={"nominal": (T0, T0 + 600), "perturbation": (T0 + 600, T0 + 720),
+                "recuperation": (T0 + 720, T0 + 780), "retour": (T0 + 780, T0 + 840)},
+        cameras={"edge-a": T0}, commandes=[],
+        cloud={"videos": [{"id": "1", "node": "edge-a", "video": "cam", "debut": pg(T0),
+                           "traitement": traitement}],
+               "segments": lignes(segments), "recus": lignes(recus),
+               "sous_titres": lignes(finales), "travaux": [], "substitutions": []},
+        buffers={}, decodage=[], metriques={})
+
+
+def test_decomposition_edge_first() -> None:
+    # Segment : produit 1 s après la capture (fin à 6 s), reçu 2 s plus tard. Bloc : Opus produit
+    # 2 s après la fin du bloc, reçu 3 s plus tard, version finale 45 s après l'Opus.
+    e = _essai_decoupe("HY", "edge", [
+        {"video_id": "1", "variante": "360p", "numero": 0, "debut_s": 0, "duree_s": 6,
+         "produit": T0 + 7, "recu": T0 + 9},
+        {"video_id": "1", "variante": "480p", "numero": 0, "debut_s": 0, "duree_s": 6,
+         "produit": T0 + 7, "recu": T0 + 99}],
+        [{"video_id": "1", "variante": "opus", "numero": 0, "debut_s": 0, "duree_s": 30,
+          "produit": T0 + 32, "recu": T0 + 35}],
+        [{"video_id": "1", "bloc": 0, "version": "finale", "debut_s": 0, "duree_s": 30,
+          "recu": T0 + 80},
+         {"video_id": "1", "bloc": 0, "version": "brouillon", "debut_s": 0, "duree_s": 30,
+          "recu": T0 + 40}])
+    seg, fin = sorted(g.decomposition(e), key=lambda d: d.type)
+    assert (seg.type, fin.type) == ("360p", "finale")
+    assert (seg.edge, seg.attente_wan, seg.cloud) == pytest.approx((1, 2, None))
+    assert (fin.edge, fin.attente_wan, fin.cloud) == pytest.approx((2, 3, 45))
+    # La somme des parts redonne la latence.
+    assert fin.edge + fin.attente_wan + fin.cloud == pytest.approx(80 - 30)
+    res = g.resume_decomposition(e)
+    assert res["finale"]["nominal"]["cloud"] == {"n": 1, "mediane": 45.0, "p95": 45.0}
+    assert "cloud" not in res["360p"]["nominal"]
+
+
+def test_decomposition_cloud_only_morceaux_couvrants() -> None:
+    # Morceaux [0, 4), [4, 10), [10, 30) ; le premier arrive après le deuxième (réessai).
+    morceaux = [
+        {"video_id": "1", "variante": "original", "numero": 0, "debut_s": 0, "duree_s": 4,
+         "produit": T0 + 4.5, "recu": T0 + 12},
+        {"video_id": "1", "variante": "original", "numero": 1, "debut_s": 4, "duree_s": 6,
+         "produit": T0 + 10.2, "recu": T0 + 11},
+        {"video_id": "1", "variante": "original", "numero": 2, "debut_s": 10, "duree_s": 20,
+         "produit": T0 + 30.5, "recu": T0 + 31}]
+    e = _essai_decoupe("CO", "cloud", [
+        {"video_id": "1", "variante": "360p", "numero": 0, "debut_s": 0, "duree_s": 6,
+         "produit": T0 + 19, "recu": T0 + 20}], morceaux,
+        [{"video_id": "1", "bloc": 0, "version": "finale", "debut_s": 0, "duree_s": 30,
+          "recu": T0 + 100}])
+    seg, fin = sorted(g.decomposition(e), key=lambda d: d.type)
+    # Segment [0, 6) : morceaux 0 et 1. Dernier produit à 10,2 s, dernier reçu à 12 s (le 0).
+    assert (seg.edge, seg.attente_wan, seg.cloud) == pytest.approx((4.2, 1.8, 8))
+    assert seg.edge + seg.attente_wan + seg.cloud == pytest.approx(20 - 6)
+    # Bloc [0, 30) : les trois morceaux, dernier produit à 30,5 s, dernier reçu à 31 s.
+    assert (fin.edge, fin.attente_wan, fin.cloud) == pytest.approx((0.5, 0.5, 69))
+    # Un trou dans les morceaux : pas de découpe (le Cloud n'avait pas tout).
+    e.cloud["recus"] = [r for r in e.cloud["recus"] if r["numero"] != 1]
+    assert [d.type for d in g.decomposition(e)] == []
+
+
+def test_decomposition_seulement_l_edge_demande() -> None:
+    e = _essai_decoupe("HY", "edge", [
+        {"video_id": "1", "variante": "360p", "numero": 0, "debut_s": 0, "duree_s": 6,
+         "produit": T0 + 7, "recu": T0 + 9}], [], [])
+    assert len(g.decomposition(e, "edge-a")) == 1 and g.decomposition(e, "edge-b") == []

@@ -79,6 +79,13 @@ def test_etape_complete(runs: Path, tmp_path: Path) -> None:
     assert a["temps_de_reprise_s"] == pytest.approx(3.0)
     assert a["pertes"]["360p"]["total"] == 0 and len(a["violations_segment"]) == 1
     assert essai["edges"]["edge-b"]["violations_segment"] == []
+    # Décomposition du retard (point 6) : segments produits à la capture, tout le retard est
+    # attente et WAN ; par essai et par configuration (essais réunis).
+    nominal = a["decomposition_retard"]["360p"]["nominal"]
+    assert nominal["edge"]["mediane"] == 0 and nominal["attente_wan"]["mediane"] == 2.0
+    conf = res["decomposition_retard"]["HY-P1"]["360p"]["nominal"]
+    assert conf["edge"]["n"] == 200 and 2.0 <= conf["attente_wan"]["mediane"] <= 2.5
+    assert res["decomposition_parts_deux_horloges"] == ["attente_wan"]
     assert res["volume_evite"]["HY-P1/b1/edge-a"] == pytest.approx(0.5)
     d5 = res["decision_d5"]
     assert d5["difference_p95_360p_hy_moins_ef"]["difference"] < 0

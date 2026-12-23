@@ -149,6 +149,7 @@ def par_essai(essai: Essai, slo_segment: float, slo_sous_titre: float | None,
                        for (n, v), p in g.pertes(essai).items() if n == edge},
             "finales_manquantes": manquantes, "remarque_finales": remarque,
             "part_480p_remplace": g.part_480p_remplace(essai, edge),
+            "decomposition_retard": g.resume_decomposition(essai, edge),
             "wer_par_boucle": [{"boucle": b.indice, "wer": b.wer} for b in boucles],
             "extraits": vars(x),
             "violations_segment": g.episodes_de_violation(segs, slo_segment, debut, fin),
@@ -217,6 +218,27 @@ def decision_d5(essais: list[Essai], lignes: list[dict], tirages: int) -> dict |
             "decision": st.decision_d5(stable, utilite)}
 
 
+def decomposition_par_configuration(essais: list[Essai]) -> dict:
+    """Configuration → type → phase → part → {n, mediane, p95}, événements de `edge-a` de tous
+    les essais de la configuration réunis (point 6). `attente_wan` mêle les deux horloges :
+    l'incertitude d'horloge de chaque essai s'y applique."""
+    sortie: dict = {}
+    for conf, groupe in _par_configuration(essais).items():
+        valeurs: dict = defaultdict(list)
+        for e in groupe:
+            for d in g.decomposition(e, EDGE_MESURE):
+                phase = e.phase(d.capture)
+                if phase not in FENETRE:
+                    continue
+                for part in g.PARTS:
+                    if getattr(d, part) is not None:
+                        valeurs[d.type, phase, part].append(getattr(d, part))
+        for (type_, phase, part), v in sorted(valeurs.items()):
+            (sortie.setdefault(conf, {}).setdefault(type_, {}).setdefault(phase, {}))[part] = {
+                "n": len(v), "mediane": float(np.median(v)), "p95": float(np.percentile(v, 95))}
+    return sortie
+
+
 def etape_complete(essais: list[Essai], slo_segment: float, slo_sous_titre: float | None,
                    tirages: int = st.TIRAGES, machines: Path | None = None) -> dict:
     lignes = [par_essai(e, slo_segment, slo_sous_titre, machines) for e in essais]
@@ -224,6 +246,8 @@ def etape_complete(essais: list[Essai], slo_segment: float, slo_sous_titre: floa
     par_phase["fenetre"] = resumer(essais, FENETRE, tirages)
     return {"slo": {"segment_s": slo_segment, "sous_titre_s": slo_sous_titre},
             "par_phase": par_phase, "essais": lignes, "volume_evite": volume_evite(lignes),
+            "decomposition_retard": decomposition_par_configuration(essais),
+            "decomposition_parts_deux_horloges": list(g.PARTS_DEUX_HORLOGES),
             "decision_d5": decision_d5(essais, lignes, tirages)}
 
 
