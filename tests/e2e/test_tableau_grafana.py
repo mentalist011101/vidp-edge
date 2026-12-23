@@ -61,7 +61,8 @@ class Grafana:
 
     def appel(self, chemin: str, corps: dict | None = None) -> tuple[int, dict]:
         donnees = json.dumps(corps).encode() if corps is not None else None
-        requete = urllib.request.Request(self.url + chemin, data=donnees, headers=self.entetes)
+        requete = urllib.request.Request(  # noqa: S310
+            self.url + chemin, data=donnees, headers=self.entetes)
         try:
             with urllib.request.urlopen(requete, timeout=15) as r:  # noqa: S310
                 return r.status, json.loads(r.read() or b"{}")
