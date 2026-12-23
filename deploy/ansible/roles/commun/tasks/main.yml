@@ -53,6 +53,13 @@
   loop_control:
     label: "{{ item.chemin | basename }}"
 
+# chrony remplace systemd-timesyncd (paquets en conflit) : apt le retirait de lui-même,
+# l'installation d'un .deb ne le fait pas. Retirer un paquet ne demande aucun dépôt.
+- name: Retirer systemd-timesyncd (remplacé par chrony)
+  ansible.builtin.apt:
+    name: systemd-timesyncd
+    state: absent
+
 # Dans l'ordre de commun_paquets : les dépendances avant chrony.
 - name: Installer les paquets copiés
   ansible.builtin.apt:
