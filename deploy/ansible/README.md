@@ -1,8 +1,83 @@
 # deploy/ansible/
 
-Rôles `edge`, `cloud`, `observation` ; inventaire quelconque (4, 3 ou 2 machines) ; autorité de certification et certificats mTLS ; secrets via Ansible Vault ; vérification des signatures d'images.
+Déploiement des machines par Ansible (S5-4, décisions D2, D6, D9, D12). **Partie a** (ce dossier aujourd'hui) : le socle des machines et le cluster k3s. Partie b : les services sur k3s et les images vérifiées. Partie c : Terraform pour nos VM de test et redéploiement chronométré.
 
-Décisions : D2, D6, D9. Sprint 5.
+**Ansible** se lance depuis un poste de contrôle et se connecte aux machines par SSH. Il décrit l'état voulu ; le relancer ne change que ce qui diffère (on dit qu'il est **idempotent**).
+
+## Contenu
+
+| Élément | Rôle |
+|---|---|
+| `inventaires/` | Les machines et leurs rôles. Un rôle = un groupe (`edge`, `cloud`, `observation`, D2) ; une machine peut être dans plusieurs groupes. Exemples pour 4, 3 et 2 machines ; `ci-une-machine.yml` sert seulement à la CI. |
+| `group_vars/all.yml` | Variables communes : version et empreintes de k3s, réseaux de k3s, composants désactivés. |
+| `site.yml` | Playbook principal. |
+| `roles/commun` | Vérifie Ubuntu 24.04 (D12), installe chrony, ufw et curl, écrit les noms des machines dans `/etc/hosts`, dont `cloud` et `observation` pour la machine qui porte ce rôle. |
+| `roles/chrony` | Pose les fichiers de [`observability/chrony/`](../../observability/chrony/) : l'observation sert de référence de temps, les autres la suivent (S4-2 c, D8). Sur la référence, autorise l'adresse exacte de chaque machine de l'inventaire. |
+| `roles/pare_feu` | ufw : tout est refusé en entrée, sauf ce que décrit le tableau suivant. |
+| `roles/k3s` | k3s v1.35.11 (version du banc S2-6) : serveur au Cloud, agents sur les Edge (D6). |
+
+**Pare-feu.** Les ports internes ne sont ouverts qu'aux adresses des machines de l'inventaire. Cela marche aussi quand les machines n'ont que des adresses publiques.
+
+| Machine | Ouvert à tous | Ouvert aux machines de l'inventaire |
+|---|---|---|
+| toutes | 22/tcp (SSH) | |
+| nœuds k3s (Cloud, Edge) | | 10250/tcp (kubelet), 8472/udp (réseau des pods, VXLAN), et tout depuis les réseaux des pods et des services de k3s (documentation de k3s pour ufw) |
+| Cloud | 80 et 443/tcp (page publique, Nginx, D11) | 6443/tcp (API de k3s, jointe par les agents) |
+| Observation | | 123/udp (NTP), 9090/tcp (métriques reçues par Prometheus), 3100/tcp (journaux reçus par Loki) |
+
+**k3s sans téléchargement sur les machines** (installation « air-gap » de la documentation de k3s ; pas d'Internet à la démo, D12) :
+- le poste de contrôle télécharge une fois le binaire, les images du système de k3s et l'installeur, dans `.cache/` (hors Git) ;
+- chaque fichier est vérifié par son empreinte SHA-256, inscrite dans `group_vars/all.yml` ;
+- Ansible copie ces fichiers sur les machines, puis lance l'installeur sans téléchargement.
+
+**Réglages de k3s :**
+- Traefik, le répartiteur intégré (servicelb) et metrics-server sont désactivés : Nginx sert le trafic (D11) et Prometheus les métriques (D8). Cela économise de la mémoire sur le Cloud de 4 Go.
+- Chaque nœud porte une étiquette par rôle (`vidp/edge=true`, `vidp/cloud=true`, `vidp/observation=true`), pour placer les services (partie b).
+
+## Lancer
+
+Les outils du poste de contrôle sont épinglés dans `requirements.txt` :
+
+```bash
+pip install -r deploy/ansible/requirements.txt
+```
+
+Le **jeton du cluster k3s** est un secret (D9). Il va dans un fichier chiffré par **Ansible Vault**, l'outil d'Ansible qui chiffre un fichier par un mot de passe. Ce mot de passe n'est jamais dans le dépôt.
+
+```bash
+cd deploy/ansible
+```
+
+```bash
+ansible-vault create secrets.yml   # contenu : k3s_jeton: <au moins 16 caractères aléatoires>
+```
+
+```bash
+ansible-playbook -i inventaires/exemple-4-machines.yml site.yml -e @secrets.yml --ask-vault-pass
+```
+
+**Points à connaître :**
+- **Jouer le playbook sur tout l'inventaire**, sans `--limit` : chaque machine a besoin de l'adresse des autres (`/etc/hosts`, pare-feu, chrony), lue au début du playbook.
+- **`adresse_privee`** : par défaut, c'est l'adresse de la carte réseau principale. À fixer dans l'inventaire si les machines ont plusieurs cartes.
+- **L'observation n'est pas dans le cluster k3s**, sauf si elle partage la machine du Cloud. La façon d'y lancer Prometheus, Loki et Grafana relève de la partie b.
+
+## Vérification
+
+Le job « Ansible » de la CI ([`ansible.yml`](../../.github/workflows/ansible.yml)) :
+1. lint le playbook, avec le profil le plus strict d'ansible-lint (production) ;
+2. le joue sur la machine du job (Ubuntu 24.04), placée dans les trois groupes ;
+3. vérifie que le second passage ne change rien ;
+4. contrôle le résultat :
+   - chrony est configuré comme référence ;
+   - ufw est actif et refuse les entrées par défaut ;
+   - le nœud k3s est prêt, avec ses étiquettes ;
+   - CoreDNS est disponible, ce qui prouve que le pare-feu laisse passer le réseau des services ;
+   - Traefik et metrics-server sont absents.
+
+**Pas encore vérifié** (partie c, sur nos VM) :
+- un agent sur une autre machine que le serveur ;
+- le pare-feu entre machines ;
+- une machine réellement sans Internet : les paquets chrony et ufw viennent encore d'apt.
 
 ## mTLS : autorité de certification et certificats (S5-1)
 
@@ -37,4 +112,3 @@ Ensuite, on versionne ces deux fichiers. Le mot de passe du coffre ne va jamais 
 - inclure le rôle dans le playbook complet ;
 - monter `/etc/vidp/pki` dans les conteneurs (Edge : `EDGE_TLS_*`, Cloud : Nginx) ;
 - ouvrir le port 8443 du Cloud aux seuls Edge.
-

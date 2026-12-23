@@ -1,0 +1,36 @@
+# Socle de chaque machine : paquets et noms des autres machines.
+---
+- name: Vérifier le système (Ubuntu 24.04, D12)
+  ansible.builtin.assert:
+    that:
+      - ansible_distribution == "Ubuntu"
+      - ansible_distribution_version is version("24.04", ">=")
+    fail_msg: "Système attendu : Ubuntu 24.04 ou plus récent (D12)."
+
+- name: Paquets du socle
+  ansible.builtin.apt:
+    name: [chrony, ufw, curl]
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Noms des machines et des rôles dans /etc/hosts
+  ansible.builtin.blockinfile:
+    path: /etc/hosts
+    marker: "# {mark} VidP-Edge (Ansible)"
+    block: |
+      {% for adresse, noms in commun_noms | dictsort %}
+      {{ adresse }} {{ noms | unique | join(' ') }}
+      {% endfor %}
+  vars:
+    # Adresse → noms : chaque machine de l'inventaire, plus « cloud » et « observation » pour
+    # la machine qui porte ce rôle (le même nom marche avec 4, 3 ou 2 machines).
+    commun_noms: >-
+      {%- set n = {} -%}
+      {%- for h in groups['all'] -%}
+      {%- set _ = n.update({hostvars[h].adresse_privee: n.get(hostvars[h].adresse_privee, []) + [h]}) -%}
+      {%- endfor -%}
+      {%- for role in ['cloud', 'observation'] -%}
+      {%- set a = hostvars[groups[role][0]].adresse_privee -%}
+      {%- set _ = n.update({a: n[a] + [role]}) -%}
+      {%- endfor -%}
+      {{ n }}

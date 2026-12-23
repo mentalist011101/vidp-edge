@@ -1,0 +1,26 @@
+# chrony (S4-2 c, D8) : l'observation sert de référence, les autres machines la suivent.
+---
+- name: Configuration de chrony
+  ansible.builtin.copy:
+    src: "{{ chrony_fichiers }}/{{ 'observation' if chrony_reference else 'noeud' }}.conf"
+    dest: /etc/chrony/chrony.conf
+    mode: "0644"
+  notify: Redémarrer chrony
+
+- name: Machines autorisées à demander l'heure à la référence
+  ansible.builtin.copy:
+    dest: /etc/chrony/conf.d/vidp-clients.conf
+    mode: "0644"
+    content: |
+      # Machines de l'inventaire (Ansible, S5-4).
+      {% for h in groups['all'] if hostvars[h].adresse_privee != adresse_privee %}
+      allow {{ hostvars[h].adresse_privee }}
+      {% endfor %}
+  when: chrony_reference
+  notify: Redémarrer chrony
+
+- name: Service chrony démarré au démarrage de la machine
+  ansible.builtin.service:
+    name: chrony
+    state: started
+    enabled: true

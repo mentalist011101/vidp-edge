@@ -28,6 +28,9 @@ deploy/ansible/pki/
 models/
 data/
 
+# Ansible : artefacts téléchargés sur le poste de contrôle (k3s…)
+deploy/ansible/.cache/
+
 # Terraform
 .terraform/
 *.tfstate
