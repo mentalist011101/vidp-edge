@@ -78,10 +78,17 @@ Contrôles du point 9 : quand l'un d'eux échoue, le script écrit `INVALIDE` av
 | `pilote.py` | `PiloteCompose` (dev) et `PiloteK3s` (VM, SSH et `k3s kubectl`) |
 | `lancer.py` | Déroulé, reprise en direct, export, contrôles de validité, campagne |
 | `verifier_segments.py` | Décodage et durée de chaque segment, exécuté dans le conteneur du worker |
-| `k3s.exemple.json` | Adresses des machines, carte réseau des Edge, Prometheus et Loki, commande Ansible du mode |
+| `k3s.exemple.json` | Adresses des machines, carte réseau des Edge, commande Ansible du mode |
 
 Notions :
 - **Espace de noms réseau** : la vue du réseau d'un processus (cartes, règles, routes). Dans le Compose de dev, chaque conteneur a le sien. `nsenter -n` exécute `nft` ou `tc` dans celui de `edge-a`, sans toucher au réseau de la machine.
 - **Minuteur `systemd-run --on-active`** : une tâche que systemd lance seul après un délai. Le retrait d'une coupure ne dépend donc pas du réseau qu'elle coupe.
+
+Sur les VM (`--pilote k3s`, procédure convenue avec A sur #187) :
+- **variables du mode** : la commande `remettre_variables` est relancée avec `-e '{"edge_env_essai": {…}}'` (#196), ce qui rejoue aussi la vérification des images ;
+- **remise à zéro** : Cloud, worker et Edge à 0 réplique ; tables du Cloud vidées (`TRUNCATE`) ; PVC des buffers et des médias supprimés (le fournisseur `local-path` efface lui-même leurs dossiers) ; manifeste `vidp.yaml` réappliqué ; attente de chaque Deployment ;
+- **Prometheus et Loki** n'écoutent que les machines de l'inventaire : le script les lit par un **tunnel SSH** vers l'observation (`ssh -L`), ouvert le temps de l'export.
+
+Notion : un **tunnel SSH** (`ssh -L port_local:127.0.0.1:9090 observation`) fait suivre les connexions d'un port du poste de contrôle vers un port de l'observation, à travers la connexion SSH déjà autorisée. Rien n'est ouvert de plus sur le pare-feu.
 
 Le Compose de dev n'est jamais une mesure (D12) : une seule machine, une seule caméra pour les deux Edge, coupure restreinte à l'adresse du Cloud. Un test de bout en bout (`tests/e2e/test_essai_compose.py`, job « script d'essai ») y lance un essai raccourci, puis l'analyse.

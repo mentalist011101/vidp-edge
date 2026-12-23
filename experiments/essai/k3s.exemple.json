@@ -3,8 +3,8 @@
             "observation": "192.0.2.30"},
   "cartes": {"edge-a": "ens3", "edge-b": "ens3"},
   "utilisateur": "ubuntu",
-  "prometheus_url": "http://192.0.2.30:9090",
-  "loki_url": "http://192.0.2.30:3100",
-  "remettre_variables": ["ansible-playbook", "-i", "deploy/ansible/inventaires/vm.yml",
-                         "deploy/ansible/site.yml", "--tags", "services"]
+  "remettre_variables": ["ansible-playbook", "-i", "deploy/ansible/inventaires/exemple-4-machines.yml",
+                         "deploy/ansible/site.yml", "--tags", "services",
+                         "-e", "@deploy/ansible/secrets.yml", "--vault-password-file",
+                         "deploy/ansible/vault-password"]
 }

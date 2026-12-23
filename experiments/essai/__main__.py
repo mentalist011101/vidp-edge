@@ -18,8 +18,8 @@ def pilote_depuis(args: argparse.Namespace) -> Pilote:
     if args.config is None:
         raise SystemExit("--config est requis avec --pilote k3s (voir k3s.exemple.json)")
     c = json.loads(args.config.read_text())
-    return PiloteK3s(hotes=c["hotes"], cartes=c["cartes"], prometheus_url=c["prometheus_url"],
-                     loki_url=c.get("loki_url"), utilisateur=c.get("utilisateur", "ubuntu"),
+    return PiloteK3s(hotes=c["hotes"], cartes=c["cartes"],
+                     utilisateur=c.get("utilisateur", "ubuntu"),
                      remettre_variables=c.get("remettre_variables"))
 
 

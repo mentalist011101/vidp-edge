@@ -375,13 +375,26 @@ def exporter(dossier: Path, pilote: Pilote, d: Deroule) -> None:
     (dossier / "configuration" / "services.json").write_text(
         json.dumps(pilote.configuration(), indent=1, ensure_ascii=False))
     (dossier / "machines.json").write_text(json.dumps(pilote.machines(), indent=1))
+    _exporter_depuis_observation(dossier, pilote, d)
+
+
+def _exporter_depuis_observation(dossier: Path, pilote: Pilote, d: Deroule) -> None:
     debut, fin = d.phases["chauffe"][0], d.phases["vidange"][1]
-    echecs = exporter_prometheus(pilote.prometheus_url, debut, fin, dossier)
+    try:
+        with pilote.observation() as (prometheus, loki):
+            _exporter_observation(dossier, d, prometheus, loki, debut, fin)
+    except RuntimeError as e:  # tunnel SSH impossible : rien n'est exporté
+        d.invalide.append(f"accès à l'observation : {e}")
+
+
+def _exporter_observation(dossier: Path, d: Deroule, prometheus: str, loki: str | None,
+                          debut: float, fin: float) -> None:
+    echecs = exporter_prometheus(prometheus, debut, fin, dossier)
     d.invalide += [f"export Prometheus : {e}" for e in echecs]
     d.invalide += couverture_observation(dossier, fin)
     d.invalide += _horloge(dossier, d)
-    for nom, fonction, url in (("énergie", exporter_energie, pilote.prometheus_url),
-                               ("journaux", exporter_loki, pilote.loki_url)):
+    for nom, fonction, url in (("énergie", exporter_energie, prometheus),
+                               ("journaux", exporter_loki, loki)):
         if not url:
             d.notes.append(f"{nom} : non exporté (pas d'adresse)")
             continue
