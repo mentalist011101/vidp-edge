@@ -59,11 +59,6 @@
       exit 1
     executable: /bin/bash
     creates: "{{ archive }}"
-  vars:
-    archive: "{{ cache_controle }}/images/{{ item.key | regex_replace('^.*@sha256:', '') }}.tar"
-    origine: "{{ item.value.manifeste }}"
-    sources: >-
-      {% set liste = [origine] %}{% for m in images_miroirs | dict2items %}{% if origine.startswith(m.key) %}{% set _ = liste.append(m.value ~ origine[m.key | length:]) %}{% endif %}{% endfor %}{{ liste }}
   loop: "{{ ansible_play_hosts | map('extract', hostvars, 'images_noms') | map('dict2items') | flatten | unique }}"
   loop_control:
     label: "{{ item.key }}"
@@ -71,6 +66,14 @@
   run_once: true
   vars:
     ansible_become: false
+    archive: "{{ cache_controle }}/images/{{ item.key | regex_replace('^.*@sha256:', '') }}.tar"
+    origine: "{{ item.value.manifeste }}"
+    sources: >-
+      {%- set liste = [origine] -%}
+      {%- for m in images_miroirs | dict2items if origine.startswith(m.key) -%}
+      {%- set _ = liste.append(m.value ~ origine[m.key | length:]) -%}
+      {%- endfor -%}
+      {{ liste }}
 
 - name: Dossier des images sur le nœud
   ansible.builtin.file:
