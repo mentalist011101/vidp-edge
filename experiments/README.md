@@ -16,14 +16,25 @@ uv run python -m experiments.analyseur complet experiments/runs --slo-segment 15
 Deux étapes, comme le veut le point 7 :
 
 1. **`nominal`** : seulement les régimes nominaux. Statistiques par configuration (mode et perturbation), par Edge et par type d'événement (360p, 480p, sous-titre final, brouillon), puis **SLO proposés** à partir des essais HY. Les SLO sont inscrits dans le protocole par une PR, puis figés.
-2. **`complet`** : avec les SLO figés. Pour chaque essai : temps de reprise, pertes, finales manquantes, part de 480p remplacé, WER par boucle, extraits utiles, épisodes de violation, backlog, CPU, WSS, octets WAN, énergie par résultat utile. Ensuite : statistiques par phase et sur la fenêtre mesurée, volume évité, et règle de décision de D5 (point 11).
+2. **`complet`** : avec les SLO figés. Pour chaque essai : temps de reprise, pertes, finales manquantes, part de 480p remplacé, WER par boucle, extraits utiles, épisodes de violation, backlog, CPU, WSS, octets WAN, énergie par résultat utile, décomposition du retard. Ensuite : statistiques par phase et sur la fenêtre mesurée, volume évité, décomposition du retard par configuration, et règle de décision de D5 (point 11).
+
+**Décomposition du retard** (point 6, à la place du témoin `edge-b`) : pour chaque segment 360p et chaque version finale de `edge-a`, le retard est découpé en trois parts, avec leur médiane et leur p95 par phase.
+- **Edge** = `produit` de l'élément envoyé − instant de capture ;
+- **attente et WAN** = son `recu` au Cloud − son `produit` ;
+- **Cloud** = `recu` de l'événement − `recu` du dernier élément dont le Cloud avait besoin.
+
+L'élément envoyé dépend du cas :
+- en EF et HY : le segment lui-même (pas de part Cloud), ou l'audio Opus du bloc pour une version finale ;
+- en CO : les morceaux de l'original qui couvrent l'événement, pris à leur dernier `produit` et à leur dernier `recu`.
+
+Les trois parts s'additionnent en la latence. La part qui monte pendant la perturbation désigne l'étape qui limite. Les valeurs viennent des tables du Cloud : `produit` y est l'horodatage de l'Edge, envoyé avec l'élément (`X-VidP-Produit`). La part « attente et WAN » mêle les deux horloges, donc l'incertitude d'horloge s'y applique.
 
 Les résultats vont dans `experiments/analyse/` par défaut, comme le prévoit le point 10 (`<étape>.json` et un résumé `<étape>.txt`) : les données brutes ne sont jamais réécrites. Les essais marqués `INVALIDE` sont comptés et exclus.
 
 | Module | Rôle |
 |---|---|
 | `analyseur/essai.py` | Lecture d'un dossier d'essai (point 10) ; format de `phases.json` |
-| `analyseur/grandeurs.py` | Latences, rattachement aux phases, pertes, retard, temps de reprise, finales manquantes, épisodes de violation (points 6 et 7) |
+| `analyseur/grandeurs.py` | Latences, rattachement aux phases, pertes, retard, temps de reprise, finales manquantes, épisodes de violation, décomposition du retard (points 6 et 7) |
 | `analyseur/utile.py` | WER par boucle (normalisation et écoute de S0-1 ter), segments, blocs et extraits utiles (point 6) |
 | `analyseur/metriques.py` | Exports Prometheus (`REQUETES`, partagé avec le script d'essai) : backlog, CPU, WSS, octets WAN, changements de décision |
 | `analyseur/stats.py` | Percentiles, bootstrap par essai, différences par bloc, SLO, règle de D5 (points 7, 8 et 11) |
