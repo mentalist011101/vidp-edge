@@ -3,8 +3,9 @@
 # poste de contrôle, puis copié (aucun téléchargement sur les machines, D12).
 tableaux_grafana:
   version: "13.4.1"
-  url: A_RELEVER
-  empreinte: A_RELEVER
+  # Adresse et empreinte publiées par grafana.com (API des versions, paquet linux amd64).
+  url: https://dl.grafana.com/grafana/release/13.4.1/grafana_13.4.1_50820429376_linux_amd64.tar.gz
+  empreinte: b5b19a018c5cd20bb94b6fdbe248a1572a04a51b060e9cf4ee16275ccc8f32ba
 tableaux_utilisateur: vidp-mesure
 tableaux_opt: /opt/vidp/grafana-13.4.1
 tableaux_conf: /etc/vidp/grafana

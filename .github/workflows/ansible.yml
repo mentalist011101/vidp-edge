@@ -54,8 +54,6 @@ jobs:
         working-directory: deploy/ansible
     steps:
       - uses: actions/checkout@v4
-      - name: RELEVÉ TEMPORAIRE de l'archive de Grafana
-        run: curl -fsSL https://grafana.com/api/grafana/versions/13.4.1/packages/amd64/linux
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"   # ansible 15 demande Python 3.13 ou plus
@@ -130,6 +128,15 @@ jobs:
           curl -s http://127.0.0.1:9091/api/v1/targets | python3 -m json.tool | grep -E '"(job|health|lastError|scrapeUrl)"' || true
           sudo journalctl -u vidp-prometheus-agent --no-pager | grep -v out-of-order | tail -30 || true
           exit 1
+      - name: Vérifier le tableau de la démo (Grafana de l'observation)
+        run: |
+          mdp=$(sed -n 's/^grafana_mot_de_passe: //p' "$RUNNER_TEMP/secrets.yml")
+          for i in $(seq 30); do curl -fs http://127.0.0.1:3000/api/health && break; sleep 5; done
+          curl -fs http://127.0.0.1:3000/api/dashboards/uid/vidp-demo | python3 -c "import json,sys; t=json.load(sys.stdin)['dashboard']; print(t['title']); assert t['uid'] == 'vidp-demo'"
+          for uid in prometheus loki; do
+            curl -fs -u "admin:$mdp" "http://127.0.0.1:3000/api/datasources/uid/$uid/health" || { sudo journalctl -u vidp-grafana --no-pager -n 40; exit 1; }
+            echo
+          done
       - name: Vérifier les journaux (Loki de l'observation)
         working-directory: deploy/ansible
         run: |

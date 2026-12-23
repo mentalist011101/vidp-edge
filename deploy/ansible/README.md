@@ -83,7 +83,7 @@ cd deploy/ansible
 ```
 
 ```bash
-ansible-vault create secrets.yml   # k3s_jeton et postgres_mot_de_passe, au moins 16 caractères aléatoires chacun
+ansible-vault create secrets.yml   # k3s_jeton, postgres_mot_de_passe et grafana_mot_de_passe, au moins 16 caractères aléatoires chacun
 ```
 
 `images.json` est l'artefact « images » d'une exécution du workflow « Images » sur main. On le place dans `deploy/ansible/`, ou on donne son chemin par `-e images_manifeste=…`. La vérification des signatures demande `cosign` sur le poste de contrôle (version de `COSIGN_VERSION` dans le workflow).
@@ -219,3 +219,15 @@ Interroger depuis le poste de contrôle (le port 3100 n'est ouvert qu'aux machin
 ```bash
 ssh observation "curl -sG http://127.0.0.1:3100/loki/api/v1/query_range --data-urlencode 'query={job=\"vidp\", node=\"edge-a\"} | json | event=\"edge-a/…\"'"
 ```
+
+## Tableau de bord (rôle `tableaux`, S4-5)
+
+- **Grafana** : binaire officiel (adresse et empreinte publiées par grafana.com), vérifié sur le poste de contrôle, en service systemd sur l'observation. Le tableau de la démo et les sources de données viennent de `observability/grafana/`.
+- **Accès** : Grafana n'écoute que sur `127.0.0.1:3000` de l'observation, donc aucun port n'est ouvert. On l'ouvre par un tunnel SSH, par exemple depuis le Codespace :
+
+  ```bash
+  ssh -N -L 3000:127.0.0.1:3000 ubuntu@<adresse de l'observation>
+  ```
+
+  Puis http://localhost:3000, en accès anonyme en lecture seule. Le compte `admin` a le mot de passe `grafana_mot_de_passe` de `secrets.yml` (Ansible Vault, D9).
+- **Sans Internet** : Grafana n'installe aucune extension au démarrage et n'envoie aucune statistique.
