@@ -1,6 +1,9 @@
 # deploy/ansible/
 
-Déploiement des machines par Ansible (S5-4, décisions D2, D6, D9, D12). **Partie a** (ce dossier aujourd'hui) : le socle des machines et le cluster k3s. Partie b : les services sur k3s et les images vérifiées. Partie c : Terraform pour nos VM de test et redéploiement chronométré.
+Déploiement des machines par Ansible (S5-4, décisions D2, D6, D9, D12) :
+- **partie a** : le socle des machines et le cluster k3s ;
+- **partie b** : les services de l'application sur k3s, les images vérifiées et le mTLS branché ;
+- **partie c**, à venir : Terraform pour nos VM de test, la copie des images sans registre et le redéploiement chronométré.
 
 **Ansible** se lance depuis un poste de contrôle et se connecte aux machines par SSH. Il décrit l'état voulu ; le relancer ne change que ce qui diffère (on dit qu'il est **idempotent**).
 
@@ -15,6 +18,9 @@ Déploiement des machines par Ansible (S5-4, décisions D2, D6, D9, D12). **Part
 | `roles/chrony` | Pose les fichiers de [`observability/chrony/`](../../observability/chrony/) : l'observation sert de référence de temps, les autres la suivent (S4-2 c, D8). Sur la référence, autorise l'adresse exacte de chaque machine de l'inventaire. |
 | `roles/pare_feu` | ufw : tout est refusé en entrée, sauf ce que décrit le tableau suivant. |
 | `roles/k3s` | k3s v1.35.11 (version du banc S2-6) : serveur au Cloud, agents sur les Edge (D6). |
+| `roles/images` | Sur le poste de contrôle, avant toute modification des machines : chaque image d'`images.json` doit être désignée par son empreinte et signée par le workflow « Images » sur main (cosign, D9). |
+| `roles/pki` | Certificats du mTLS (S5-1, voir plus bas). |
+| `roles/services` | Secrets en fichiers, vidéos de la caméra, manifestes Kubernetes des services (voir « Services »). |
 
 **Pare-feu.** Les ports internes ne sont ouverts qu'aux adresses des machines de l'inventaire. Cela marche aussi quand les machines n'ont que des adresses publiques.
 
@@ -22,7 +28,7 @@ Déploiement des machines par Ansible (S5-4, décisions D2, D6, D9, D12). **Part
 |---|---|---|
 | toutes | 22/tcp (SSH) | |
 | nœuds k3s (Cloud, Edge) | | 10250/tcp (kubelet), 8472/udp (réseau des pods, VXLAN), et tout depuis les réseaux des pods et des services de k3s (documentation de k3s pour ufw) |
-| Cloud | 80 et 443/tcp (page publique, Nginx, D11) | 6443/tcp (API de k3s, jointe par les agents) |
+| Cloud | 80 et 443/tcp (page publique, Nginx, D11) | 6443/tcp (API de k3s, jointe par les agents) ; **8443/tcp (entrée mTLS) aux seuls Edge** |
 | Observation | | 123/udp (NTP), 9090/tcp (métriques reçues par Prometheus), 3100/tcp (journaux reçus par Loki) |
 
 **k3s sans téléchargement sur les machines** (installation « air-gap » de la documentation de k3s ; pas d'Internet à la démo, D12) :
@@ -33,6 +39,34 @@ Déploiement des machines par Ansible (S5-4, décisions D2, D6, D9, D12). **Part
 **Réglages de k3s :**
 - Traefik, le répartiteur intégré (servicelb) et metrics-server sont désactivés : Nginx sert le trafic (D11) et Prometheus les métriques (D8). Cela économise de la mémoire sur le Cloud de 4 Go.
 - Chaque nœud porte une étiquette par rôle (`vidp/edge=true`, `vidp/cloud=true`, `vidp/observation=true`), pour placer les services (partie b).
+
+## Services (partie b)
+
+Le rôle `services` écrit tous les manifestes dans un seul fichier du serveur k3s, `/var/lib/rancher/k3s/server/manifests/vidp.yaml`. k3s applique ce fichier dès qu'il change et retire ce qui en disparaît ; c'est sa fonction de manifestes « auto-deploy ». Le rôle attend ensuite que chaque service soit prêt.
+
+**Où tourne chaque service**, dans l'espace de noms `vidp` :
+
+| Service | Où | Particularités |
+|---|---|---|
+| `postgres` | Cloud | Mot de passe lu dans un fichier (`POSTGRES_PASSWORD_FILE`). |
+| `cloud` (API) | Cloud | Mot de passe de la base lu par libpq dans `PGPASSFILE` : l'URL ne contient aucun secret. |
+| `cloud-worker` | Cloud | Un seul processus (D12, #58). |
+| `nginx-mtls` | Cloud | Gabarit [`deploy/nginx/mtls.conf.template`](../nginx/mtls.conf.template). **Réseau de l'hôte**, port 8443 : les Edge arrivent par l'adresse du nœud Cloud (D6), et le pare-feu de la machine filtre ce port. |
+| un Deployment par Edge, du nom de la machine | cet Edge | L'Edge et sa caméra simulée dans le même pod : l'Edge lit `rtsp://127.0.0.1:8554/camN`. |
+
+**Ce qui vaut pour tous les services :**
+- Les **images de nos services** viennent d'`images.json`, désignées par leur empreinte, et sont tirées de GHCR. Les paquets sont publics : aucun accès à configurer.
+- Les **images tierces** (PostgreSQL, Nginx non-root, MediaMTX) sont aussi désignées par leur empreinte, dans `group_vars/all.yml`.
+- Les conteneurs sont **durcis** (D9) : utilisateur non-root, système de fichiers en lecture seule, aucune capacité, profil seccomp par défaut.
+- Les **états** sont dans des volumes `local-path`, des dossiers sur le nœud du pod fournis par k3s : base, médias, travail, buffer et imports de chaque Edge.
+
+**Ce qui vaut pour les Edge :**
+- Ils **tolèrent sans délai** les teintes `unreachable` et `not-ready` (banc S2-6). Sans cela, une coupure du WAN de plus de 5 min ferait évincer le pod de l'Edge, qui doit justement continuer seul.
+- Ils joignent le Cloud par `https://cloud:8443`. Le nom `cloud` est dans le certificat du Cloud, et le pod le résout vers l'adresse du nœud Cloud (`hostAliases`).
+- Ils lisent `EDGE_TLS_*` dans `/etc/vidp/pki`, monté en lecture seule. Le nom d'inventaire de l'Edge est son `EDGE_NODE_ID` et le CN de son certificat.
+- Les vidéos de `camera/videos/*.mp4` du poste de contrôle sont copiées dans `/var/lib/vidp/camera/videos` ; sans vidéo, la caméra diffuse une mire. Le flux est `cam1`, `cam2`… dans l'ordre de l'inventaire, ou `edge_flux` par machine.
+
+**Pas encore là** : services d'observation sur les VM (PR à part), entrée HTTPS publique (D11), voie par copie des images sans registre (partie c).
 
 ## Lancer
 
@@ -49,8 +83,10 @@ cd deploy/ansible
 ```
 
 ```bash
-ansible-vault create secrets.yml   # contenu : k3s_jeton: <au moins 16 caractères aléatoires>
+ansible-vault create secrets.yml   # k3s_jeton et postgres_mot_de_passe, au moins 16 caractères aléatoires chacun
 ```
+
+`images.json` est l'artefact « images » d'une exécution du workflow « Images » sur main. On le place dans `deploy/ansible/`, ou on donne son chemin par `-e images_manifeste=…`. La vérification des signatures demande `cosign` sur le poste de contrôle (version de `COSIGN_VERSION` dans le workflow).
 
 ```bash
 ansible-playbook -i inventaires/exemple-4-machines.yml site.yml -e @secrets.yml --ask-vault-pass
@@ -61,18 +97,21 @@ ansible-playbook -i inventaires/exemple-4-machines.yml site.yml -e @secrets.yml 
 - **`adresse_privee`** : par défaut, c'est l'adresse de la carte réseau principale. À fixer dans l'inventaire si les machines ont plusieurs cartes.
 - **L'observation n'est pas dans le cluster k3s**, sauf si elle partage la machine du Cloud. La façon d'y lancer Prometheus, Loki et Grafana relève de la partie b.
 
-## Vérification
+## Vérification (job de CI)
 
 Le job « Ansible » de la CI ([`ansible.yml`](../../.github/workflows/ansible.yml)) :
 1. lint le playbook, avec le profil le plus strict d'ansible-lint (production) ;
-2. le joue sur la machine du job (Ubuntu 24.04), placée dans les trois groupes ;
+2. le joue sur la machine du job (Ubuntu 24.04), placée dans les trois groupes, avec les images de la dernière exécution réussie du workflow « Images » sur main, vérifiées par cosign ;
 3. vérifie que le second passage ne change rien ;
 4. contrôle le résultat :
    - chrony est configuré comme référence ;
    - ufw est actif et refuse les entrées par défaut ;
    - le nœud k3s est prêt, avec ses étiquettes ;
    - CoreDNS est disponible, ce qui prouve que le pare-feu laisse passer le réseau des services ;
-   - Traefik et metrics-server sont absents.
+   - Traefik et metrics-server sont absents ;
+   - les services sont prêts, les certificats posés ;
+   - Nginx refuse une requête sans certificat client (400) ;
+   - **envoi réel** : la caméra diffuse une mire, l'Edge découpe et envoie par Nginx en mTLS, et le Cloud liste la vidéo de l'Edge.
 
 **Pas encore vérifié** (partie c, sur nos VM) :
 - un agent sur une autre machine que le serveur ;
@@ -107,8 +146,9 @@ Ensuite, on versionne ces deux fichiers. Le mot de passe du coffre ne va jamais 
 - le nom d'inventaire d'un Edge est son `EDGE_NODE_ID` ;
 - `EDGE_CLOUD_URL` doit utiliser un nom ou une adresse présents dans le certificat du Cloud.
 
-**Reste à S5-4 (#32) :**
+**Branchés par S5-4 b (#170) :**
+- le rôle est inclus dans `site.yml` ;
+- `/etc/vidp/pki` est monté dans les conteneurs (Edge : `EDGE_TLS_*` ; Cloud : Nginx) ;
+- le port 8443 du Cloud est ouvert aux seuls Edge.
 
-- inclure le rôle dans le playbook complet ;
-- monter `/etc/vidp/pki` dans les conteneurs (Edge : `EDGE_TLS_*`, Cloud : Nginx) ;
-- ouvrir le port 8443 du Cloud aux seuls Edge.
+Une machine qui porte à la fois le Cloud et un Edge reçoit les deux certificats.
