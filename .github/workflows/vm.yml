@@ -129,10 +129,11 @@ jobs:
           # 8443 (entrée mTLS) : ouvert à l'Edge, fermé à l'observation et à la machine hôte.
           ansible edge -i "$INVENTAIRE" -m ansible.builtin.command -a "nc -z -w 5 10.77.0.20 8443"
           ansible observation -i "$INVENTAIRE" -m ansible.builtin.shell -a "! nc -z -w 5 10.77.0.20 8443"
-          ! nc -z -w 5 10.77.0.20 8443
+          # « ! commande » ne fait pas échouer une étape bash (set -e l'ignore) : test explicite.
+          if nc -z -w 5 10.77.0.20 8443; then echo "8443 joignable depuis la machine hôte"; exit 1; fi
           # 6443 (API k3s) : ouvert aux machines de l'inventaire, fermé à la machine hôte.
           ansible observation -i "$INVENTAIRE" -m ansible.builtin.command -a "nc -z -w 5 10.77.0.20 6443"
-          ! nc -z -w 5 10.77.0.20 6443
+          if nc -z -w 5 10.77.0.20 6443; then echo "6443 joignable depuis la machine hôte"; exit 1; fi
           # 123/udp (NTP) de l'observation : chrony des autres machines la joint (étape précédente).
           nc -z -w 5 10.77.0.20 22
       - name: Envoi réel de la VM Edge vers la VM Cloud (mTLS)
