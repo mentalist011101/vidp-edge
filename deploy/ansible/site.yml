@@ -5,6 +5,7 @@
   hosts: localhost
   connection: local
   gather_facts: false
+  tags: [services]   # les images sont revérifiées aussi quand seuls les services sont rejoués
   vars:
     # Poste de contrôle, sans sudo (cosign est dans le PATH de l'utilisateur). Une variable :
     # elle l'emporte sur ansible_become de l'inventaire, ce que le mot-clé become ne fait pas.
@@ -51,6 +52,7 @@
 
 - name: Services de l'application sur k3s
   hosts: cloud:edge
+  tags: [services]   # rejouée seule par le script d'essai : --tags services -e @mode.yml
   pre_tasks:
     # Adresses de toutes les machines (eBPF, agents) même quand le socle n'est pas rejoué.
     - name: Faits des autres machines  # noqa: run-once[task] (stratégie linéaire)

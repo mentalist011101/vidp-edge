@@ -41,3 +41,47 @@ En plus du point 10 :
 - `cloud/decodage.csv` : `node,video,variante,numero,decodable,duree_s` ;
 - `metriques/<nom>.json` : une réponse `query_range` par entrée de `REQUETES` ;
 - `energie_cpu.json` : sortie de `energie.py collecter`, du début de la chauffe à la fin de la vidange.
+
+## Script d'essai (S6-1)
+
+Un essai se lance en une commande ; il produit le dossier du point 10 dans `experiments/runs/`.
+
+```bash
+# Développement (Compose de dev, une seule machine) : durées raccourcies, jamais une mesure.
+uv run python -m experiments.essai --pilote compose --echelle 0.15 lancer --mode HY --perturbation P1
+
+# VM (déploiement k3s de #175), aux durées du protocole : un essai, ou une campagne dans l'ordre tiré.
+uv run python -m experiments.essai --pilote k3s --config experiments/essai/k3s.json lancer --mode HY --perturbation P1 --bloc 1
+uv run python -m experiments.essai --pilote k3s --config experiments/essai/k3s.json campagne --priorite 1
+```
+
+Déroulé (points 3 et 4) :
+1. **Remise à zéro** : services arrêtés, volumes vidés (buffers, base et fichiers du Cloud), variables du mode appliquées (point 2), services relancés. Le script relit ensuite l'environnement réel des Edge, et s'arrête si les variables du mode n'y sont pas.
+2. Vérification des empreintes des vidéos (`videos.md`) ; heure de démarrage des caméras.
+3. **Chauffe**, puis **régime nominal**.
+4. **Perturbation** sur `edge-a` : le retrait est d'abord **planifié sur l'Edge lui-même** (`systemd-run`), puis la perturbation est appliquée. Chaque commande est journalisée dans `phases.json`, avec son heure UTC à la milliseconde et l'état lu juste après (`nft list`, `tc qdisc show`).
+5. **Récupération** : toutes les 15 s, le script lit les segments reçus au Cloud et calcule la reprise de `edge-a`, avec la règle du point 6 (même code que l'analyse). La phase finit à la fin de la première fenêtre de 60 s qui tient le seuil, ou au bout de 15 min (« non repris »).
+6. **Retour au nominal**, puis arrêt des caméras : leurs ffmpeg sont gelés par `SIGSTOP`, si bien que MediaMTX ne relance pas la diffusion.
+7. **Vidange**, jusqu'à ce que plus rien n'attende dans les buffers ni au Cloud, ou 30 min (« non vidé »).
+8. **Export** des données brutes du point 10 : tables du Cloud, décodage des segments, buffers, `politique.json`, configuration des services, machines, métriques Prometheus (`REQUETES`), séries de l'énergie, journaux Loki.
+
+Contrôles du point 9 : quand l'un d'eux échoue, le script écrit `INVALIDE` avec la raison. En campagne, un essai invalide est relancé juste après son bloc.
+- perturbation appliquée à plus de 2 s de l'heure prévue, ou non retirée ;
+- incertitude d'horloge > 0,1 s ;
+- données de l'observation absentes plus de 60 s avant la fin ;
+- empreinte des vidéos différente.
+
+| Module (`essai/`) | Rôle |
+|---|---|
+| `plan.py` | Modes, perturbations, durées, ordre tiré (vérifié contre `random.Random(20261223)` par un test) |
+| `perturbations.py` | Commandes nft, tc et stress-ng, et le retrait planifié (`systemd-run`) |
+| `pilote.py` | `PiloteCompose` (dev) et `PiloteK3s` (VM, SSH et `k3s kubectl`) |
+| `lancer.py` | Déroulé, reprise en direct, export, contrôles de validité, campagne |
+| `verifier_segments.py` | Décodage et durée de chaque segment, exécuté dans le conteneur du worker |
+| `k3s.exemple.json` | Adresses des machines, carte réseau des Edge, Prometheus et Loki, commande Ansible du mode |
+
+Notions :
+- **Espace de noms réseau** : la vue du réseau d'un processus (cartes, règles, routes). Dans le Compose de dev, chaque conteneur a le sien. `nsenter -n` exécute `nft` ou `tc` dans celui de `edge-a`, sans toucher au réseau de la machine.
+- **Minuteur `systemd-run --on-active`** : une tâche que systemd lance seul après un délai. Le retrait d'une coupure ne dépend donc pas du réseau qu'elle coupe.
+
+Le Compose de dev n'est jamais une mesure (D12) : une seule machine, une seule caméra pour les deux Edge, coupure restreinte à l'adresse du Cloud. Un test de bout en bout (`tests/e2e/test_essai_compose.py`, job « script d'essai ») y lance un essai raccourci, puis l'analyse.
