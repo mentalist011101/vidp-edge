@@ -6,7 +6,8 @@
   réseau de la machine), restreintes à l'adresse du Cloud, car la caméra est un autre conteneur.
 - `PiloteK3s` : le déploiement de #175 (k3s, Ansible), piloté depuis le poste de contrôle par
   SSH ; `k3s kubectl` sur le serveur (Cloud). Les perturbations portent sur toute la carte
-  réseau de `edge-a` (protocole, point 3).
+  réseau de `edge-a` (protocole, point 3). Prometheus et Loki, qui n'écoutent que les machines
+  de l'inventaire, sont lus par un tunnel SSH vers l'observation (#187).
 
 Toutes les commandes passent par un `Executeur`, remplaçable dans les tests.
 """
@@ -15,7 +16,11 @@ from __future__ import annotations
 
 import json
 import shlex
+import socket
 import subprocess
+import time
+from collections.abc import Iterator
+from contextlib import AbstractContextManager, contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -78,8 +83,6 @@ def instant_docker(texte: str) -> float:
 
 class Pilote(Protocol):
     nom: str
-    prometheus_url: str
-    loki_url: str | None
 
     def remise_a_zero(self, variables: dict[str, str]) -> None: ...
     def demarrage_cameras(self) -> dict[str, float]: ...
@@ -95,6 +98,7 @@ class Pilote(Protocol):
     def configuration(self) -> dict[str, dict]: ...
     def machines(self) -> dict[str, dict]: ...
     def empreintes_videos(self) -> dict[str, str]: ...
+    def observation(self) -> AbstractContextManager[tuple[str, str | None]]: ...
 
 
 def requete_copie(table: str) -> str:
@@ -127,6 +131,10 @@ class PiloteCompose:
     construire: bool = True  # False : images déjà construites (CI)
     service_decodage: str | None = "cloud-worker"  # conteneur qui a ffmpeg et les médias
     _surcharge: Path | None = None
+
+    @contextmanager
+    def observation(self) -> Iterator[tuple[str, str | None]]:
+        yield self.prometheus_url, self.loki_url
 
     def _compose(self, *args: str) -> list[str]:
         fichiers = ["-f", str(self.racine / "docker-compose.dev.yml")]
@@ -247,12 +255,11 @@ class PiloteK3s:
 
     hotes: dict[str, str]
     cartes: dict[str, str]  # Edge → carte réseau (protocole : toute la carte)
-    prometheus_url: str
-    loki_url: str | None = None
     utilisateur: str = "ubuntu"
     espace: str = "vidp"
     executer: Executeur = executeur_local
     remettre_variables: list[str] | None = None  # commande Ansible du mode (voir README)
+    manifeste: str = "/var/lib/rancher/k3s/server/manifests/vidp.yaml"  # services_manifeste
     nom: str = "k3s"
 
     def _ssh(self, machine: str, commande: str, entree: bytes | None = None,
@@ -274,28 +281,48 @@ class PiloteK3s:
                         entree, delai_s)
 
     def remise_a_zero(self, variables: dict[str, str]) -> None:
-        """Deployments à 0, volumes vidés sur leur nœud, variables du mode, Deployments à 1."""
+        """Procédure de A (#187) : variables du mode par Ansible, applications à 0, tables
+        vidées, PVC supprimés (local-path efface leurs dossiers), manifeste réappliqué."""
         if self.remettre_variables:
-            r = self.executer([*self.remettre_variables, "-e",
-                               json.dumps({"edge_env_essai": variables})], None, 1800)
+            # Valeurs en chaînes : l'env d'un conteneur n'accepte pas de booléen ni de nombre.
+            mode = {"edge_env_essai": {k: str(v) for k, v in variables.items()}}
+            r = self.executer([*self.remettre_variables, "-e", json.dumps(mode)], None, 1800)
             if r.code != 0:
                 raise RuntimeError(f"Ansible : {r.erreur.strip()[-500:]}")
-        deploiements = ["postgres", "cloud", "cloud-worker", *EDGES]
-        self._kubectl("scale", "deployment", *deploiements, "--replicas=0")
-        self._kubectl("wait", "--for=delete", "pod", "--all", "--timeout=300s")
-        pvs = json.loads(self._kubectl("get", "pv", "-o", "json").texte)["items"]
-        for pv in pvs:
-            claim = pv["spec"].get("claimRef", {})
-            if claim.get("namespace") != self.espace:
-                continue
-            chemin = (pv["spec"].get("local") or pv["spec"].get("hostPath") or {}).get("path")
-            noeud = _noeud_du_pv(pv)
-            if chemin and noeud in self.hotes and chemin.startswith("/var/lib/rancher/"):
-                self._ok(noeud, f"sudo find {shlex.quote(chemin)} -mindepth 1 -delete")
-        self._kubectl("scale", "deployment", *deploiements, "--replicas=1")
-        for d in deploiements:
+        applis = ["cloud", "cloud-worker", *EDGES]
+        self._kubectl("scale", "deployment", *applis, "--replicas=0")
+        for app in ("cloud", "cloud-worker", "edge"):
+            # Selon la version, « plus aucun pod » est une erreur de kubectl : c'est le but ici.
+            commande = shlex.join(["wait", "--for=delete", "pod", "-l", f"app={app}",
+                                   "--timeout=300s"])
+            r = self._ssh("cloud", f"sudo k3s kubectl -n {self.espace} {commande}", delai_s=360)
+            if r.code != 0 and "no matching resources" not in r.erreur:
+                raise RuntimeError(f"cloud : kubectl {commande} : {r.erreur.strip()[-500:]}")
+        self.sql_csv(f"TRUNCATE {', '.join(TABLES)} RESTART IDENTITY CASCADE")
+        self._kubectl("delete", "pvc", *[f"{e}-buffer" for e in EDGES], "cloud-media",
+                      "cloud-travail", "--wait=true", "--timeout=300s", delai_s=360)
+        self._ok("cloud", f"sudo k3s kubectl apply -f {shlex.quote(self.manifeste)}")
+        for d in ["postgres", "nginx-mtls", *applis]:
             self._kubectl("rollout", "status", f"deployment/{d}", "--timeout=900s",
                           delai_s=960)
+
+    @contextmanager
+    def observation(self) -> Iterator[tuple[str, str | None]]:
+        """Tunnel SSH vers Prometheus (9090) et Loki (3100) de l'observation, ports locaux
+        libres ; fermé à la sortie."""
+        prom, loki = _port_libre(), _port_libre()
+        commande = ["ssh", "-N", "-o", "BatchMode=yes", "-o", "ExitOnForwardFailure=yes",
+                    "-L", f"127.0.0.1:{prom}:127.0.0.1:9090",
+                    "-L", f"127.0.0.1:{loki}:127.0.0.1:3100",
+                    f"{self.utilisateur}@{self.hotes['observation']}"]
+        tunnel = subprocess.Popen(commande, stdout=subprocess.DEVNULL,  # noqa: S603
+                                  stderr=subprocess.PIPE)
+        try:
+            _attendre_port(prom, tunnel)
+            yield f"http://127.0.0.1:{prom}", f"http://127.0.0.1:{loki}"
+        finally:
+            tunnel.terminate()
+            tunnel.wait(10)
 
     def demarrage_cameras(self) -> dict[str, float]:
         """Démarrage du conteneur `camera` de chaque pod d'Edge (précision : la seconde)."""
@@ -368,12 +395,20 @@ class PiloteK3s:
         return sortie
 
 
-def _noeud_du_pv(pv: dict) -> str | None:
-    """Nœud d'un volume local-path (affinité de nœud du PV)."""
-    termes = (pv["spec"].get("nodeAffinity", {}).get("required", {})
-              .get("nodeSelectorTerms", []))
-    for t in termes:
-        for e in t.get("matchExpressions", []):
-            if e.get("key") == "kubernetes.io/hostname" and e.get("values"):
-                return e["values"][0]
-    return None
+def _port_libre() -> int:
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+def _attendre_port(port: int, tunnel: subprocess.Popen, delai_s: float = 20) -> None:
+    fin = time.monotonic() + delai_s
+    while time.monotonic() < fin:
+        if tunnel.poll() is not None:
+            raise RuntimeError(f"tunnel SSH vers l'observation : {tunnel.stderr.read().decode()}")
+        try:
+            socket.create_connection(("127.0.0.1", port), 1).close()
+            return
+        except OSError:
+            time.sleep(0.2)
+    raise RuntimeError("tunnel SSH vers l'observation : pas de réponse")

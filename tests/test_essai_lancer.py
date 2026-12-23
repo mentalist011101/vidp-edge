@@ -6,6 +6,7 @@ import csv
 import io
 import json
 import sqlite3
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -38,8 +39,6 @@ class PiloteFaux:
 
     horloge: HorlogeFausse
     nom: str = "faux"
-    prometheus_url: str = "http://observation:9090"
-    loki_url: str | None = None
     lancees: list[str] = field(default_factory=list)
     coupure: tuple[float, float] | None = None
     retrait_prevu: float | None = None
@@ -56,6 +55,10 @@ class PiloteFaux:
 
     def demarrage_cameras(self) -> dict[str, float]:
         return {"edge-a": self.cameras, "edge-b": self.cameras}
+
+    @contextmanager
+    def observation(self):
+        yield "http://observation:9090", None
 
     def arreter_cameras(self) -> None:
         self.lancees.append(f"arret {self.horloge.t}")
