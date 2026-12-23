@@ -61,6 +61,14 @@ Decoupeur(ConfigDecoupeur('edge-a', 'cam1', 'Essai', 'mire:40', Path('/tmp/buffe
 ls /tmp/buffer/a-envoyer /tmp/buffer/a-transcrire
 ```
 
+**Fin de la vidéo** (#169 ; contrat, section 7 : « fin n'est envoyée que si le flux s'arrête pour de bon ») : quand la source est **finie** et que ffmpeg s'arrête sans erreur (code 0), la vidéo est terminée. Le découpeur écrit `videos/<video>/fin.json`, le corps du `PUT …/fin` (`{"dernier_segment", "fin"}`), une seule fois. Il dépose ensuite son descripteur (type `fin`) dans `a-envoyer/`, puis ne relance plus ffmpeg : il ne rejoue pas la source.
+
+- **Source finie :** un fichier ou `mire:<durée>` ; non pour RTSP ni `mire`. Pour une caméra sans boucle (`CAMERA_BOUCLE=0`), il faut le déclarer par `EDGE_SOURCE_FINIE=true` : une caméra RTSP qui plante et redémarre fait aussi sortir ffmpeg avec le code 0 (constaté avec MediaMTX). Une caméra en boucle n'envoie donc jamais de fin.
+- **`dernier_segment` :** le numéro du dernier segment ; en traitement `cloud`, celui du dernier morceau de l'original (décision de Luciano du 2026-12-23).
+- **Import :** même chose à la fin du fichier, avant `decoupe.json`.
+- **Après un redémarrage du conteneur :** une vidéo terminée n'est pas rouverte ; le découpeur reste au repos. Pour une nouvelle vidéo, changer `EDGE_FLUX` ou effacer `flux/<flux>.json`.
+- **Limite :** un import découpé avant cette version n'aura pas de fin.
+
 Tests : `pytest tests/test_decoupeur.py` (ignorés si ffmpeg est absent).
 
 ## Traitement « cloud » : baseline Cloud-only (#117)
@@ -145,7 +153,7 @@ Tests : `pytest tests/test_audio.py` (ffmpeg réel : flux Opus mono, conteneur O
 
 ## Envoyeur
 
-Parcourt `a-envoyer/` et envoie chaque élément au Cloud par un `PUT` adressé par sa clé (`docs/INTERFACES.md`, section 7) : la vidéo (`video.json`), puis les sous-titres (les plus récents d'abord), puis les segments 360p, puis 480p. Les éléments d'une vidéo attendent que la vidéo soit confirmée, sinon le Cloud répondrait 404.
+Parcourt `a-envoyer/` et envoie chaque élément au Cloud par un `PUT` adressé par sa clé (`docs/INTERFACES.md`, section 7) : la vidéo (`video.json`), sa fin quand elle est terminée (`fin.json`, `PUT …/fin`, #169), puis les sous-titres (les plus récents d'abord), puis les segments 360p, puis 480p. Les éléments d'une vidéo attendent que la vidéo soit confirmée, sinon le Cloud répondrait 404.
 
 | Réponse | Effet |
 |---|---|
