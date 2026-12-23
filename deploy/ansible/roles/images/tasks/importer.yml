@@ -41,18 +41,29 @@
   vars:
     ansible_become: false
 
-# Fichier nommé d'après l'empreinte : une image déjà copiée n'est pas recopiée.
+# Fichier nommé d'après l'empreinte : une image déjà copiée n'est pas recopiée. Chaque source
+# (registre d'origine, puis miroir de images_miroirs) est désignée par la même empreinte ; une
+# copie partielle est effacée avant la source suivante.
 - name: Copier chaque image dans un fichier (skopeo, linux/amd64)
-  ansible.builtin.command:
-    argv:
-      - skopeo
-      - --override-os=linux
-      - --override-arch=amd64
-      - copy
-      - --quiet
-      - "docker://{{ item.value.manifeste }}"
-      - "docker-archive:{{ cache_controle }}/images/{{ item.key | regex_replace('^.*@sha256:', '') }}.tar:{{ item.value.fichier }}"
-    creates: "{{ cache_controle }}/images/{{ item.key | regex_replace('^.*@sha256:', '') }}.tar"
+  ansible.builtin.shell:
+    cmd: |
+      set -u
+      for source in {{ sources | map('quote') | join(' ') }}; do
+        if skopeo --override-os=linux --override-arch=amd64 copy --quiet --retry-times 2 \
+            "docker://$source" {{ ('docker-archive:' ~ archive ~ ':' ~ item.value.fichier) | quote }}; then
+          exit 0
+        fi
+        rm -f {{ archive | quote }}
+        echo "échec depuis $source" >&2
+      done
+      exit 1
+    executable: /bin/bash
+    creates: "{{ archive }}"
+  vars:
+    archive: "{{ cache_controle }}/images/{{ item.key | regex_replace('^.*@sha256:', '') }}.tar"
+    origine: "{{ item.value.manifeste }}"
+    sources: >-
+      {% set liste = [origine] %}{% for m in images_miroirs | dict2items %}{% if origine.startswith(m.key) %}{% set _ = liste.append(m.value ~ origine[m.key | length:]) %}{% endif %}{% endfor %}{{ liste }}
   loop: "{{ ansible_play_hosts | map('extract', hostvars, 'images_noms') | map('dict2items') | flatten | unique }}"
   loop_control:
     label: "{{ item.key }}"

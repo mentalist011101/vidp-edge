@@ -1,0 +1,8 @@
+---
+# Miroirs de secours des images tierces : même empreinte, donc même contenu octet pour octet.
+# Le registre public d'AWS limite les téléchargements anonymes par adresse (« toomanyrequests:
+# Data limit exceeded » vu en CI le 2026-12-23) ; Docker Hub sert les mêmes manifestes
+# (vérifié avec skopeo inspect pour postgres et nginx-unprivileged).
+images_miroirs:
+  "public.ecr.aws/docker/library/": "docker.io/library/"
+  "public.ecr.aws/nginx/": "docker.io/nginxinc/"
