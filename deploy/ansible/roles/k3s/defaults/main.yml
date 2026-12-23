@@ -1,0 +1,9 @@
+---
+# « server » (Cloud) ou « agent » (Edge) : fixé par site.yml.
+k3s_mode: server
+k3s_service: "{{ 'k3s' if k3s_mode == 'server' else 'k3s-agent' }}"
+k3s_cache: "{{ cache_controle }}/k3s/{{ k3s_version }}"
+k3s_url_publication: "https://github.com/k3s-io/k3s/releases/download/{{ k3s_version | urlencode }}"
+k3s_url_installeur: "https://raw.githubusercontent.com/k3s-io/k3s/{{ k3s_version | urlencode }}/install.sh"
+# Adresse du serveur, jointe par les agents.
+k3s_serveur: "{{ hostvars[groups['cloud'][0]].adresse_privee }}"

@@ -1,0 +1,50 @@
+# Pare-feu (ufw) : tout est refusé en entrée sauf SSH, les ports publics du Cloud et les ports
+# internes, ouverts seulement aux machines de l'inventaire.
+---
+- name: SSH ouvert (avant d'activer le pare-feu, pour ne pas couper Ansible)
+  community.general.ufw:
+    rule: allow
+    port: "22"
+    proto: tcp
+    comment: ssh
+
+- name: Rôles de la machine
+  ansible.builtin.set_fact:
+    pare_feu_roles: >-
+      {{ group_names | intersect(['cloud', 'observation'])
+         + (['k3s'] if group_names | intersect(['cloud', 'edge']) else []) }}
+
+- name: Ports internes, ouverts aux machines de l'inventaire
+  community.general.ufw:
+    rule: allow
+    src: "{{ item.1 }}"
+    port: "{{ item.0.port }}"
+    proto: "{{ item.0.proto }}"
+    comment: "vidp {{ item.0.port }}/{{ item.0.proto }}"
+  loop: >-
+    {{ pare_feu_roles | map('extract', pare_feu_internes) | flatten
+       | product(pare_feu_machines) | list }}
+  loop_control:
+    label: "{{ item.0.port }}/{{ item.0.proto }} depuis {{ item.1 }}"
+
+- name: Réseaux des pods et des services de k3s (documentation de k3s pour ufw)
+  community.general.ufw:
+    rule: allow
+    src: "{{ item }}"
+    comment: k3s
+  loop: ["{{ k3s_reseau_pods }}", "{{ k3s_reseau_services }}"]
+  when: "'k3s' in pare_feu_roles"
+
+- name: Ports publics
+  community.general.ufw:
+    rule: allow
+    port: "{{ item.port }}"
+    proto: "{{ item.proto }}"
+    comment: "vidp public {{ item.port }}/{{ item.proto }}"
+  loop: "{{ pare_feu_roles | select('in', pare_feu_publics) | map('extract', pare_feu_publics) | flatten }}"
+
+- name: Pare-feu actif, entrées refusées par défaut
+  community.general.ufw:
+    state: enabled
+    default: deny
+    direction: incoming

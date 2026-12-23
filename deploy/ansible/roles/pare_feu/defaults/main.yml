@@ -1,0 +1,19 @@
+---
+# Adresses des machines de l'inventaire : seules sources admises pour les ports internes.
+pare_feu_machines: "{{ groups['all'] | map('extract', hostvars, 'adresse_privee') | unique | list }}"
+# Ports ouverts aux machines de l'inventaire, selon le rôle de la machine.
+pare_feu_internes:
+  k3s:   # tout nœud du cluster : kubelet et réseau des pods (flannel VXLAN)
+    - {port: "10250", proto: tcp}
+    - {port: "8472", proto: udp}
+  cloud:   # API du serveur k3s, jointe par les agents
+    - {port: "6443", proto: tcp}
+  observation:   # NTP (chrony), réception des métriques (Prometheus) et des journaux (Loki)
+    - {port: "123", proto: udp}
+    - {port: "9090", proto: tcp}
+    - {port: "3100", proto: tcp}
+# Ports ouverts à tous : la page publique du Cloud derrière Nginx (D11).
+pare_feu_publics:
+  cloud:
+    - {port: "80", proto: tcp}
+    - {port: "443", proto: tcp}

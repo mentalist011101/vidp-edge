@@ -1,0 +1,22 @@
+# Variables communes à toutes les machines (S5-4). Valeurs surchargées par l'inventaire.
+---
+# Adresse par laquelle les machines se joignent entre elles. Par défaut, l'adresse de la carte
+# réseau principale. À fixer dans l'inventaire si les machines ont plusieurs cartes.
+adresse_privee: "{{ ansible_default_ipv4.address }}"
+
+# k3s : version du banc S2-6 (D6), artefacts officiels vérifiés par leur empreinte SHA-256.
+k3s_version: v1.35.11+k3s1
+k3s_empreintes:
+  k3s: d8f79c8c5773ba5ac5709f20e2ad79019f2e61c9674a3a5d60b366f597cb5e97
+  images: a6b64d13f6fefd1d8580bf8e287771d46c96136031190982d13ba44aada0634d
+  install: 8598e002e61d658fed7b7542fc6d2c66d8da6eae69e088830105d2ee1ffb6d91
+# Réseaux internes de k3s (valeurs par défaut de k3s) : pods et services.
+k3s_reseau_pods: 10.42.0.0/16
+k3s_reseau_services: 10.43.0.0/16
+# Composants de k3s désactivés : Nginx sert le trafic (D11), Prometheus les métriques (D8).
+k3s_desactives: [traefik, servicelb, metrics-server]
+# Jeton du cluster : secret, à mettre dans un fichier chiffré par Ansible Vault (D9).
+# k3s_jeton: …
+
+# Dossier du poste de contrôle où les artefacts sont téléchargés une fois, puis copiés.
+cache_controle: "{{ playbook_dir }}/.cache"

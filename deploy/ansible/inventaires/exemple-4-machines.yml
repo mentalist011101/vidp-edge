@@ -1,0 +1,18 @@
+# Inventaire nominal (D2) : 2 Edge, 1 Cloud, 1 Observation. Adresses à remplacer.
+# Les rôles sont des groupes : une machine peut être dans plusieurs groupes (replis à 3 ou 2).
+---
+all:
+  vars:
+    ansible_user: ubuntu
+    ansible_become: true
+  children:
+    edge:
+      hosts:
+        edge-a: {ansible_host: 192.0.2.11}
+        edge-b: {ansible_host: 192.0.2.12}
+    cloud:
+      hosts:
+        cloud: {ansible_host: 192.0.2.20}
+    observation:
+      hosts:
+        observation: {ansible_host: 192.0.2.30}
