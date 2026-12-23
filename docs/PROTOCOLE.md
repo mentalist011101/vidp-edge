@@ -283,6 +283,70 @@ Une **session** est un Codespace de 4 cœurs ouvert par un membre du groupe pour
    - les différences entre modes sont recalculées sans le premier essai de chaque session, puis sur les seuls blocs faits sur un même modèle de processeur. Si une conclusion change, elle est rapportée comme fragile ;
    - un bloc (9 essais, 6 à 7 h) s'étend sur au moins deux sessions, donc parfois sur deux hôtes. L'ordre alterné et le bootstrap par bloc limitent cet effet sans l'annuler : c'est déclaré.
 
+## Test de charge du Cloud à deux flux (T5, #221, écrit le 2026-12-23, avant toute mesure)
+
+**Pourquoi.** Avec un seul Edge mesuré (#207), la campagne de S6 ne dit plus ce que fait le Cloud quand deux flux arrivent, ce qui sera le cas à la démo dès 3 machines. Ce test répond à deux questions :
+- **A** : la file de retranscription (large-v3-turbo, un seul processus, D12) tient-elle deux flux sur la VM du Cloud ?
+- **B** : quand le worker sature le processeur, la réception de la vidéo est-elle ralentie ?
+
+**Prévision, écrite avant de mesurer** (calcul à partir de mesures, pas une mesure) : S0-1 ter a mesuré environ 52 s de retranscription pour un bloc de 30 s sur un Codespace de 2 vCPU (D12). Si la VM du Cloud se comporte pareil, la file ne tient **même pas un seul flux**, et la question A n'a presque aucune chance de répondre « oui ». La question B est donc la plus informative. On garde quand même A, parce que la prévision vient d'une autre machine et d'un autre contexte d'exécution.
+
+**Machines et charge**
+- Mêmes machines que la campagne (point 1 des essais de S6), dans une session Codespace, avec le commit et l'épinglage de la campagne.
+- **Injecteur** (écrit par C) sur la VM `edge-a`, services de l'Edge arrêtés. Il garde ainsi le même chemin réseau, le même certificat (mTLS) et la même horloge (chrony) que l'Edge. Aucune perturbation réseau n'est appliquée.
+- **Contenu** : les sorties d'un vrai Edge en mode EF, enregistrées une fois pour C1 et pour C6 (`video.json`, segments 360p et 480p, blocs Opus, brouillons de sous-titres). Leurs empreintes sont enregistrées. L'injecteur les rejoue en boucle et continue la numérotation d'une boucle à l'autre.
+- **Rythme par flux**, comme un Edge en régime nominal : le segment n part à `t0 + 6 (n + 1)` s, le bloc k à `t0 + 30 (k + 1)` s, dans l'ordre d'envoi du contrat (vidéo, sous-titres, 360p, audio, 480p). Les envois ne s'attendent pas entre eux : un Cloud lent ne décale pas le calendrier.
+- **Deux configurations** :
+  - **1F** : un flux, C1 ;
+  - **2F** : deux flux simultanés, C1 et C6, deux vidéos distinctes du même nœud `edge-a`. La charge du Cloud ne dépend pas du nœud. Le cas « deux nœuds » est couvert par les répétitions de la démo (T4).
+
+**Phases d'un essai** : remise à zéro du Cloud, comme le pilote k3s de la campagne ; chauffe de 5 min, exclue ; **charge mesurée de 20 min** ; 5 min de plus pour les derniers envois en vol. Pas de vidange : les pertes et la reprise sont mesurées par la campagne, pas ici.
+
+**Répétitions et ordre** : 5 paires 1F / 2F. L'ordre dans chaque paire est tiré ici, avant toute mesure (Python `random.Random(202612233)`, une permutation par paire) :
+
+| Paire | Ordre |
+|---|---|
+| 1 | 2F → 1F |
+| 2 | 2F → 1F |
+| 3 | 2F → 1F |
+| 4 | 1F → 2F |
+| 5 | 2F → 1F |
+
+**Budget**, estimé et non mesuré : environ 35 min par essai, remise à zéro comprise, soit environ 6 h pour les 10 essais, c'est-à-dire 2 sessions. Le test passe après la priorité 1 et la priorité 1 bis. Sinon, il va dans les perspectives du rapport (décision de Luciano du 2026-12-23).
+
+**Grandeurs**, sur les 20 min de charge, calculées a posteriori :
+
+| Grandeur | Calcul | Source |
+|---|---|---|
+| Débit de retranscription D | Travaux `retranscription` dont `fini` tombe dans la charge, divisé par 20 min (blocs par minute). On rapporte aussi la médiane de `fini − pris` | Table `travaux` |
+| Pente de la file | Nombre de travaux `retranscription` en attente à chaque seconde, reconstruit depuis `cree` et `pris` ; pente par moindres carrés sur la charge, en blocs par minute | Table `travaux` |
+| Durée d'un envoi de segment | Fin − début de l'appel `PUT` du segment, mesurés par l'injecteur sur la même horloge. Médiane, p95, p99, pour le 360p et le 480p de C1 | Journal de l'injecteur |
+| Délai d'inscription | `recu` (Cloud) − début de l'appel (Edge). Rapporté avec l'incertitude d'horloge (point 6 des essais de S6) | PostgreSQL, injecteur |
+| CPU et mémoire | Comme au point 6 des essais de S6, par conteneur du Cloud (API, worker, PostgreSQL, Nginx) et pour la machine. On signale aussi tout arrêt faute de mémoire | cAdvisor, node_exporter, k3s |
+
+**Règles de décision**
+- **A, la file tient-elle deux flux ?** Elle est stable si l'intervalle à 95 % de la pente en 2F (bootstrap par essai, 10 000 tirages, graine fixe) contient 0 ou est négatif. Sinon, elle est instable.
+  - Si elle est instable, c'est rapporté comme un résultat. On donne la pente mesurée et la capacité qu'il faudrait : 2 vCPU × (blocs arrivés par minute / D), une extrapolation linéaire déclarée comme telle. À la démo à deux Edge, le retard croissant des sous-titres finals est affiché et expliqué (D12).
+  - Le modèle du Cloud ne change pas, car D7 est tranché par le WER, pas par ce test.
+  - Le même calcul est rapporté pour 1F.
+- **B, la vidéo est-elle protégée ?** On compare le p95 de la durée d'envoi d'un segment 360p de C1 en 2F et en 1F. La différence est calculée par bootstrap par paire, sur les mêmes paires. Marge de non-dégradation : max(1 s ; 10 % de la valeur en 1F), la même qu'au point 11 des essais de S6.
+  - **L'intervalle de la différence est sous la marge** : la saturation du worker ne retarde pas la vidéo, et rien ne change.
+  - **L'intervalle est au-dessus de la marge** : la vidéo est dégradée. Un débat est ouvert dans le journal pour limiter le CPU du worker (`resources.limits.cpu` sous k3s) ou baisser sa priorité (`nice`), et Luciano décide. La correction retenue est vérifiée par une nouvelle série 2F de 5 essais avant la démo. La campagne de S6, à un seul flux, n'est pas refaite, et l'écart de configuration est déclaré.
+  - **L'intervalle contient la marge** : résultat non concluant. Rien ne change, et c'est rapporté.
+  - Le 480p est rapporté à côté, sans décider.
+- **Mémoire** : un arrêt faute de mémoire d'un conteneur du Cloud en 2F est rapporté. Il conduit à recommander un Cloud de 6 Go pour la démo à deux Edge, si les machines fournies le permettent (#58).
+
+**Liste de contrôle** (section « Liste de contrôle d'une règle de décision ») :
+- tolérance chiffrée : pente comparée à 0, marge max(1 s ; 10 %) ;
+- nombre de passages : 5 paires, résumé par bootstrap ;
+- version des références : sans objet, aucun WER n'est calculé ici ;
+- vidéos regardées : C1 décide, C6 est rapportée en 2F ;
+- cas non concluant : prévu pour B. Pour A, il n'y en a pas : un intervalle qui contient 0 compte comme stable.
+
+**Validité d'un essai** : les règles du point 9 des essais de S6 s'appliquent quand elles ont un sens. S'y ajoute un cas : un essai est **invalide** si un envoi part avec plus de 1 s de retard sur le calendrier de l'injecteur, parce que la charge n'est alors plus celle prévue. Les essais invalides sont relancés après leur paire.
+
+**Dossier d'un essai** : `experiments/runs/<AAAAMMJJ>T<hhmmss>Z_charge-<1F|2F>_p<paire>/`, avec les fichiers du point 10 qui ont un sens, plus le journal de l'injecteur et les empreintes du contenu rejoué.
+
 ## Menaces sur la validité
 
 Variabilité des VM ; un seul Edge et une seule vidéo mesurés (#207) ; VM imbriquées dans un Codespace aux cœurs partagés entre l'Edge et le Cloud ; hôte qui peut changer d'une session à l'autre ; écart d'horloge ; seulement 5 essais par configuration pour le bootstrap ; file de retranscription du Cloud peut-être instable (percentiles des sous-titres dépendants de la durée de l'essai) ; `tc` sur une VM n'est pas un vrai WAN ; coût de l'observation elle-même (mesuré une fois avec et sans monitoring) ; énergie estimée et non mesurée (sauf accès à l'hyperviseur).
