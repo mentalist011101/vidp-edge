@@ -14,7 +14,8 @@ from experiments.essai.pilote import Pilote, PiloteCompose, PiloteK3s
 
 def pilote_depuis(args: argparse.Namespace) -> Pilote:
     if args.pilote == "compose":
-        return PiloteCompose(RACINE)
+        return PiloteCompose(RACINE, edges=("edge-a", "edge-b") if args.deux_edges
+                             else ("edge-a",))
     if args.config is None:
         raise SystemExit("--config est requis avec --pilote k3s (voir k3s.exemple.json)")
     c = json.loads(args.config.read_text())
@@ -26,7 +27,10 @@ def pilote_depuis(args: argparse.Namespace) -> Pilote:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m experiments.essai", description=__doc__)
     parser.add_argument("--pilote", choices=("compose", "k3s"), default="compose")
-    parser.add_argument("--config", type=Path, help="machines et adresses (pilote k3s)")
+    parser.add_argument("--config", type=Path,
+                        help="machines et adresses (pilote k3s) ; edge-b seulement s'il y figure")
+    parser.add_argument("--deux-edges", action="store_true",
+                        help="Compose : edge-b en plus (répétition, chiffres non comptés)")
     parser.add_argument("--runs", type=Path, default=RACINE / "experiments" / "runs")
     parser.add_argument("--echelle", type=float, default=1.0,
                         help="< 1 : durées raccourcies (développement, jamais une mesure)")
@@ -44,16 +48,20 @@ def main(argv: list[str] | None = None) -> int:
     if args.echelle != 1.0 and args.pilote == "k3s":
         parser.error("--echelle n'est permis qu'avec le Compose de dev : un essai sur VM est une"
                      " mesure, aux durées du protocole")
+    if args.deux_edges and args.pilote == "k3s":
+        parser.error("--deux-edges est pour le Compose ; en k3s, edge-b vient de --config")
     pilote = pilote_depuis(args)
     videos = lire_videos()
-    if args.pilote == "k3s" and len(videos) < 2:
-        parser.error("experiments/videos.md : empreintes des vidéos de edge-a et edge-b "
-                     "manquantes (point 1)")
+    manquantes = [e for e in pilote.edges if e not in videos]
+    if args.pilote == "k3s" and manquantes:
+        parser.error(f"experiments/videos.md : empreinte de la vidéo de {', '.join(manquantes)}"
+                     " manquante (point 1)")
     echelles = {k: v * args.echelle for k, v in plan.PHASES_S.items()}
 
     def un_essai(e: plan.Essai) -> Path:
         e.phases_s = dict(echelles)
-        dossier = lancer(e, pilote, args.runs, args.echelle, videos=videos)
+        dossier = lancer(e, pilote, args.runs, args.echelle,
+                         videos={k: v for k, v in videos.items() if k in pilote.edges})
         print(dossier, "INVALIDE" if (dossier / "INVALIDE").exists() else "", flush=True)
         return dossier
 

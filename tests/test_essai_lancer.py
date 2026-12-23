@@ -39,6 +39,7 @@ class PiloteFaux:
 
     horloge: HorlogeFausse
     nom: str = "faux"
+    edges: tuple[str, ...] = ("edge-a",)
     lancees: list[str] = field(default_factory=list)
     coupure: tuple[float, float] | None = None
     retrait_prevu: float | None = None
@@ -54,7 +55,7 @@ class PiloteFaux:
         self.cameras = self.horloge.t
 
     def demarrage_cameras(self) -> dict[str, float]:
-        return {"edge-a": self.cameras, "edge-b": self.cameras}
+        return dict.fromkeys(self.edges, self.cameras)
 
     @contextmanager
     def observation(self):
@@ -177,10 +178,47 @@ def test_essai_complet_coupure(tmp_path: Path) -> None:
     assert e.phases["retour"][1] - e.phases["retour"][0] == pytest.approx(60)
     assert f"arret {e.phases['retour'][1]}" in pilote.lancees
     assert ph["commandes"][-1]["retire"] is True
-    assert json.loads((dossier / "plan.json").read_text())["cameras"]["edge-a"]["duree_s"] == 180
+    plan_lu = json.loads((dossier / "plan.json").read_text())
+    assert plan_lu["cameras"] == {"edge-a": {"video": "C1", "duree_s": 180.0}}
+    assert plan_lu["edges"] == ["edge-a"] and "repetition_deux_edges" not in plan_lu
     for f in ("version.json", "machines.json", "cloud/segments.csv", "cloud/decodage.csv",
-              "edge-a/buffer.sqlite3", "edge-b/politique.json", "configuration/services.json"):
+              "edge-a/buffer.sqlite3", "edge-a/politique.json", "configuration/services.json"):
         assert (dossier / f).exists(), f
+    # Un seul Edge mesuré (point 1, #207) : rien n'est demandé à edge-b.
+    assert not (dossier / "edge-b").exists()
+
+
+def test_repetition_a_deux_edge_marquee_non_comptee(tmp_path: Path) -> None:
+    h = HorlogeFausse()
+    pilote = PiloteFaux(h, dossier_tmp=str(tmp_path), edges=("edge-a", "edge-b"))
+    dossier = la.lancer(essai_court(), pilote, tmp_path,
+                        horloge=la.Horloge(h.maintenant, h.dormir), videos=VIDEOS)
+    plan_lu = json.loads((dossier / "plan.json").read_text())
+    assert plan_lu["edges"] == ["edge-a", "edge-b"] and plan_lu["repetition_deux_edges"]
+    assert la.REMARQUE_DEUX_EDGES in plan_lu["remarque"]
+    assert (dossier / "edge-b" / "politique.json").exists()
+    assert not (dossier / "INVALIDE").exists()
+    # La perturbation ne porte que sur edge-a.
+    assert all(c["machine"] == "edge-a"
+               for c in json.loads((dossier / "phases.json").read_text())["commandes"])
+
+
+def test_videos_des_seuls_edges_de_l_essai() -> None:
+    assert la.videos_de_l_essai(VIDEOS, ("edge-a",)) == {"edge-a": VIDEOS["edge-a"]}
+    assert la.videos_de_l_essai(VIDEOS, ("edge-a", "edge-b")) == VIDEOS
+
+
+def test_commande_k3s_refuse_un_edge_sans_video(tmp_path: Path,
+                                                 monkeypatch: pytest.MonkeyPatch) -> None:
+    from experiments.essai import __main__ as cli
+
+    config = tmp_path / "k3s.json"
+    config.write_text(json.dumps({"hotes": {"edge-a": "x", "edge-b": "y", "cloud": "z"},
+                                  "cartes": {"edge-a": "ens3", "edge-b": "ens3"}}))
+    monkeypatch.setattr(cli, "lire_videos", lambda: {"edge-a": VIDEOS["edge-a"]})
+    with pytest.raises(SystemExit):
+        cli.main(["--pilote", "k3s", "--config", str(config), "lancer", "--mode", "HY",
+                  "--perturbation", "P1"])
 
 
 def test_perturbation_en_retard_rend_l_essai_invalide(tmp_path: Path) -> None:
@@ -210,6 +248,11 @@ def test_variables_du_mode_non_appliquees(tmp_path: Path) -> None:
            "edge-b/edge": [{"name": "EDGE_TRAITEMENT", "value": "cloud"}],
            "edge-a/camera": []}
     assert la.variables_manquantes(k8s, {"EDGE_TRAITEMENT": "cloud"}) == []
+    # edge-b absent de l'essai : ses variables ne sont pas exigées.
+    assert la.variables_manquantes({"edge-a/edge": k8s["edge-a/edge"]},
+                                   {"EDGE_TRAITEMENT": "cloud"}) == []
+    assert la.variables_manquantes({"edge-a/edge": k8s["edge-a/edge"]},
+                                   {"EDGE_TRAITEMENT": "cloud"}, ("edge-a", "edge-b")) != []
 
 
 def test_campagne_relance_un_invalide_apres_son_bloc(tmp_path: Path) -> None:

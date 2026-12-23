@@ -28,7 +28,8 @@ from typing import Protocol
 
 from experiments.essai import perturbations
 
-EDGES = ("edge-a", "edge-b")
+EDGES = ("edge-a", "edge-b")  # tous les Edge possibles ; un essai n'en utilise que certains
+EDGE_MESURE = "edge-a"  # seul Edge mesuré (protocole, point 1, révisé par #207)
 # Volumes vidés à la remise à zéro (point 4) : buffers des Edge, base et fichiers du Cloud.
 VOLUMES_COMPOSE = ("pgdata", "cloud-media", "cloud-travail", "edge-a-buffer", "edge-b-buffer",
                    "edge-a-imports", "edge-b-imports")
@@ -83,6 +84,7 @@ def instant_docker(texte: str) -> float:
 
 class Pilote(Protocol):
     nom: str
+    edges: tuple[str, ...]  # Edge de l'essai : (« edge-a »,) sauf répétition à deux Edge
 
     def remise_a_zero(self, variables: dict[str, str]) -> None: ...
     def demarrage_cameras(self) -> dict[str, float]: ...
@@ -130,7 +132,13 @@ class PiloteCompose:
     services: tuple[str, ...] = SERVICES_APPLI
     construire: bool = True  # False : images déjà construites (CI)
     service_decodage: str | None = "cloud-worker"  # conteneur qui a ffmpeg et les médias
+    edges: tuple[str, ...] = (EDGE_MESURE,)  # (« edge-a », « edge-b ») : répétition à deux Edge
     _surcharge: Path | None = None
+
+    def __post_init__(self) -> None:
+        _verifier_edges(self.edges)
+        # Un Edge absent de l'essai n'est pas démarré.
+        self.services = tuple(s for s in self.services if s not in EDGES or s in self.edges)
 
     @contextmanager
     def observation(self) -> Iterator[tuple[str, str | None]]:
@@ -149,10 +157,11 @@ class PiloteCompose:
         return r
 
     def ecrire_surcharge(self, variables: dict[str, str], dossier: Path) -> Path:
-        """Variables du mode pour les deux Edge (point 2), dans un fichier Compose à part."""
+        """Variables du mode pour chaque Edge (point 2), dans un fichier Compose à part."""
         env = {"environment": variables}
         self._surcharge = dossier / "docker-compose.essai.json"
-        self._surcharge.write_text(json.dumps({"services": {e: env for e in EDGES}}, indent=1))
+        self._surcharge.write_text(json.dumps({"services": {e: env for e in self.edges}},
+                                              indent=1))
         return self._surcharge
 
     def remise_a_zero(self, variables: dict[str, str]) -> None:
@@ -167,10 +176,10 @@ class PiloteCompose:
         return self._ok(self._compose("ps", "-q", service)).texte.strip()
 
     def demarrage_cameras(self) -> dict[str, float]:
-        """Une seule caméra pour les deux Edge dans le Compose : même instant."""
+        """Une seule caméra pour tous les Edge dans le Compose : même instant."""
         brut = self._ok(["docker", "inspect", "-f", "{{.State.StartedAt}}",
                          self._conteneur("camera")]).texte
-        return dict.fromkeys(EDGES, instant_docker(brut))
+        return dict.fromkeys(self.edges, instant_docker(brut))
 
     def arreter_cameras(self) -> None:
         """Gèle les ffmpeg de diffusion (SIGSTOP) : plus rien n'est produit, et MediaMTX ne
@@ -210,7 +219,8 @@ class PiloteCompose:
         return self._ok(self._compose("exec", "-T", edge, "python", "-c", code))
 
     def en_attente(self) -> dict[str, int]:
-        sortie = {e: int(self._exec_edge(e, _ATTENTE_EDGE).texte.strip() or 0) for e in EDGES}
+        sortie = {e: int(self._exec_edge(e, _ATTENTE_EDGE).texte.strip() or 0)
+                  for e in self.edges}
         sortie["cloud"] = int(self.sql_csv(
             "COPY (SELECT count(*) FROM travaux WHERE etat IN ('en_attente','en_cours')) "
             "TO STDOUT").strip() or 0)
@@ -251,7 +261,11 @@ class PiloteCompose:
 
 @dataclass
 class PiloteK3s:
-    """Déploiement de #175. `hotes` : nom de machine → adresse SSH (inventaire Ansible)."""
+    """Déploiement de #175. `hotes` : nom de machine → adresse SSH (inventaire Ansible).
+
+    Les Edge de l'essai sont ceux de `hotes` : `edge-a` seul pour la campagne (point 1) ;
+    `edge-b` en plus pour une répétition à deux Edge, dont les chiffres ne sont pas comptés.
+    """
 
     hotes: dict[str, str]
     cartes: dict[str, str]  # Edge → carte réseau (protocole : toute la carte)
@@ -261,6 +275,16 @@ class PiloteK3s:
     remettre_variables: list[str] | None = None  # commande Ansible du mode (voir README)
     manifeste: str = "/var/lib/rancher/k3s/server/manifests/vidp.yaml"  # services_manifeste
     nom: str = "k3s"
+
+    def __post_init__(self) -> None:
+        _verifier_edges(self.edges)
+        sans_carte = [e for e in self.edges if e not in self.cartes]
+        if sans_carte:
+            raise ValueError(f"carte réseau inconnue pour {', '.join(sans_carte)} (« cartes »)")
+
+    @property
+    def edges(self) -> tuple[str, ...]:
+        return tuple(e for e in EDGES if e in self.hotes)
 
     def _ssh(self, machine: str, commande: str, entree: bytes | None = None,
              delai_s: float = 600) -> Resultat:
@@ -289,7 +313,7 @@ class PiloteK3s:
             r = self.executer([*self.remettre_variables, "-e", json.dumps(mode)], None, 1800)
             if r.code != 0:
                 raise RuntimeError(f"Ansible : {r.erreur.strip()[-500:]}")
-        applis = ["cloud", "cloud-worker", *EDGES]
+        applis = ["cloud", "cloud-worker", *self.edges]
         self._kubectl("scale", "deployment", *applis, "--replicas=0")
         for app in ("cloud", "cloud-worker", "edge"):
             # Selon la version, « plus aucun pod » est une erreur de kubectl : c'est le but ici.
@@ -299,7 +323,7 @@ class PiloteK3s:
             if r.code != 0 and "no matching resources" not in r.erreur:
                 raise RuntimeError(f"cloud : kubectl {commande} : {r.erreur.strip()[-500:]}")
         self.sql_csv(f"TRUNCATE {', '.join(TABLES)} RESTART IDENTITY CASCADE")
-        self._kubectl("delete", "pvc", *[f"{e}-buffer" for e in EDGES], "cloud-media",
+        self._kubectl("delete", "pvc", *[f"{e}-buffer" for e in self.edges], "cloud-media",
                       "cloud-travail", "--wait=true", "--timeout=300s", delai_s=360)
         self._ok("cloud", f"sudo k3s kubectl apply -f {shlex.quote(self.manifeste)}")
         for d in ["postgres", "nginx-mtls", *applis]:
@@ -327,7 +351,7 @@ class PiloteK3s:
     def demarrage_cameras(self) -> dict[str, float]:
         """Démarrage du conteneur `camera` de chaque pod d'Edge (précision : la seconde)."""
         sortie = {}
-        for edge in EDGES:
+        for edge in self.edges:
             pods = json.loads(self._kubectl("get", "pod", "-l", f"app=edge,noeud={edge}",
                                             "-o", "json").texte)["items"]
             etats = {c["name"]: c for c in pods[0]["status"]["containerStatuses"]}
@@ -335,7 +359,7 @@ class PiloteK3s:
         return sortie
 
     def arreter_cameras(self) -> None:
-        for edge in EDGES:
+        for edge in self.edges:
             self._kubectl("exec", f"deployment/{edge}", "-c", "camera", "--", "sh", "-c",
                           "kill -STOP $(pidof ffmpeg)")
 
@@ -358,7 +382,8 @@ class PiloteK3s:
                              code)
 
     def en_attente(self) -> dict[str, int]:
-        sortie = {e: int(self._exec_edge(e, _ATTENTE_EDGE).texte.strip() or 0) for e in EDGES}
+        sortie = {e: int(self._exec_edge(e, _ATTENTE_EDGE).texte.strip() or 0)
+                  for e in self.edges}
         sortie["cloud"] = int(self.sql_csv(
             "COPY (SELECT count(*) FROM travaux WHERE etat IN ('en_attente','en_cours')) "
             "TO STDOUT").strip() or 0)
@@ -387,12 +412,19 @@ class PiloteK3s:
 
     def empreintes_videos(self) -> dict[str, str]:
         sortie = {}
-        for edge in EDGES:
+        for edge in self.edges:
             r = self._ok(edge, "sha256sum /var/lib/vidp/camera/videos/*.mp4 2>/dev/null || true")
             for ligne in r.texte.splitlines():
                 if ligne.strip():
                     sortie[f"{edge}:{Path(ligne.split()[1]).name}"] = ligne.split()[0]
         return sortie
+
+
+def _verifier_edges(edges: tuple[str, ...]) -> None:
+    inconnus = [e for e in edges if e not in EDGES]
+    if EDGE_MESURE not in edges or inconnus:
+        raise ValueError(f"Edge de l'essai : {edges} ; « {EDGE_MESURE} » est obligatoire, "
+                         f"les autres parmi {EDGES}")
 
 
 def _port_libre() -> int:
