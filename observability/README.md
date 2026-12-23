@@ -116,3 +116,34 @@ Test avec un vrai Loki et un vrai Fluent Bit (Docker requis), dont une coupure d
 VIDP_E2E=1 uv run pytest tests/e2e/test_journaux.py -v
 ```
 
+
+## Énergie selon SCI (S4-4)
+
+`energie/energie.py` estime l'énergie E de chaque machine avec deux modèles reconnus (D8), la répartit entre ses conteneurs et calcule l'énergie par résultat utile E/R de la norme SCI (ISO/IEC 21031:2024), sur le périmètre Edge + Cloud.
+
+```bash
+# 1. Séries de CPU de l'essai, depuis le Prometheus de l'observation (données brutes de l'essai)
+uv run python observability/energie/energie.py collecter --prometheus http://localhost:9090 \
+  --debut 2026-12-23T08:00:00Z --fin 2026-12-23T08:30:00Z -o cpu.json
+# 2. Énergie par modèle, par machine, par conteneur, et par résultat utile
+uv run python observability/energie/energie.py calculer \
+  --machines observability/energie/machines.exemple.toml --cpu cpu.json --resultats 1200 -o energie.json
+```
+
+| Modèle | Puissance d'une VM | Source (version figée) |
+|---|---|---|
+| Cloud Carbon Footprint | vCPU × (min + u × (max − min)) + 0,392 W par Go ; min et max par microarchitecture (SPECpower) | `cloud-carbon-footprint@f584c54`, `AwsFootprintEstimationConstants.ts` |
+| Boavizta | processeur physique a·ln(b·(100u + c)) + d, multiplié par vCPU / fils du processeur ; mémoire (3 + 0,055 × 32) W par barrette DDR4 de 32 Go, au prorata, × (0,7 + 0,3u) | `boaviztapi` 3.0.0 (`Boavizta/boaviztapi@33ece6b`), `consumption_profile.py` |
+
+- **u** est l'utilisation du CPU de la VM, mesurée par node_exporter ; les cœurs utilisés par chaque conteneur viennent de cAdvisor. E = Σ P(u) × pas ; la part d'un conteneur est sa part du CPU utilisé à chaque pas. Le reste (repos, processus hors conteneurs) est compté à part, si bien que la somme retombe sur l'énergie de la machine.
+- **Paramètres de Boavizta** : ils sont ajustés par Boavizta sur le TDP du processeur (scipy). On ne refait pas l'ajustement : `profil_boavizta.py` appelle leur paquet dans un environnement isolé, parce qu'il fixe une version de FastAPI incompatible avec le projet :
+
+  ```bash
+  uvx --from boaviztapi==3.0.0 python observability/energie/profil_boavizta.py "AMD EPYC 7763"
+  ```
+
+  On recopie sa sortie dans le fichier des machines. Notre formule rend les mêmes puissances que leur paquet (vérifié de 0 à 100 % ; test `tests/test_energie.py`).
+- **Fichier des machines** : `machines.exemple.toml` contient des **valeurs d'exemple** (2 vCPU, 4 Go, processeur supposé). Il faut les remplacer par celles des VM de mesure (`lscpu`, `free -g`) quand elles seront connues (S5). Dans une VM, le nom du processeur est souvent masqué (« Intel Xeon Processor ») : CCF passe alors à ses coefficients moyens (`moyenne`), et pour Boavizta il faut demander le vrai processeur à l'hébergeur.
+- **Périmètre** : machines `edge` et `cloud`. La machine d'observation est calculée mais exclue de E/R (PROTOCOLE.md). Le PUE vaut 1 par défaut (énergie des serveurs seuls, `--pue` sinon). Avec `--intensite` (gCO2e/kWh), le rapport donne aussi (E × I) / R ; la part fabrication M de SCI n'est pas comptée.
+- **Limites, à déclarer dans le rapport** : c'est une **estimation**, pas une mesure (pas de RAPL dans une VM, D8). Boavizta suppose le processeur physique chargé comme la VM, et l'énergie du réseau n'est pas comptée. Les deux modèles servent d'encadrement : une conclusion n'est retenue que s'ils classent les configurations dans le même ordre (D8). Le rapport donne aussi le rapport Boavizta / CCF.
+- **Pas manquants** : quand une donnée manque (agent coupé, rétention dépassée), le pas n'est pas compté, et le rapport donne leur nombre par machine pour qu'on voie la couverture.
