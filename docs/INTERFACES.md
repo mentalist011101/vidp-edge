@@ -327,7 +327,6 @@ Décision du 2026-12-11 : le front est une application **React** développée à
 
 | Point | Source | Proposition pour la tranche |
 |---|---|---|
-| Machine de la caméra simulée au déploiement | S1-a | Service à part dans le Compose ; déploiement plus tard |
 | Mesure de confiance et seuil « incertain » | D1 bis | `logprob` moyen enregistré ; seuil plus tard |
 | `PUT …/fin` jamais envoyé par l'Edge (constaté le 2026-12-23, #161) | F4, D1 | Le Cloud le gère, mais aucun code de l'Edge ne l'envoie : aucune vidéo ne passe à l'état « traitée » (F5) ni ne reçoit `#EXT-X-ENDLIST` (F6). À faire par le lot de l'Edge : l'envoyer à la fin d'un import, et à la fin d'une vidéo du direct |
 | `dernier_segment` dans `PUT …/fin` en traitement `cloud` | #128 | L'Edge n'y produit aucun segment. Proposition de l'agent C : numéro du dernier morceau de l'original. À trancher avec le point précédent |
@@ -336,6 +335,8 @@ Décision du 2026-12-11 : le front est une application **React** développée à
 Points tranchés le 2026-12-11 : numérotation après une coupure (section 3) ; API JSON et front React (section 8) ; deux Edge dans le Compose de développement ; un seul conteneur par Edge (section 5).
 
 Points tranchés le 2026-12-22 (proposition de l'agent D sur #20, validée par Luciano) : audio envoyé en Opus 24 kbit/s (variante `opus`, appel `PUT /api/v1/audio/…`), dans l'ordre vidéo, sous-titres, 360p, audio, 480p ; brut du mode Cloud-only envoyé par l'appel des segments (variante `original`), avec le champ `traitement` de `video.json`. Options écartées : WAV brut (≈ 11 % du volume vidéo, D7) ; réutiliser la clé `…/audio` du WAV, qui casserait la règle « une clé, un seul descripteur » ; audio avant le 360p, qui retarderait l'extrait utile ; un chemin séparé pour le brut (D11 : un seul mécanisme) ; **l'audio par l'appel des segments** (variante `audio`). Cet appel a la logique HLS d'un segment vidéo : `video/mp2t`, numéro de segment, listes réécrites à chaque réception. Un bloc audio a un autre type de contenu et une autre numérotation (par bloc), et il n'entre dans aucune liste. Un appel dédié garde chaque règle de réception simple. Option proposée par l'agent C, écartée le 2026-12-22. Parties Edge (encodage Opus dans B3, ordre dans B4, `EDGE_TRAITEMENT` dans B2) : codées par l'agent B (décision de Luciano du 2026-12-22) ; partie Cloud : S3-1, agent C.
+
+Point tranché le 2026-12-23 (#166) : la caméra simulée tourne **sur la machine de chaque Edge**, lue par l'interface locale. Une coupure WAN de l'Edge (D12 : `tc` sur toute la carte) ne doit pas couper sa source ; la caméra simule un appareil du réseau local (PROTOCOLE.md, « Essais de S6 », point 1).
 
 Point tranché le 2026-12-15 : le 4e champ de `EventId` s'appelle `variante` (valeurs `360p`, `480p`, `st`), comme dans les chemins de F4 (section 3). Option écartée : garder `resolution`, inexact pour les sous-titres.
 
