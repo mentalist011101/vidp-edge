@@ -6,5 +6,6 @@
 !common/
 !edge/
 !cloud/
+!observability/ebpf/
 **/__pycache__
 **/*.md

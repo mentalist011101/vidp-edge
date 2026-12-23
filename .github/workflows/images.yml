@@ -24,6 +24,7 @@ on:
       - observability/ebpf/**
       - pyproject.toml
       - uv.lock
+      - .dockerignore
       - deploy/images/**
       - .github/workflows/images.yml
   pull_request:
@@ -35,6 +36,7 @@ on:
       - observability/ebpf/**
       - pyproject.toml
       - uv.lock
+      - .dockerignore
       - deploy/images/**
       - .github/workflows/images.yml
 
