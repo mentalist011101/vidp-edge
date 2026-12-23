@@ -1,0 +1,23 @@
+# Sur le poste de contrôle, une seule fois : binaire, images et installeur de k3s, vérifiés
+# par leur empreinte. Les machines n'ont rien à télécharger (pas d'Internet à la démo, D12).
+---
+- name: Dossier du cache
+  ansible.builtin.file:
+    path: "{{ k3s_cache }}"
+    state: directory
+    mode: "0755"
+
+- name: Artefacts de k3s
+  ansible.builtin.get_url:
+    url: "{{ item.url }}"
+    dest: "{{ k3s_cache }}/{{ item.nom }}"
+    checksum: "sha256:{{ item.empreinte }}"
+    mode: "0644"
+  loop:
+    - {nom: k3s, url: "{{ k3s_url_publication }}/k3s", empreinte: "{{ k3s_empreintes.k3s }}"}
+    - nom: k3s-airgap-images-amd64.tar.zst
+      url: "{{ k3s_url_publication }}/k3s-airgap-images-amd64.tar.zst"
+      empreinte: "{{ k3s_empreintes.images }}"
+    - {nom: install.sh, url: "{{ k3s_url_installeur }}", empreinte: "{{ k3s_empreintes.install }}"}
+  loop_control:
+    label: "{{ item.nom }}"

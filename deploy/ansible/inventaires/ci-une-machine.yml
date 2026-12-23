@@ -1,0 +1,17 @@
+# Essai de la CI (job « Ansible ») : une seule machine, celle du job, dans les trois groupes.
+# Ce n'est pas une topologie de déploiement : elle sert à jouer le playbook pour de vrai.
+---
+all:
+  vars:
+    ansible_connection: local
+    ansible_become: true
+  children:
+    edge:
+      hosts:
+        vidp-ci:
+    cloud:
+      hosts:
+        vidp-ci:
+    observation:
+      hosts:
+        vidp-ci:

@@ -1,0 +1,16 @@
+# Repli à 2 machines (D2) : un seul Edge ; le Cloud porte aussi l'observation.
+---
+all:
+  vars:
+    ansible_user: ubuntu
+    ansible_become: true
+  children:
+    edge:
+      hosts:
+        edge-a: {ansible_host: 192.0.2.11}
+    cloud:
+      hosts:
+        cloud: {ansible_host: 192.0.2.20}
+    observation:
+      hosts:
+        cloud:

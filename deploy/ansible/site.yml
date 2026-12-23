@@ -1,0 +1,32 @@
+# Playbook principal (S5-4 a) : socle des machines et cluster k3s.
+#   ansible-playbook -i inventaires/<inventaire>.yml site.yml --ask-vault-pass
+---
+- name: Socle de toutes les machines
+  hosts: all
+  roles:
+    - commun
+    - chrony
+    - pare_feu
+
+- name: Serveur k3s (Cloud)
+  hosts: cloud
+  roles:
+    - role: k3s
+      vars:
+        k3s_mode: server
+
+- name: Agents k3s (Edge qui ne portent pas déjà le serveur)
+  hosts: "edge:!cloud"
+  roles:
+    - role: k3s
+      vars:
+        k3s_mode: agent
+
+- name: Cluster prêt
+  hosts: cloud
+  tasks:
+    - name: Attendre que tous les nœuds de l'inventaire soient prêts
+      ansible.builtin.command: >-
+        k3s kubectl wait --for=condition=Ready --timeout=300s
+        {{ (groups['cloud'] + groups['edge']) | unique | map('regex_replace', '^', 'node/') | join(' ') }}
+      changed_when: false

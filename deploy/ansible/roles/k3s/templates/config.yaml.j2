@@ -1,0 +1,16 @@
+# Configuration de k3s, écrite par Ansible (S5-4). Ne pas modifier à la main.
+node-name: {{ inventory_hostname | to_json }}
+node-ip: {{ adresse_privee | to_json }}
+token: {{ k3s_jeton | to_json }}
+{% if k3s_mode == "agent" %}
+server: {{ ("https://" ~ k3s_serveur ~ ":6443") | to_json }}
+{% else %}
+write-kubeconfig-mode: "0600"
+tls-san: [{{ adresse_privee | to_json }}]
+disable: {{ k3s_desactives | to_json }}
+{% endif %}
+# Rôles de la machine, pour placer les services (nodeSelector, partie b).
+node-label:
+{% for role in group_names | intersect(['edge', 'cloud', 'observation']) | sort %}
+  - "vidp/{{ role }}=true"
+{% endfor %}
