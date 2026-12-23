@@ -91,3 +91,11 @@ def test_le_script_bpftrace_n_utilise_que_des_tracepoints() -> None:
     assert all(s.startswith(("tracepoint:", "interval:")) for s in sondes), sondes
     for sonde in ("net:net_dev_start_xmit", "tcp:tcp_retransmit_skb", "tcp:tcp_probe"):
         assert f"tracepoint:{sonde}" in script
+
+
+def test_tcp_probe_sans_skaddr() -> None:
+    """#201 : skaddr n'existe pas dans le noyau 6.8 d'Ubuntu 24.04 ; saddr/daddr partout."""
+    script = CHEMIN.with_name("reseau.bt").read_text()
+    code = "\n".join(ligne for ligne in script.splitlines() if not ligne.lstrip().startswith("//"))
+    assert "skaddr" not in code
+    assert "args->saddr[4]" in code and "args->daddr[7]" in code
