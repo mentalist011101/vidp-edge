@@ -21,6 +21,12 @@ cloud = [
     "faster-whisper>=1.1",  # retranscription au Cloud (D7 révisé, S3-1) : large-v3-turbo, int8
     "prometheus-client>=0.21",  # métriques de l'API et du worker (D8, S4-1)
 ]
+# Analyse des essais (S6-1, experiments/analyse) : jamais dans une image.
+experiences = [
+    "numpy>=2.0",
+    "jiwer>=3.0,<4",  # même WER et même normalisation que S0-1 ter (rescore.py)
+    "num2words>=0.5,<0.6",
+]
 
 # Outils de développement : installés en local et en CI, jamais dans les images.
 [dependency-groups]
