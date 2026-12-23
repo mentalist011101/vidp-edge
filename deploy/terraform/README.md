@@ -136,3 +136,30 @@ Chaque variante :
    - chrony des Edge et du Cloud se cale sur l'observation ;
    - pare-feu : le port 8443 est joignable depuis l'Edge, refusé depuis l'observation et depuis la machine hôte ; le port 6443 est refusé à la machine hôte ;
    - des segments partent de la VM Edge et sont acceptés par la VM Cloud à travers Nginx en mTLS.
+
+## Redéploiement chronométré (S5-4 c3)
+
+`deploy/redeployer.py` refait tout le déploiement depuis des VM neuves et chronomètre chaque étape :
+1. Détruit les VM existantes (non chronométré).
+2. `vm` : création par Terraform, SSH joignable, cloud-init terminé.
+3. `site` : `site.yml` complet.
+4. `premier_segment` : un segment de chaque Edge accepté par Nginx (mTLS), puis par le Cloud.
+
+```bash
+python3 deploy/redeployer.py --tfvars codespace.tfvars --secrets ~/secrets.yml \
+  --image-ubuntu /workspaces/ubuntu.img --cle-ssh ~/.ssh/vidp --dossier-pool /workspaces/vidp-pool
+```
+
+- Chaque lancement écrit `experiments/runs/<AAAAMMJJ>T<hhmmss>Z_redeploiement/` (PROTOCOLE, point 10) :
+  - `plan.json`, `version.json` (commit, arbre modifié ou non, `images.json`), `session.json` (`lscpu` de l'hôte, épinglage) ;
+  - `configuration/` (le fichier de variables) ;
+  - `etapes.json` (début et fin UTC à la milliseconde, durée de chaque étape, total) ;
+  - `journaux/` (sortie de chaque commande) ;
+  - puis `TERMINE`, ou `INVALIDE` avec la raison.
+
+  Le fichier de secrets n'est jamais copié. Avec Ansible Vault, définir `ANSIBLE_VAULT_PASSWORD_FILE`.
+- Options :
+  - `--sans-internet` : VM sur un réseau isolé, sans NAT ni DNS (D12) ;
+  - `--sans-detruire` : garder les VM existantes.
+- **Le cache d'abord** : `deploy/ansible/.cache` doit déjà être rempli par un premier `site.yml`. Sinon, le temps compte aussi les téléchargements depuis Internet.
+- En CI, la variante « Trois VM » du workflow VM passe par ce script. Son dossier est l'artefact `redeploiement`. Ses durées ne sont pas des mesures du projet : la machine de GitHub n'est pas celle de la démo.
