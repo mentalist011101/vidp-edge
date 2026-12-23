@@ -131,9 +131,11 @@ CREATE TABLE IF NOT EXISTS compteurs (
 
 
 def priorite(d: Descripteur) -> tuple[int, int]:
-    """Priorité et ordre d'envoi : vidéo, sous-titres (récents d'abord), 360p, audio, 480p."""
+    """Priorité et ordre d'envoi : vidéo, fin, sous-titres (récents d'abord), 360p, audio, 480p."""
     if d.type == "video":
         return _PRIORITE["video"], 0
+    if d.type == "fin":  # juste après la vidéo : quelques octets ; le Cloud ferme les listes
+        return _PRIORITE["video"], 1  # HLS quand la suite continue atteint dernier_segment
     numero = d.numero or 0
     if d.type == "st":
         return _PRIORITE["st"], -numero

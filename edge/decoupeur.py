@@ -335,24 +335,35 @@ class Decoupeur:
         return self.video is not None and (self.dossier / FIN).exists()
 
     def terminer(self) -> dict | None:
-        """Écrit fin.json une fois (vidéo terminée) ; renvoie son contenu, ou None si vide.
+        """Vidéo terminée : fin.json écrit une fois, et son descripteur déposé dans a-envoyer/.
 
-        `dernier_segment` (décision de Luciano du 2026-12-23) : numéro du dernier segment en
-        traitement `edge` ; numéro du dernier morceau de l'original en traitement `cloud`.
+        Renvoie le corps du `PUT …/fin`, ou None si la vidéo n'a aucun segment. `dernier_segment`
+        (décision de Luciano du 2026-12-23) : numéro du dernier segment en traitement `edge` ;
+        numéro du dernier morceau de l'original en traitement `cloud`. Rappelé après un arrêt
+        brutal, il redépose le descripteur s'il manque, avec le même corps (idempotence).
         """
         assert self.video is not None  # noqa: S101
         fichier = self.dossier / FIN
         if fichier.exists():
-            return json.loads(fichier.read_text())
-        dernier = (self.etat.prochain_original if self.video.traitement == "cloud"
-                   else self.etat.prochain_segment) - 1
-        if dernier < 0:
-            log.warning("vidéo terminée sans segment : pas de fin à envoyer",
-                        extra={"video": self.video.video})
-            return None
-        corps = {"dernier_segment": dernier, "fin": utc_now()}
-        ecrire_json(fichier, corps)
-        log.info("vidéo terminée", extra={"video": self.video.video, **corps})
+            corps = json.loads(fichier.read_text())
+        else:
+            dernier = (self.etat.prochain_original if self.video.traitement == "cloud"
+                       else self.etat.prochain_segment) - 1
+            if dernier < 0:
+                log.warning("vidéo terminée sans segment : pas de fin à envoyer",
+                            extra={"video": self.video.video})
+                return None
+            corps = {"dernier_segment": dernier, "fin": utc_now()}
+            ecrire_json(fichier, corps)
+            log.info("vidéo terminée", extra={"video": self.video.video, **corps})
+        d = Descripteur(
+            type="fin", variante="fin", node=self.cfg.node, video=self.video.video,
+            cle=EventId(self.cfg.node, self.video.video, variante="fin").key(),
+            fichier=fichier.relative_to(self.cfg.racine).as_posix(),
+            octets=fichier.stat().st_size, sha256=sha256(fichier), produit=corps["fin"],
+        )
+        if not self._deja_publie(d.nom_fichier()):
+            self._deposer(d, "a-envoyer")
         return corps
 
     def _enregistrer_etat(self) -> None:

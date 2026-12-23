@@ -47,9 +47,9 @@ def test_priorite() -> None:
                            produit="2026-12-14T09:01:48.412Z")
     elements = [d("segment", 0, "480p"), d("st", 1, "st"), d("segment", 1, "360p"),
                 d("audio", 1, "opus"), d("st", 4, "st"), d("video"), d("segment", 0, "360p"),
-                d("audio", 0, "opus")]
+                d("audio", 0, "opus"), d("fin", None, "fin")]
     assert [(x.type, x.numero, x.variante) for x in sorted(elements, key=priorite)] == [
-        ("video", None, None), ("st", 4, "st"), ("st", 1, "st"),
+        ("video", None, None), ("fin", None, "fin"), ("st", 4, "st"), ("st", 1, "st"),
         ("segment", 0, "360p"), ("segment", 1, "360p"), ("audio", 0, "opus"),
         ("audio", 1, "opus"), ("segment", 0, "480p"),
     ]

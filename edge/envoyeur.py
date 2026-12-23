@@ -194,6 +194,9 @@ def requete(d: Descripteur, racine: Path) -> Requete:
     if d.type == "video":
         return Requete(f"/api/v1/videos/{node}/{video}", corps,
                        {"Content-Type": "application/json"})
+    if d.type == "fin":  # vidéo terminée (#169) : corps {"dernier_segment", "fin"}
+        return Requete(f"/api/v1/videos/{node}/{video}/fin", corps,
+                       {"Content-Type": "application/json"})
     if d.type == "st":
         return Requete(f"/api/v1/sous-titres/{node}/{video}/{d.numero}", corps,
                        {"Content-Type": "application/json"})

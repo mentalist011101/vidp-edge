@@ -398,6 +398,15 @@ def test_source_finie_la_video_se_termine_sans_relance(tmp_path: Path) -> None:
     assert [p.name for p in (tmp_path / "videos").iterdir()] == [video.name]
     assert json.loads((video / "fin.json").read_text()) == fin
     assert redemarre.terminer() == fin  # idempotent : le même corps à chaque envoi
+    # Un seul descripteur « fin », dans la file d'envoi, qui désigne fin.json.
+    [d] = [d for d in descripteurs(tmp_path, "a-envoyer") if d.type == "fin"]
+    assert (d.cle, d.variante, d.fichier) == (f"edge-a/{video.name}/-/fin", "fin",
+                                              f"videos/{video.name}/fin.json")
+    assert d.sha256 == sha256(video / "fin.json") and d.produit == fin["fin"]
+    # Arrêt brutal entre fin.json et son descripteur : il est redéposé, à l'identique.
+    (tmp_path / "a-envoyer" / d.nom_fichier()).unlink()
+    assert redemarre.terminer() == fin
+    assert [x for x in descripteurs(tmp_path, "a-envoyer") if x.type == "fin"] == [d]
 
 
 def test_cloud_dernier_segment_est_le_dernier_morceau_de_l_original(tmp_path: Path) -> None:

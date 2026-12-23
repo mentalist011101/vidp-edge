@@ -20,7 +20,7 @@ HORODATAGE = r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$"
 # les sous-titres d'un bloc ; audio pour les blocs audio WAV (internes à l'Edge, jamais envoyés) ;
 # opus pour le même bloc compressé en Opus, envoyé au Cloud pour la retranscription (2026-12-22) ;
 # original pour les morceaux de l'original (2026-12-16), envoyés seulement en traitement « cloud ».
-Variante = Literal["360p", "480p", "audio", "opus", "original", "st"]
+Variante = Literal["360p", "480p", "audio", "opus", "original", "st", "fin"]
 
 
 class _Strict(BaseModel):
@@ -74,7 +74,9 @@ class Descripteur(_Strict):
     """Schéma D : un élément prêt, déposé dans a-transcrire/, a-envoyer/ ou originaux/."""
 
     schema_: Literal[1] = Field(1, alias="schema")
-    type: Literal["video", "segment", "audio", "original", "st"]
+    # « fin » (2026-12-23, #169) : vidéo terminée, variante « fin », clé edge-a/<video>/-/fin,
+    # fichier videos/<video>/fin.json = corps du PUT …/fin ; même file que le reste.
+    type: Literal["video", "segment", "audio", "original", "st", "fin"]
     cle: str
     node: str = Field(pattern=IDENT)
     video: str = Field(pattern=IDENT)
