@@ -1,0 +1,24 @@
+---
+- name: Recharger systemd
+  ansible.builtin.systemd_service:
+    daemon_reload: true
+
+- name: Redémarrer node_exporter
+  ansible.builtin.service:
+    name: vidp-node-exporter
+    state: restarted
+
+- name: Redémarrer chrony_exporter
+  ansible.builtin.service:
+    name: vidp-chrony-exporter
+    state: restarted
+
+- name: Redémarrer Prometheus
+  ansible.builtin.service:
+    name: vidp-prometheus
+    state: restarted
+
+- name: Redémarrer l'agent Prometheus
+  ansible.builtin.service:
+    name: vidp-prometheus-agent
+    state: restarted

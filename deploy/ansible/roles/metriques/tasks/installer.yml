@@ -1,0 +1,16 @@
+# Un outil (archive officielle) : dépaqueté dans /opt/vidp/<archive>, lien dans /usr/local/bin.
+---
+- name: "Dépaqueter {{ outil }}"
+  ansible.builtin.unarchive:
+    src: "{{ cache_controle }}/{{ metriques_binaires[outil].url | basename }}"
+    dest: "{{ metriques_opt }}"
+    creates: "{{ metriques_opt }}/{{ metriques_binaires[outil].url | basename | regex_replace('\\.tar\\.gz$', '') }}/{{ outil }}"
+    owner: root
+    group: root
+
+- name: "Lien vers {{ outil }}"
+  ansible.builtin.file:
+    src: "{{ metriques_opt }}/{{ metriques_binaires[outil].url | basename | regex_replace('\\.tar\\.gz$', '') }}/{{ outil }}"
+    dest: "/usr/local/bin/{{ outil }}"
+    state: link
+  notify: "{{ redemarrer }}"

@@ -1,0 +1,20 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Prometheus de l'observation (VidP-Edge, D8)
+After=network-online.target
+
+[Service]
+User={{ metriques_utilisateur }}
+ExecStart=/usr/local/bin/prometheus \
+  --config.file={{ metriques_conf }}/observation.yml \
+  --storage.tsdb.path={{ metriques_donnees }}/prometheus \
+  --web.enable-remote-write-receiver \
+  --web.listen-address=:9090
+Restart=always
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths={{ metriques_donnees }}/prometheus
+
+[Install]
+WantedBy=multi-user.target

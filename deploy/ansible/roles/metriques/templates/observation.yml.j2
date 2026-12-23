@@ -1,0 +1,25 @@
+# {{ ansible_managed }}
+# Prometheus de la machine d'observation (S5-4 c, D8). Il reçoit les échantillons des agents des
+# nœuds k3s par remote write. Sur une observation dédiée, il lit aussi ses propres exporteurs ;
+# sur une machine partagée avec k3s, c'est l'agent du nœud qui les lit (pas de double compte).
+global:
+  scrape_interval: 15s
+
+rule_files:
+  - {{ metriques_conf }}/regles.yml   # incertitude due aux horloges (chrony, S4-2 c)
+
+scrape_configs:
+  - job_name: prometheus
+    static_configs:
+      - targets: ["127.0.0.1:9090"]
+        labels: {node: {{ inventory_hostname | to_json }}}
+{% if not metriques_noeud_k3s %}
+  - job_name: node
+    static_configs:
+      - targets: ["127.0.0.1:{{ metriques_port_node }}"]
+        labels: {node: {{ inventory_hostname | to_json }}}
+  - job_name: chrony
+    static_configs:
+      - targets: ["127.0.0.1:{{ metriques_port_chrony }}"]
+        labels: {node: {{ inventory_hostname | to_json }}}
+{% endif %}

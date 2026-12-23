@@ -13,6 +13,7 @@ on:
       - deploy/pki/**
       - camera/**
       - observability/chrony/**
+      - observability/prometheus/**
       - .github/workflows/ansible.yml
   push:
     branches: [main]
@@ -22,6 +23,7 @@ on:
       - deploy/pki/**
       - camera/**
       - observability/chrony/**
+      - observability/prometheus/**
       - .github/workflows/ansible.yml
 
 permissions:
@@ -108,6 +110,19 @@ jobs:
           # Sans certificat client, Nginx refuse (400) avant de transmettre quoi que ce soit.
           code=$(curl -sk -o /dev/null -w '%{http_code}' -X PUT https://127.0.0.1:8443/api/v1/videos/vidp-ci/essai)
           echo "sans certificat : $code"; test "$code" = 400
+      - name: Vérifier les métriques (Prometheus de l'observation)
+        working-directory: deploy/ansible
+        run: |
+          # Machine unique : l'agent du nœud lit tous les jobs, le serveur se lit lui-même.
+          attendus="vidp-ci:prometheus vidp-ci:node vidp-ci:chrony vidp-ci:cadvisor vidp-ci:edge vidp-ci:cloud vidp-ci:cloud-worker vidp-ci:ebpf"
+          for i in $(seq 30); do
+            if curl -s 'http://127.0.0.1:9090/api/v1/query?query=up==1' | python3 verifier_metriques.py $attendus; then exit 0; fi
+            sleep 10
+          done
+          systemctl --no-pager status vidp-prometheus vidp-prometheus-agent vidp-node-exporter vidp-chrony-exporter || true
+          curl -s http://127.0.0.1:9091/api/v1/targets | python3 -m json.tool | grep -E '"(job|health|lastError|scrapeUrl)"' || true
+          sudo journalctl -u vidp-prometheus-agent --no-pager | grep -v out-of-order | tail -30 || true
+          exit 1
       - name: Envoi réel Edge → Nginx (mTLS) → Cloud
         run: |
           # La caméra diffuse une mire ; l'Edge découpe des segments de 6 s et les envoie. Une

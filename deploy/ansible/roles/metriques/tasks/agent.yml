@@ -1,0 +1,62 @@
+# Agent Prometheus d'un nœud k3s (S5-4 c, D8) : collecte sur place, journal de 24 h, envoi
+# différé vers l'observation. Lit l'API de k3s et le kubelet avec le jeton du compte de service
+# prometheus-agent (manifeste vidp.yaml, droits en lecture seule).
+---
+- name: Jeton du compte de service (lu sur le Cloud)
+  ansible.builtin.command: >-
+    k3s kubectl -n {{ metriques_espace }} get secret prometheus-agent -o jsonpath={.data.token}
+  delegate_to: "{{ groups['cloud'][0] }}"
+  register: metriques_jeton_b64
+  changed_when: false
+  retries: 12
+  delay: 5
+  until: metriques_jeton_b64.stdout | length > 0
+  no_log: true
+
+- name: Jeton posé sur le nœud
+  ansible.builtin.copy:
+    content: "{{ metriques_jeton_b64.stdout | b64decode }}"
+    dest: "{{ metriques_jeton }}"
+    owner: "{{ metriques_utilisateur }}"
+    mode: "0600"
+  no_log: true
+  notify: Redémarrer l'agent Prometheus
+
+- name: Certificat de l'autorité de k3s, lisible par l'agent (API de k3s)
+  ansible.builtin.copy:
+    src: /var/lib/rancher/k3s/agent/server-ca.crt
+    remote_src: true
+    dest: "{{ metriques_conf }}/k3s-ca.crt"
+    owner: "{{ metriques_utilisateur }}"
+    mode: "0644"
+  notify: Redémarrer l'agent Prometheus
+
+- name: Journal de l'agent
+  ansible.builtin.file:
+    path: "{{ metriques_donnees }}/prometheus-agent"
+    state: directory
+    owner: "{{ metriques_utilisateur }}"
+    mode: "0750"
+
+- name: Configuration de l'agent
+  ansible.builtin.template:
+    src: agent.yml.j2
+    dest: "{{ metriques_conf }}/agent.yml"
+    mode: "0644"
+  notify: Redémarrer l'agent Prometheus
+
+- name: Service de l'agent
+  ansible.builtin.template:
+    src: vidp-prometheus-agent.service.j2
+    dest: /etc/systemd/system/vidp-prometheus-agent.service
+    mode: "0644"
+  notify: Recharger systemd
+
+- name: Appliquer les services modifiés
+  ansible.builtin.meta: flush_handlers
+
+- name: Agent démarré au démarrage de la machine
+  ansible.builtin.service:
+    name: vidp-prometheus-agent
+    state: started
+    enabled: true

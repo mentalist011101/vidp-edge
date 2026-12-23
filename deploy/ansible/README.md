@@ -185,3 +185,25 @@ ansible-playbook -i inventaires/<inventaire>.yml site.yml --tags services -e @se
 ```
 
 k3s applique le manifeste réécrit et redémarre les Edge dont les variables ont changé.
+
+## Métriques (rôle `metriques`, S5-4 c)
+
+Même collecte qu'en développement (`observability/prometheus/`), installée sur les machines :
+
+| Où | Quoi | Écoute |
+|---|---|---|
+| toutes les machines | node_exporter, chrony_exporter (services systemd) | 127.0.0.1:9100, 127.0.0.1:9123 |
+| observation | Prometheus serveur, qui reçoit les agents par remote-write ; règles `regles.yml` | :9090 (pare-feu : machines de l'inventaire) |
+| chaque nœud k3s | Prometheus en mode agent, journal de 24 h, envoi vers l'observation | 127.0.0.1:9091 |
+| chaque Edge | exporteur eBPF (pod privilégié, D9) | :9435 (pare-feu fermé) |
+
+- **Binaires officiels** : vérifiés par leur empreinte sur le poste de contrôle, puis copiés. Les machines ne téléchargent rien.
+- **Ce que l'agent lit** : la machine (`node`), l'horloge (`chrony`) et les conteneurs (`cadvisor`, intégré au kubelet), plus les applications du nœud (`edge`, `cloud`, `cloud-worker`), découvertes par l'API de k3s. Sur un Edge, il lit aussi l'eBPF (`ebpf`).
+- **Étiquette `node`** : chaque série porte le nom d'inventaire de sa machine.
+- **Interroger depuis le poste de contrôle** : le port 9090 n'est ouvert qu'aux machines de l'inventaire. Passe par SSH :
+
+```bash
+ssh observation "curl -s 'http://127.0.0.1:9090/api/v1/query_range?query=...&start=...&end=...&step=15s'"
+```
+
+Machine partagée (repli sur 3 ou 2 machines) : si l'observation est aussi un nœud k3s, c'est son agent qui lit ses exporteurs, pour ne pas les compter deux fois.

@@ -1,0 +1,22 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Agent Prometheus du nœud {{ inventory_hostname }} (VidP-Edge, D8)
+After=network-online.target k3s.service k3s-agent.service
+
+[Service]
+User={{ metriques_utilisateur }}
+# Échantillons gardés 24 h s'ils ne sont pas partis : une coupure du WAN plus longue que la
+# rétention perdrait des métriques (même réglage qu'en développement).
+ExecStart=/usr/local/bin/prometheus --agent \
+  --config.file={{ metriques_conf }}/agent.yml \
+  --storage.agent.path={{ metriques_donnees }}/prometheus-agent \
+  --storage.agent.retention.max-time=24h \
+  --web.listen-address=127.0.0.1:{{ metriques_port_agent }}
+Restart=always
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths={{ metriques_donnees }}/prometheus-agent
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,17 @@
+# Sur le poste de contrôle, une seule fois : archives vérifiées par leur empreinte.
+---
+- name: Dossier du cache
+  ansible.builtin.file:
+    path: "{{ cache_controle }}"
+    state: directory
+    mode: "0755"
+
+- name: Archives des outils de mesure
+  ansible.builtin.get_url:
+    url: "{{ item.value.url }}"
+    dest: "{{ cache_controle }}/{{ item.value.url | basename }}"
+    checksum: "sha256:{{ item.value.empreinte }}"
+    mode: "0644"
+  loop: "{{ metriques_binaires | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"

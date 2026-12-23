@@ -1,0 +1,28 @@
+---
+# Binaires officiels (GitHub), vérifiés par leur empreinte sur le poste de contrôle puis copiés :
+# les machines n'ont rien à télécharger (D12). Mêmes versions qu'en développement.
+metriques_binaires:
+  node_exporter:
+    version: "1.13.1"
+    url: https://github.com/prometheus/node_exporter/releases/download/v1.13.1/node_exporter-1.13.1.linux-amd64.tar.gz
+    empreinte: 5c00c5234f1ee45900b25539a5a0ab82146a098c15c16a4ec3bc855b597a6477
+  chrony_exporter:
+    version: "0.16.0"
+    url: https://github.com/superq/chrony_exporter/releases/download/v0.16.0/chrony_exporter-0.16.0.linux-amd64.tar.gz
+    empreinte: cfa8cf00f9b5373402d7151a135aaa1923edeb5823fc757d04729e3fcf913b96
+  prometheus:
+    version: "3.17.0"
+    url: https://github.com/prometheus/prometheus/releases/download/v3.17.0/prometheus-3.17.0.linux-amd64.tar.gz
+    empreinte: 9a73a05033c76ccec9dba2285eabdd897d347186908fa79417356f915fdb9427
+metriques_espace: vidp   # espace de noms de VidP dans k3s (rôle services)
+metriques_utilisateur: vidp-mesure
+metriques_opt: /opt/vidp
+metriques_conf: /etc/vidp/prometheus
+metriques_donnees: /var/lib/vidp
+metriques_jeton: /etc/vidp/prometheus/jeton   # lisible par vidp-mesure seul (0600)
+# Ports locaux (127.0.0.1) : seul le Prometheus de la machine les lit.
+metriques_port_node: 9100
+metriques_port_chrony: 9123
+metriques_port_agent: 9091   # l'agent n'écoute que localement ; 9090 reste au serveur
+metriques_fichiers: "{{ playbook_dir }}/../../observability/prometheus"
+metriques_noeud_k3s: "{{ group_names | intersect(['cloud', 'edge']) | length > 0 }}"

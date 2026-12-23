@@ -1,0 +1,15 @@
+# {{ ansible_managed }}
+[Unit]
+Description=chrony_exporter (VidP-Edge, S4-2 c)
+After=chrony.service
+
+[Service]
+User={{ metriques_utilisateur }}
+ExecStart=/usr/local/bin/chrony_exporter --chrony.address=127.0.0.1:323 --web.listen-address=127.0.0.1:{{ metriques_port_chrony }}
+Restart=always
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target
