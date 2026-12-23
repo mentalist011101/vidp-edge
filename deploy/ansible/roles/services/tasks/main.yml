@@ -66,7 +66,7 @@
     - name: Attendre que chaque service soit prêt
       ansible.builtin.command: >-
         k3s kubectl -n {{ services_espace }} rollout status deployment/{{ item }} --timeout=600s
-      loop: "{{ ['postgres', 'cloud', 'cloud-worker', 'nginx-mtls'] + groups['edge'] }}"
+      loop: "{{ ['postgres', 'cloud', 'cloud-worker', 'nginx-mtls'] + groups['edge'] + groups['edge'] | map('regex_replace', '$', '-ebpf') | list }}"
       register: services_deploiement
       until: services_deploiement.rc == 0
       retries: 12

@@ -151,7 +151,11 @@ jobs:
             sleep 10
           done
           ansible edge,cloud -i "$INVENTAIRE" -m ansible.builtin.shell \
-            -a "systemctl --no-pager status vidp-prometheus-agent; journalctl -u vidp-prometheus-agent --no-pager -n 20" || true
+            -a "systemctl --no-pager status vidp-prometheus-agent; journalctl -u vidp-prometheus-agent --no-pager | grep -v out-of-order | tail -20; curl -s http://127.0.0.1:9091/api/v1/targets" || true
+          ansible cloud -i "$INVENTAIRE" -m ansible.builtin.shell \
+            -a "k3s kubectl -n vidp get pods -o wide; k3s kubectl -n vidp logs deploy/edge-a-ebpf --tail=30" || true
+          ansible observation -i "$INVENTAIRE" -m ansible.builtin.command \
+            -a "curl -s http://127.0.0.1:9090/api/v1/query?query=up" || true
           exit 1
       - name: Envoi réel de la VM Edge vers la VM Cloud (mTLS)
         working-directory: deploy/ansible
