@@ -14,6 +14,7 @@ on:
       - deploy/nginx/**
       - deploy/pki/**
       - observability/chrony/**
+      - observability/prometheus/**
       - .github/workflows/vm.yml
   push:
     branches: [main]
@@ -136,6 +137,22 @@ jobs:
           if nc -z -w 5 10.77.0.20 6443; then echo "6443 joignable depuis la machine hôte"; exit 1; fi
           # 123/udp (NTP) de l'observation : chrony des autres machines la joint (étape précédente).
           nc -z -w 5 10.77.0.20 22
+      - name: Métriques de chaque machine sur le Prometheus de l'observation
+        working-directory: deploy/ansible
+        run: |
+          attendus="observation:prometheus observation:node observation:chrony
+            edge-a:node edge-a:chrony edge-a:cadvisor edge-a:edge edge-a:ebpf
+            cloud:node cloud:chrony cloud:cadvisor cloud:cloud cloud:cloud-worker"
+          for i in $(seq 30); do
+            # Le port 9090 n'est ouvert qu'aux machines de l'inventaire : requête sur place.
+            ansible observation -i "$INVENTAIRE" -m ansible.builtin.command \
+              -a "curl -s http://127.0.0.1:9090/api/v1/query?query=up==1" | tail -n +2 > up.json || true
+            if python3 verifier_metriques.py $attendus < up.json; then exit 0; fi
+            sleep 10
+          done
+          ansible edge,cloud -i "$INVENTAIRE" -m ansible.builtin.shell \
+            -a "systemctl --no-pager status vidp-prometheus-agent; journalctl -u vidp-prometheus-agent --no-pager -n 20" || true
+          exit 1
       - name: Envoi réel de la VM Edge vers la VM Cloud (mTLS)
         working-directory: deploy/ansible
         run: |
