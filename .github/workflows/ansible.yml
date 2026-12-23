@@ -16,6 +16,7 @@ on:
       - observability/prometheus/**
       - observability/loki/**
       - observability/fluent-bit/**
+      - observability/grafana/**
       - .github/workflows/ansible.yml
   push:
     branches: [main]
@@ -53,6 +54,8 @@ jobs:
         working-directory: deploy/ansible
     steps:
       - uses: actions/checkout@v4
+      - name: RELEVÉ TEMPORAIRE de l'archive de Grafana
+        run: curl -fsSL https://grafana.com/api/grafana/versions/13.4.1/packages/amd64/linux
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"   # ansible 15 demande Python 3.13 ou plus
@@ -77,7 +80,7 @@ jobs:
       - name: Secrets (fichier jetable, hors dépôt)
         run: |
           umask 077
-          { echo "k3s_jeton: $(openssl rand -hex 24)"; echo "postgres_mot_de_passe: $(openssl rand -hex 24)"; } > "$RUNNER_TEMP/secrets.yml"
+          { echo "k3s_jeton: $(openssl rand -hex 24)"; echo "postgres_mot_de_passe: $(openssl rand -hex 24)"; echo "grafana_mot_de_passe: $(openssl rand -hex 24)"; } > "$RUNNER_TEMP/secrets.yml"
       - name: Premier passage
         run: ansible-playbook -i inventaires/ci-une-machine.yml site.yml -e "@$RUNNER_TEMP/secrets.yml"
       - name: Second passage sans changement (idempotence)

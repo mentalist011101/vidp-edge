@@ -17,6 +17,7 @@ on:
       - observability/prometheus/**
       - observability/loki/**
       - observability/fluent-bit/**
+      - observability/grafana/**
       - .github/workflows/vm.yml
   push:
     branches: [main]
@@ -106,7 +107,7 @@ jobs:
         working-directory: deploy/ansible
         run: |
           umask 077
-          { echo "k3s_jeton: $(openssl rand -hex 24)"; echo "postgres_mot_de_passe: $(openssl rand -hex 24)"; } > "$RUNNER_TEMP/secrets.yml"
+          { echo "k3s_jeton: $(openssl rand -hex 24)"; echo "postgres_mot_de_passe: $(openssl rand -hex 24)"; echo "grafana_mot_de_passe: $(openssl rand -hex 24)"; } > "$RUNNER_TEMP/secrets.yml"
           ansible-playbook -i "$INVENTAIRE" site.yml -e "@$RUNNER_TEMP/secrets.yml"
       - name: Agent k3s sur une autre VM que le serveur
         working-directory: deploy/ansible

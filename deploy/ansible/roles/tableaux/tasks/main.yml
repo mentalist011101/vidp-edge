@@ -1,0 +1,109 @@
+# Grafana de la machine d'observation (S5-4 c, S4-5) : le tableau de la démo et ses sources de
+# données, provisionnés depuis observability/grafana. Grafana n'écoute que sur 127.0.0.1 : on
+# l'ouvre par un tunnel SSH depuis le poste de contrôle (README), aucun port n'est ouvert.
+---
+- name: Mot de passe de l'administrateur de Grafana fourni (Ansible Vault, D9)
+  ansible.builtin.assert:
+    that: [grafana_mot_de_passe is defined, grafana_mot_de_passe | length >= 16]
+    fail_msg: "grafana_mot_de_passe manque dans secrets.yml (au moins 16 caractères)"
+    quiet: true
+
+- name: Archive de Grafana sur le poste de contrôle
+  ansible.builtin.get_url:
+    url: "{{ tableaux_grafana.url }}"
+    dest: "{{ cache_controle }}/grafana-{{ tableaux_grafana.version }}.linux-amd64.tar.gz"
+    checksum: "sha256:{{ tableaux_grafana.empreinte }}"
+    mode: "0644"
+  delegate_to: localhost
+  run_once: true
+  vars:
+    ansible_become: false
+
+- name: Utilisateur système des outils de mesure
+  ansible.builtin.user:
+    name: "{{ tableaux_utilisateur }}"
+    system: true
+    shell: /usr/sbin/nologin
+    create_home: false
+
+- name: Dossiers de Grafana
+  ansible.builtin.file:
+    path: "{{ item.chemin }}"
+    state: directory
+    owner: "{{ item.proprietaire | default('root') }}"
+    group: "{{ item.groupe | default('root') }}"
+    mode: "{{ item.mode | default('0755') }}"
+  loop:
+    - {chemin: "{{ tableaux_opt }}"}
+    - {chemin: "{{ tableaux_conf }}", groupe: "{{ tableaux_utilisateur }}", mode: "0750"}
+    - {chemin: "{{ tableaux_conf }}/provisioning"}
+    - {chemin: "{{ tableaux_conf }}/provisioning/datasources"}
+    - {chemin: "{{ tableaux_conf }}/provisioning/dashboards"}
+    - {chemin: "{{ tableaux_conf }}/tableaux"}
+    - {chemin: "{{ tableaux_donnees }}", proprietaire: "{{ tableaux_utilisateur }}", mode: "0750"}
+  loop_control:
+    label: "{{ item.chemin }}"
+
+- name: Dépaqueter Grafana
+  ansible.builtin.unarchive:
+    src: "{{ cache_controle }}/grafana-{{ tableaux_grafana.version }}.linux-amd64.tar.gz"
+    dest: "{{ tableaux_opt }}"
+    extra_opts: [--strip-components=1]
+    creates: "{{ tableaux_opt }}/bin/grafana"
+  notify: Recharger systemd et redémarrer Grafana
+
+- name: Mot de passe de l'administrateur (fichier lu par Grafana)
+  ansible.builtin.copy:
+    content: "{{ grafana_mot_de_passe }}"
+    dest: "{{ tableaux_conf }}/admin"
+    owner: root
+    group: "{{ tableaux_utilisateur }}"
+    mode: "0640"
+  no_log: true
+  notify: Recharger systemd et redémarrer Grafana
+
+- name: Configuration de Grafana
+  ansible.builtin.template:
+    src: grafana.ini.j2
+    dest: "{{ tableaux_conf }}/grafana.ini"
+    owner: root
+    group: "{{ tableaux_utilisateur }}"
+    mode: "0640"
+  notify: Recharger systemd et redémarrer Grafana
+
+- name: Sources de données (observability/grafana)
+  ansible.builtin.copy:
+    src: "{{ tableaux_fichiers }}/provisionnement/datasources/vidp.yml"
+    dest: "{{ tableaux_conf }}/provisioning/datasources/vidp.yml"
+    mode: "0644"
+  notify: Recharger systemd et redémarrer Grafana
+
+- name: Fournisseur des tableaux (chemin de la machine)
+  ansible.builtin.copy:
+    content: "{{ lookup('ansible.builtin.file', tableaux_fichiers ~ '/provisionnement/dashboards/vidp.yml')
+                 | replace('/var/lib/grafana/tableaux', tableaux_conf ~ '/tableaux') }}\n"
+    dest: "{{ tableaux_conf }}/provisioning/dashboards/vidp.yml"
+    mode: "0644"
+  notify: Recharger systemd et redémarrer Grafana
+
+- name: Tableaux de bord (observability/grafana/tableaux)
+  ansible.builtin.copy:
+    src: "{{ tableaux_fichiers }}/tableaux/"
+    dest: "{{ tableaux_conf }}/tableaux/"
+    mode: "0644"
+
+- name: Service Grafana
+  ansible.builtin.template:
+    src: vidp-grafana.service.j2
+    dest: /etc/systemd/system/vidp-grafana.service
+    mode: "0644"
+  notify: Recharger systemd et redémarrer Grafana
+
+- name: Appliquer les changements
+  ansible.builtin.meta: flush_handlers
+
+- name: Grafana démarré au démarrage de la machine
+  ansible.builtin.service:
+    name: vidp-grafana
+    state: started
+    enabled: true

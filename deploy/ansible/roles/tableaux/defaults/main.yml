@@ -1,0 +1,13 @@
+---
+# Grafana de l'observation (S5-4 c, S4-5) : binaire officiel vérifié par son empreinte sur le
+# poste de contrôle, puis copié (aucun téléchargement sur les machines, D12).
+tableaux_grafana:
+  version: "13.4.1"
+  url: A_RELEVER
+  empreinte: A_RELEVER
+tableaux_utilisateur: vidp-mesure
+tableaux_opt: /opt/vidp/grafana-13.4.1
+tableaux_conf: /etc/vidp/grafana
+tableaux_donnees: /var/lib/vidp/grafana
+tableaux_port: 3000
+tableaux_fichiers: "{{ playbook_dir }}/../../observability/grafana"

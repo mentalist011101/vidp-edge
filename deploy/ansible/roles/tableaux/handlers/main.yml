@@ -1,0 +1,6 @@
+---
+- name: Recharger systemd et redémarrer Grafana
+  ansible.builtin.systemd_service:
+    name: vidp-grafana
+    daemon_reload: true
+    state: restarted
