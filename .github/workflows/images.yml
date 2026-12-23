@@ -1,0 +1,295 @@
+# Chaîne des images (S5-3, D6, D9) : construction, analyse Trivy et SBOM, publication,
+# signature cosign, vérification ; puis preuve qu'une image non signée est refusée.
+#
+# - Sur main : images publiées sur GHCR (ghcr.io/mentalist011101/vidp-edge/<image>),
+#   étiquetées par le commit (jamais `latest`), signées sans clé (identité OIDC de ce
+#   workflow sur main, journal public Rekor), SBOM attaché en attestation signée. Le fichier
+#   images.json (artefact) donne chaque image par son empreinte, pour le déploiement (S5-4).
+# - Sur une PR : la même chaîne, vers un registre local au job (rien n'est publié sur GHCR) ;
+#   la signature porte l'identité de la PR.
+#
+# Au déploiement, deploy/images/verifier_image.sh refuse une image qui n'est pas désignée par
+# son empreinte ou pas signée par ce workflow sur main ; hors ligne (démo, D12), avec la
+# racine de confiance Sigstore et une image enregistrée par `cosign save`.
+name: Images
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - edge/**
+      - cloud/**
+      - common/**
+      - observability/ebpf/**
+      - pyproject.toml
+      - uv.lock
+      - deploy/images/**
+      - .github/workflows/images.yml
+  pull_request:
+    branches: [main]
+    paths:
+      - edge/**
+      - cloud/**
+      - common/**
+      - observability/ebpf/**
+      - pyproject.toml
+      - uv.lock
+      - deploy/images/**
+      - .github/workflows/images.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: images-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # Versions et empreintes des binaires, vérifiées au téléchargement (pas d'action tierce).
+  COSIGN_VERSION: v3.1.7
+  COSIGN_SHA256: 51c91de4d1a42872db0067b48518175e8cb08f6c1d53c21bdc8cb1c552f53afe
+  TRIVY_VERSION: 0.77.0
+  TRIVY_SHA256: c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6
+  # Identité du signataire attendue : ce workflow, sur la référence de l'exécution.
+  VIDP_COSIGN_IDENTITE: https://github.com/${{ github.workflow_ref }}
+  VIDP_COSIGN_EMETTEUR: https://token.actions.githubusercontent.com
+
+jobs:
+  images:
+    name: Image ${{ matrix.nom }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: write   # publication sur GHCR (main seulement)
+      id-token: write   # signature sans clé : jeton OIDC de GitHub Actions
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { nom: edge, dockerfile: edge/Dockerfile, cible: "" }
+          - { nom: cloud, dockerfile: cloud/Dockerfile, cible: api }
+          - { nom: cloud-worker, dockerfile: cloud/Dockerfile, cible: worker }
+          - { nom: exporteur-ebpf, dockerfile: observability/ebpf/Dockerfile, cible: "" }
+    services:
+      registre:
+        image: registry:3
+        ports: ["5000:5000"]
+    env:
+      PUBLIER: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Installer cosign et Trivy (empreintes vérifiées)
+        run: |
+          mkdir -p "$HOME/bin" && cd "$HOME/bin"
+          curl -sSfL -o cosign "https://github.com/sigstore/cosign/releases/download/${COSIGN_VERSION}/cosign-linux-amd64"
+          echo "${COSIGN_SHA256}  cosign" | sha256sum -c -
+          curl -sSfL -o trivy.tgz "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
+          echo "${TRIVY_SHA256}  trivy.tgz" | sha256sum -c -
+          tar -xzf trivy.tgz trivy && rm trivy.tgz && chmod +x cosign trivy
+          echo "$HOME/bin" >> "$GITHUB_PATH"
+
+      - name: Destination (GHCR sur main, registre local sur une PR)
+        id: dest
+        run: |
+          if [ "$PUBLIER" = true ]; then
+            echo "depot=ghcr.io/${GITHUB_REPOSITORY,,}/${{ matrix.nom }}" >> "$GITHUB_OUTPUT"
+            echo "http=" >> "$GITHUB_OUTPUT"
+          else
+            echo "depot=localhost:5000/vidp-edge/${{ matrix.nom }}" >> "$GITHUB_OUTPUT"
+            echo "http=--registre-http" >> "$GITHUB_OUTPUT"
+            # Trivy et cosign parlent au registre local en HTTP.
+            echo "TRIVY_INSECURE=true" >> "$GITHUB_ENV"
+          fi
+
+      - uses: docker/setup-buildx-action@v3
+        with:
+          # Le registre local est joignable depuis le constructeur.
+          driver-opts: network=host
+
+      - name: Connexion à GHCR
+        if: env.PUBLIER == 'true'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Construire et pousser
+        id: build
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ${{ matrix.dockerfile }}
+          target: ${{ matrix.cible }}
+          push: true
+          # Étiquette = version du code (D6) ; le déploiement, lui, désigne l'empreinte.
+          tags: ${{ steps.dest.outputs.depot }}:${{ github.sha }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          # Une seule image par référence (pas d'index d'attestations BuildKit) : le SBOM est
+          # produit par Trivy et attaché par cosign.
+          provenance: false
+          sbom: false
+          cache-from: type=gha,scope=${{ matrix.nom }}
+          cache-to: type=gha,mode=min,scope=${{ matrix.nom }}
+
+      - name: Référence par empreinte
+        id: ref
+        run: echo "image=${{ steps.dest.outputs.depot }}@${{ steps.build.outputs.digest }}" >> "$GITHUB_OUTPUT"
+
+      - name: Analyse des vulnérabilités (Trivy)
+        env:
+          IMAGE: ${{ steps.ref.outputs.image }}
+        run: |
+          trivy image --quiet --image-src remote --scanners vuln --format json \
+            --output "trivy-${{ matrix.nom }}.json" "$IMAGE"
+          # Bloquée si une vulnérabilité critique a un correctif (deploy/images/bilan_trivy.py).
+          python3 deploy/images/bilan_trivy.py "trivy-${{ matrix.nom }}.json" \
+            --image "${{ matrix.nom }}" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: SBOM (CycloneDX)
+        env:
+          IMAGE: ${{ steps.ref.outputs.image }}
+        run: |
+          trivy image --quiet --image-src remote --format cyclonedx \
+            --output "sbom-${{ matrix.nom }}.cdx.json" "$IMAGE"
+
+      - name: Signer l'image et attacher le SBOM (cosign, sans clé)
+        env:
+          IMAGE: ${{ steps.ref.outputs.image }}
+        run: |
+          http=()
+          [ -z "${{ steps.dest.outputs.http }}" ] || http=(--allow-http-registry --allow-insecure-registry)
+          cosign sign --yes "${http[@]}" "$IMAGE"
+          cosign attest --yes "${http[@]}" --type cyclonedx \
+            --predicate "sbom-${{ matrix.nom }}.cdx.json" "$IMAGE"
+
+      - name: Vérifier comme au déploiement
+        env:
+          IMAGE: ${{ steps.ref.outputs.image }}
+        run: |
+          deploy/images/verifier_image.sh --sbom ${{ steps.dest.outputs.http }} "$IMAGE"
+          echo "${{ matrix.nom }}=$IMAGE" > "empreinte-${{ matrix.nom }}.txt"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: image-${{ matrix.nom }}
+          path: |
+            trivy-${{ matrix.nom }}.json
+            sbom-${{ matrix.nom }}.cdx.json
+            empreinte-${{ matrix.nom }}.txt
+          if-no-files-found: ignore
+
+  bilan:
+    name: Bilan des images
+    needs: images
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: image-*
+          merge-multiple: true
+      - name: images.json (images par empreinte, pour le déploiement)
+        run: |
+          python3 - <<'PY'
+          import json, os, pathlib
+          images = dict(l.strip().split("=", 1) for f in sorted(pathlib.Path().glob("empreinte-*.txt"))
+                        for l in f.read_text().splitlines() if l.strip())
+          manifeste = {"commit": os.environ["GITHUB_SHA"], "images": images}
+          pathlib.Path("images.json").write_text(json.dumps(manifeste, indent=2) + "\n")
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as s:
+              s.write(f"## Images du commit `{os.environ['GITHUB_SHA'][:12]}`\n\n| Image | Référence |\n|---|---|\n")
+              s.writelines(f"| {n} | `{r}` |\n" for n, r in images.items())
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: images
+          path: images.json
+
+  refus:
+    # Critère de fin de S5-3 : une image non signée est refusée au déploiement. Petites images
+    # d'essai dans un registre local ; les mêmes règles que pour les vraies images.
+    name: Refus d'une image non signée
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    services:
+      registre:
+        image: registry:3
+        ports: ["5000:5000"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Installer cosign (empreinte vérifiée)
+        run: |
+          mkdir -p "$HOME/bin"
+          curl -sSfL -o "$HOME/bin/cosign" "https://github.com/sigstore/cosign/releases/download/${COSIGN_VERSION}/cosign-linux-amd64"
+          echo "${COSIGN_SHA256}  $HOME/bin/cosign" | sha256sum -c -
+          chmod +x "$HOME/bin/cosign" && echo "$HOME/bin" >> "$GITHUB_PATH"
+
+      - name: Deux images d'essai, une seule signée
+        id: essai
+        run: |
+          for nom in signee non-signee; do
+            printf 'FROM busybox:1.37\nRUN echo %s > /essai\n' "$nom" | docker build -q -t "localhost:5000/essai/$nom:1" -
+            docker push -q "localhost:5000/essai/$nom:1"
+            echo "$nom=$(docker inspect --format '{{index .RepoDigests 0}}' "localhost:5000/essai/$nom:1")" >> "$GITHUB_OUTPUT"
+          done
+          cosign sign --yes --allow-http-registry --allow-insecure-registry \
+            "$(docker inspect --format '{{index .RepoDigests 0}}' localhost:5000/essai/signee:1)"
+
+      - name: Cas de vérification
+        env:
+          SIGNEE: ${{ steps.essai.outputs.signee }}
+          NON_SIGNEE: ${{ steps.essai.outputs.non-signee }}
+        run: |
+          verifier=deploy/images/verifier_image.sh
+          echo "## Vérification au déploiement" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Cas | Attendu | Obtenu |" >> "$GITHUB_STEP_SUMMARY"
+          echo "|---|---|---|" >> "$GITHUB_STEP_SUMMARY"
+          echec=0
+          cas() {  # cas "description" code_attendu commande…
+            local description=$1 attendu=$2; shift 2
+            local obtenu=0
+            "$@" > /dev/null 2> sortie.txt || obtenu=$?
+            local etat="acceptée"; [ "$obtenu" -eq 0 ] || etat="refusée ($obtenu)"
+            local voulu="acceptée"; [ "$attendu" -eq 0 ] || voulu="refusée ($attendu)"
+            echo "| $description | $voulu | $etat |" >> "$GITHUB_STEP_SUMMARY"
+            if [ "$obtenu" -ne "$attendu" ]; then
+              echo "::error::$description : attendu $attendu, obtenu $obtenu"; cat sortie.txt; echec=1
+            else
+              echo "ok : $description"; sed 's/^/    /' sortie.txt | tail -3
+            fi
+          }
+          cas "Image signée par ce workflow, par empreinte" 0 "$verifier" --registre-http "$SIGNEE"
+          cas "Image non signée" 1 "$verifier" --registre-http "$NON_SIGNEE"
+          cas "Image signée, désignée par étiquette" 1 "$verifier" --registre-http localhost:5000/essai/signee:1
+          cas "Image signée par une autre identité (autre branche)" 1 \
+            env VIDP_COSIGN_IDENTITE="https://github.com/${GITHUB_REPOSITORY}/.github/workflows/images.yml@refs/heads/autre" \
+            "$verifier" --registre-http "$SIGNEE"
+
+          # Hors ligne (démo sans Internet, D12) : image enregistrée par `cosign save`, racine de
+          # confiance Sigstore copiée à l'avance, vérification dans un conteneur sans réseau.
+          cosign save --allow-http-registry --allow-insecure-registry --dir hors-ligne/signee "$SIGNEE"
+          cosign save --allow-http-registry --allow-insecure-registry --dir hors-ligne/non-signee "$NON_SIGNEE"
+          cosign initialize
+          racine=$(find "$HOME/.sigstore" -name trusted_root.json | head -1)
+          test -n "$racine" && cp "$racine" hors-ligne/trusted_root.json
+          sans_reseau() {
+            docker run --rm --network none \
+              -e VIDP_COSIGN_IDENTITE -e VIDP_COSIGN_EMETTEUR \
+              -v "$HOME/bin/cosign:/usr/local/bin/cosign:ro" -v "$PWD:/depot:ro" -w /depot \
+              ubuntu:24.04 deploy/images/verifier_image.sh "$@"
+          }
+          cas "Hors ligne : image signée enregistrée" 0 \
+            sans_reseau --local hors-ligne/signee --racine hors-ligne/trusted_root.json
+          cas "Hors ligne : image non signée enregistrée" 1 \
+            sans_reseau --local hors-ligne/non-signee --racine hors-ligne/trusted_root.json
+          exit "$echec"
