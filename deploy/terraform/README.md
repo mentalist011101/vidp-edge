@@ -20,7 +20,7 @@ Si les VM de démonstration sont fournies, on n'utilise pas Terraform : on écri
 ## Utilisation (poste Linux avec KVM)
 
 ```bash
-sudo apt-get install -y libvirt-daemon-system qemu-system-x86 qemu-utils genisoimage
+sudo apt-get install -y libvirt-daemon-system qemu-system-x86 qemu-utils genisoimage dnsmasq-base
 curl -LO https://cloud-images.ubuntu.com/releases/noble/release-20261213/ubuntu-24.04-server-cloudimg-amd64.img
 echo "ce8aacfc51dca2628edf87901336f21d0443bb9961d8523e727f33d76c2c77e2  ubuntu-24.04-server-cloudimg-amd64.img" | sha256sum -c -
 cd deploy/terraform

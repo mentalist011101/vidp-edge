@@ -66,7 +66,7 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
           sudo apt-get update -q
-          sudo apt-get install -y -q --no-install-recommends libvirt-daemon-system qemu-system-x86 qemu-utils genisoimage netcat-openbsd
+          sudo apt-get install -y -q --no-install-recommends libvirt-daemon-system qemu-system-x86 qemu-utils genisoimage dnsmasq-base netcat-openbsd
           # Disques dans /mnt (grand disque temporaire) : pas de profil AppArmor par VM ici.
           echo 'security_driver = "none"' | sudo tee -a /etc/libvirt/qemu.conf
           sudo systemctl restart libvirtd
