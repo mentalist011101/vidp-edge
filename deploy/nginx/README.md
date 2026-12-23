@@ -13,7 +13,7 @@ Entrées Nginx du Cloud (D11). Pour l'instant, **l'entrée mTLS** (S5-1, D9) : `
 - **Pourquoi le contrôle se fait dans Nginx** : c'est là que le certificat est lu. L'API ne reçoit que des requêtes déjà vérifiées et n'a pas à faire confiance à un en-tête.
 - **`client_max_body_size 32m`** : la limite est au-dessus du plafond de l'API (20 Mo), pour que ce soit l'API qui refuse un segment trop gros (422, définitif) plutôt que Nginx (413, que l'Edge réessaierait).
 
-**Liste de révocation** (`ssl_crl`) : Nginx la lit au démarrage. Après une révocation, il faut le recharger (`nginx -s reload`). Elle doit toujours exister et ne pas être périmée, sinon Nginx refuse **tous** les Edge : le rôle `pki` la crée vide, et la refait s'il lui reste moins de 30 jours.
+**Liste de révocation** (`ssl_crl`) : Nginx la lit au démarrage. Après une révocation, il faut le redémarrer ou le recharger (`nginx -s reload`) : le déploiement par Ansible (rôle `services`) le redémarre de lui-même quand `crl.pem` change. Elle doit toujours exister et ne pas être périmée, sinon Nginx refuse **tous** les Edge : le rôle `pki` la crée vide, et la refait s'il lui reste moins de 30 jours.
 
 Test avec un vrai Nginx (Docker requis) :
 

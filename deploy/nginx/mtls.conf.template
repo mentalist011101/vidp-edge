@@ -37,7 +37,7 @@ server {
     ssl_verify_client on;
     ssl_verify_depth 1;  # notre CA signe directement les certificats des Edge
     # Liste de révocation (#178, D9) : un Edge compromis est refusé comme un certificat invalide
-    # (400, sans rien transmettre). Lue au démarrage : après une révocation, « nginx -s reload ».
+    # (400, sans rien transmettre). Lue au démarrage : le rôle Ansible services redémarre Nginx quand elle change.
     # Elle doit exister et ne pas être périmée, sinon Nginx refuse TOUS les Edge (pki.sh crl).
     ssl_crl /etc/nginx/pki/crl.pem;
     ssl_session_cache shared:mtls:1m;  # reprise de session : moins d'octets WAN par reconnexion

@@ -149,15 +149,15 @@ Ensuite, on versionne ces deux fichiers. Le mot de passe du coffre ne va jamais 
    openssl x509 -in deploy/ansible/pki/edge-a.crt -noout -serial
    ```
 
-2. Relancer le rôle avec ce nœud et cette série :
+2. Relancer le playbook principal avec ce nœud et cette série :
 
    ```bash
-   ansible-playbook -i <inventaire> deploy/ansible/pki.yml --ask-vault-pass -e '{"pki_revoquer": {"edge-a": "45797AD2…"}}'
+   ansible-playbook -i <inventaire> deploy/ansible/site.yml -e @secrets.yml --ask-vault-pass -e '{"pki_revoquer": {"edge-a": "45797AD2…"}}'
    ```
 
    Le rôle révoque le certificat, refait `crl.pem`, donne à `edge-a` un certificat neuf (autre clé, autre série) et copie la liste sur le Cloud. Rejouer la même commande ne change rien : la série est déjà révoquée, et le certificat neuf n'est pas touché.
 
-3. Recharger Nginx sur le Cloud (`nginx -s reload`), qui ne relit la liste qu'au démarrage.
+3. Rien à faire pour Nginx ni pour l'Edge : le rôle `services` met l'empreinte de `crl.pem` dans le pod de Nginx et celle du certificat dans le pod de chaque Edge. Quand le fichier change, k3s redémarre le pod, qui relit la liste ou charge le certificat neuf. Avec `pki.yml` seul, la liste est copiée mais Nginx ne la relit pas : relancer ensuite `site.yml`.
 4. Versionner `files/pki/index.txt`, `files/pki/crlnumber` et `files/pki/crl.pem`, des fichiers publics. Sans eux, un déploiement depuis un autre poste oublierait la révocation.
 
 Sans Ansible, la même chose se fait à la main avec `deploy/pki/pki.sh revoquer <dossier> <nœud> [<série>]`. La liste vaut 397 jours. Le rôle la refait à chaque passage s'il lui reste moins de 30 jours : une liste périmée ferait refuser **tous** les Edge.

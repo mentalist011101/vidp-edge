@@ -3,7 +3,8 @@
 - name: Rappeler de versionner la base de révocation
   delegate_to: localhost
   run_once: true
-  become: false
+  vars:
+    ansible_become: false  # poste de contrôle, sans sudo (comme les tâches du rôle)
   ansible.builtin.debug:
     msg: >-
       Base de révocation modifiée dans {{ pki_ca_conservee }} ({{ pki_fichiers_revocation | join(', ') }}) :
