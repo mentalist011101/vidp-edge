@@ -5,7 +5,7 @@ deux sources de données répondent, et que chaque requête du tableau est accep
 Loki (une faute de syntaxe PromQL ou LogQL laisse sinon un panneau vide en pleine démo). Les
 données sont vides : ce n'est pas une mesure, rien n'est chronométré.
 
-    VIDP_E2E=1 uv run pytest tests/e2e/test_grafana.py -v
+    VIDP_E2E=1 uv run pytest tests/e2e/test_tableau_grafana.py -v
 """
 
 from __future__ import annotations

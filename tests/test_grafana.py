@@ -2,7 +2,7 @@
 
 Un tableau qui interroge une métrique renommée reste vide sans erreur : ce test relie chaque
 requête aux métriques déclarées dans le code, aux règles de Prometheus et aux exporteurs.
-L'essai réel (Grafana qui charge le tableau) est dans tests/e2e/test_grafana.py.
+L'essai réel (Grafana qui charge le tableau) est dans tests/e2e/test_tableau_grafana.py.
 """
 
 from __future__ import annotations
