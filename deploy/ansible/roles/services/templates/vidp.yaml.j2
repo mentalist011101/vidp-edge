@@ -1,0 +1,285 @@
+# Manifestes de VidP-Edge, écrits par Ansible (S5-4 b). Ne pas modifier à la main : k3s les
+# applique dès que ce fichier change, et retire ce qui en disparaît.
+{% macro durci(utilisateur) %}
+          securityContext:   # D9 : non-root, lecture seule, aucune capacité
+            runAsUser: {{ utilisateur }}
+            runAsGroup: {{ utilisateur }}
+            runAsNonRoot: true
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+            seccompProfile: {type: RuntimeDefault}
+{% endmacro %}
+{% macro sondes(port) %}
+          readinessProbe:
+            httpGet: {path: /readyz, port: {{ port }}}
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: {path: /healthz, port: {{ port }}}
+            periodSeconds: 10
+            failureThreshold: 6
+{% endmacro %}
+{% macro volume_local(nom, taille) %}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {name: {{ nom }}, namespace: {{ services_espace }}}
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: local-path   # dossier sur le nœud du pod (fourni par k3s)
+  resources: {requests: {storage: {{ taille }}}}
+{% endmacro %}
+{% set cloud_env %}
+            - {name: CLOUD_DATABASE_URL, value: "postgresql://vidp@postgres:5432/vidp"}
+            - {name: PGPASSFILE, value: /run/vidp/pgpass}
+            - {name: CLOUD_MEDIA_DIR, value: /data/media}
+            - {name: CLOUD_TRAVAIL_DIR, value: /data/travail}
+{% endset %}
+{% set cloud_volumes_montes %}
+            - {name: media, mountPath: /data/media}
+            - {name: travail, mountPath: /data/travail}
+            - {name: pgpass, mountPath: /run/vidp/pgpass, readOnly: true}
+            - {name: tmp, mountPath: /tmp}
+{% endset %}
+{% set cloud_volumes %}
+        - {name: media, persistentVolumeClaim: {claimName: cloud-media}}
+        - {name: travail, persistentVolumeClaim: {claimName: cloud-travail}}
+        - {name: pgpass, hostPath: {path: {{ services_secrets }}/pgpass, type: File}}
+        - {name: tmp, emptyDir: {}}
+{% endset %}
+apiVersion: v1
+kind: Namespace
+metadata: {name: {{ services_espace }}}
+{{ volume_local('postgres-donnees', '10Gi') }}
+{{ volume_local('cloud-media', '20Gi') }}
+{{ volume_local('cloud-travail', '10Gi') }}
+---
+# PostgreSQL (D11) : métadonnées, idempotence, file de travaux.
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: postgres, namespace: {{ services_espace }}}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}   # un seul processus sur les données
+  selector: {matchLabels: {app: postgres}}
+  template:
+    metadata: {labels: {app: postgres}}
+    spec:
+      nodeSelector: {vidp/cloud: "true"}
+      enableServiceLinks: false
+      securityContext: {fsGroup: {{ services_utilisateur_postgres }}}
+      containers:
+        - name: postgres
+          image: {{ images_tierces.postgres }}
+{{ durci(services_utilisateur_postgres) }}
+          env:
+            - {name: POSTGRES_USER, value: vidp}
+            - {name: POSTGRES_DB, value: vidp}
+            - {name: POSTGRES_PASSWORD_FILE, value: /run/vidp/postgres-mot-de-passe}
+            - {name: PGDATA, value: /var/lib/postgresql/data/pgdata}
+          ports: [{containerPort: 5432}]
+          readinessProbe:
+            exec: {command: [pg_isready, -U, vidp, -d, vidp]}
+            periodSeconds: 5
+          volumeMounts:
+            - {name: donnees, mountPath: /var/lib/postgresql/data}
+            - {name: mot-de-passe, mountPath: /run/vidp/postgres-mot-de-passe, readOnly: true}
+            - {name: run, mountPath: /var/run/postgresql}
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - {name: donnees, persistentVolumeClaim: {claimName: postgres-donnees}}
+        - {name: mot-de-passe, hostPath: {path: {{ services_secrets }}/postgres-mot-de-passe, type: File}}
+        - {name: run, emptyDir: {}}
+        - {name: tmp, emptyDir: {}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: postgres, namespace: {{ services_espace }}}
+spec:
+  selector: {app: postgres}
+  ports: [{port: 5432}]
+---
+# API du Cloud (D11) : réception des Edge et lecture.
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: cloud, namespace: {{ services_espace }}}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: cloud}}
+  template:
+    metadata: {labels: {app: cloud}}
+    spec:
+      nodeSelector: {vidp/cloud: "true"}
+      enableServiceLinks: false
+      securityContext: {fsGroup: {{ services_utilisateur }}}
+      containers:
+        - name: cloud
+          image: {{ images_vidp['cloud'] }}
+{{ durci(services_utilisateur) }}
+          env:
+{{ cloud_env }}
+          ports: [{containerPort: 8000}]
+{{ sondes(8000) }}
+          volumeMounts:
+{{ cloud_volumes_montes }}
+      volumes:
+{{ cloud_volumes }}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: cloud, namespace: {{ services_espace }}}
+spec:
+  selector: {app: cloud}
+  ports: [{port: 8000}]
+---
+# Worker du Cloud (D11, S3-1) : retranscription large-v3-turbo et mode Cloud-only. Un seul
+# processus sur la VM de 4 Go (D12, #58).
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: cloud-worker, namespace: {{ services_espace }}}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: cloud-worker}}
+  template:
+    metadata: {labels: {app: cloud-worker}}
+    spec:
+      nodeSelector: {vidp/cloud: "true"}
+      enableServiceLinks: false
+      securityContext: {fsGroup: {{ services_utilisateur }}}
+      containers:
+        - name: cloud-worker
+          image: {{ images_vidp['cloud-worker'] }}
+{{ durci(services_utilisateur) }}
+          env:
+{{ cloud_env }}
+            - {name: CLOUD_WORKER_TYPES, value: "retranscription,cloud-only"}
+{{ sondes(8000) }}
+          volumeMounts:
+{{ cloud_volumes_montes }}
+      volumes:
+{{ cloud_volumes }}
+---
+# Entrée mTLS du Cloud (S5-1, D9) : gabarit deploy/nginx/mtls.conf.template.
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: nginx-mtls, namespace: {{ services_espace }}}
+data:
+  mtls.conf.template: |
+    {{ lookup('ansible.builtin.file', playbook_dir ~ '/../nginx/mtls.conf.template') | indent(4) }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: nginx-mtls, namespace: {{ services_espace }}}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}   # réseau de l'hôte : un seul processus sur le port 8443
+  selector: {matchLabels: {app: nginx-mtls}}
+  template:
+    metadata: {labels: {app: nginx-mtls}}
+    spec:
+      nodeSelector: {vidp/cloud: "true"}
+      # Réseau de l'hôte : les Edge arrivent par l'adresse du nœud Cloud (D6), et le pare-feu
+      # de la machine filtre le port 8443 (ouvert aux seuls Edge).
+      hostNetwork: true
+      dnsPolicy: ClusterFirstWithHostNet
+      enableServiceLinks: false
+      containers:
+        - name: nginx
+          image: {{ images_tierces.nginx }}
+{{ durci(services_utilisateur) }}
+          env:
+            - {name: CLOUD_AMONT, value: "cloud.{{ services_espace }}.svc.cluster.local:8000"}
+          ports: [{containerPort: 8443}]
+          readinessProbe:
+            tcpSocket: {port: 8443}
+            periodSeconds: 5
+          volumeMounts:
+            - {name: gabarit, mountPath: /etc/nginx/templates, readOnly: true}
+            # Sortie du gabarit ; remplace aussi le site par défaut de l'image (port 8080).
+            - {name: conf, mountPath: /etc/nginx/conf.d}
+            - {name: pki, mountPath: /etc/nginx/pki, readOnly: true}
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - {name: gabarit, configMap: {name: nginx-mtls}}
+        - {name: conf, emptyDir: {}}
+        - {name: pki, hostPath: {path: /etc/vidp/pki, type: Directory}}
+        - {name: tmp, emptyDir: {}}
+---
+# Caméra simulée (S1-1, contrat F1) : fichiers de camera/.
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: camera, namespace: {{ services_espace }}}
+data:
+  mediamtx.yml: |
+    {{ lookup('ansible.builtin.file', playbook_dir ~ '/../../camera/mediamtx.yml') | indent(4) }}
+  diffuser.sh: |
+    {{ lookup('ansible.builtin.file', playbook_dir ~ '/../../camera/diffuser.sh') | indent(4) }}
+{% for edge in groups['edge'] %}
+{% set flux = hostvars[edge].edge_flux | default('cam' ~ loop.index) %}
+{{ volume_local(edge ~ '-buffer', '10Gi') }}
+{{ volume_local(edge ~ '-imports', '5Gi') }}
+---
+# Edge {{ edge }} (D1, D4) : découpeur, transcripteur et envoyeur, avec sa caméra simulée.
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: {{ edge | to_json }}, namespace: {{ services_espace }}}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}   # un seul processus sur le buffer (D4)
+  selector: {matchLabels: {app: edge, noeud: {{ edge }}}}
+  template:
+    metadata: {labels: {app: edge, noeud: {{ edge }}}}
+    spec:
+      nodeSelector: {kubernetes.io/hostname: {{ edge }}}
+      # Banc S2-6 : sans ces tolérances, une coupure du WAN de plus de 5 min fait évincer le
+      # pod de l'Edge, qui doit justement continuer seul.
+      tolerations:
+        - {key: node.kubernetes.io/unreachable, operator: Exists, effect: NoExecute}
+        - {key: node.kubernetes.io/not-ready, operator: Exists, effect: NoExecute}
+      # Le trafic vers le Cloud passe par l'adresse du nœud Cloud et Nginx (D6, D3).
+      hostAliases:
+        - {ip: {{ hostvars[groups['cloud'][0]].adresse_privee | to_json }}, hostnames: [cloud]}
+      enableServiceLinks: false
+      securityContext: {fsGroup: {{ services_utilisateur }}}
+      containers:
+        - name: camera
+          image: {{ images_tierces.camera }}
+{{ durci(services_utilisateur) }}
+          env:
+            - {name: CAMERA_BOUCLE, value: "1"}
+          volumeMounts:
+            - {name: camera, mountPath: /mediamtx.yml, subPath: mediamtx.yml, readOnly: true}
+            - {name: camera, mountPath: /camera, readOnly: true}
+            - {name: videos, mountPath: /videos, readOnly: true}
+            - {name: tmp-camera, mountPath: /tmp}
+        - name: edge
+          image: {{ images_vidp['edge'] }}
+{{ durci(services_utilisateur) }}
+          env:
+            - {name: EDGE_NODE_ID, value: {{ edge | to_json }}}
+            - {name: EDGE_BUFFER_DIR, value: /data/buffer}
+            - {name: EDGE_IMPORTS_DIR, value: /data/imports}
+            - {name: EDGE_CLOUD_URL, value: {{ services_cloud_url | to_json }}}
+            - {name: EDGE_TLS_CA, value: /etc/vidp/pki/ca.crt}
+            - {name: EDGE_TLS_CERT, value: "/etc/vidp/pki/{{ edge }}.crt"}
+            - {name: EDGE_TLS_CLE, value: "/etc/vidp/pki/{{ edge }}.key"}
+            - {name: EDGE_SOURCE_URL, value: "rtsp://127.0.0.1:8554/{{ flux }}"}
+            - {name: EDGE_FLUX, value: {{ flux | to_json }}}
+            - {name: EDGE_TITRE, value: {{ hostvars[edge].edge_titre | default('Caméra ' ~ loop.index) | to_json }}}
+          ports: [{containerPort: 8000}]
+{{ sondes(8000) }}
+          volumeMounts:
+            - {name: buffer, mountPath: /data/buffer}
+            - {name: imports, mountPath: /data/imports}
+            - {name: pki, mountPath: /etc/vidp/pki, readOnly: true}
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - {name: buffer, persistentVolumeClaim: {claimName: {{ edge }}-buffer}}
+        - {name: imports, persistentVolumeClaim: {claimName: {{ edge }}-imports}}
+        - {name: pki, hostPath: {path: /etc/vidp/pki, type: Directory}}
+        - {name: camera, configMap: {name: camera, defaultMode: 0555}}
+        - {name: videos, hostPath: {path: {{ services_videos }}, type: Directory}}
+        - {name: tmp, emptyDir: {}}
+        - {name: tmp-camera, emptyDir: {}}
+{% endfor %}

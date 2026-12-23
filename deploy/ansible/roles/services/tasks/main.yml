@@ -1,0 +1,74 @@
+# Services applicatifs sur k3s (S5-4 b) : secrets en fichiers, vidéos de la caméra simulée,
+# puis manifestes écrits sur le serveur k3s, qui les applique.
+---
+- name: Secrets du Cloud
+  when: inventory_hostname in groups['cloud']
+  block:
+    - name: Mot de passe de PostgreSQL fourni (Ansible Vault, D9)
+      ansible.builtin.assert:
+        that: [postgres_mot_de_passe is defined, postgres_mot_de_passe | length >= 16]
+        fail_msg: "postgres_mot_de_passe manque : le mettre dans le fichier chiffré par Ansible Vault (README)."
+        quiet: true
+
+    - name: Dossier des secrets
+      ansible.builtin.file:
+        path: "{{ services_secrets }}"
+        state: directory
+        mode: "0755"
+
+    - name: Secrets en fichiers, lisibles par leur seul service
+      ansible.builtin.copy:
+        dest: "{{ services_secrets }}/{{ item.nom }}"
+        content: "{{ item.contenu }}\n"
+        owner: "{{ item.proprietaire }}"
+        group: "{{ item.proprietaire }}"
+        mode: "0600"
+      loop:
+        # PostgreSQL lit son mot de passe dans POSTGRES_PASSWORD_FILE.
+        - nom: postgres-mot-de-passe
+          contenu: "{{ postgres_mot_de_passe }}"
+          proprietaire: "{{ services_utilisateur_postgres }}"
+        # L'API et le worker le lisent par libpq (PGPASSFILE) : l'URL ne contient pas de secret.
+        - nom: pgpass
+          contenu: "*:5432:vidp:vidp:{{ postgres_mot_de_passe }}"
+          proprietaire: "{{ services_utilisateur }}"
+      loop_control:
+        label: "{{ item.nom }}"
+      no_log: true
+
+- name: Vidéos de la caméra simulée
+  when: inventory_hostname in groups['edge']
+  block:
+    - name: Dossier des vidéos
+      ansible.builtin.file:
+        path: "{{ services_videos }}"
+        state: directory
+        mode: "0755"
+
+    - name: Copier les vidéos présentes sur le poste de contrôle
+      ansible.builtin.copy:
+        src: "{{ item }}"
+        dest: "{{ services_videos }}/"
+        mode: "0644"
+      loop: "{{ query('ansible.builtin.fileglob', services_videos_controle ~ '/*.mp4') }}"
+
+- name: Manifestes de l'application
+  when: inventory_hostname == groups['cloud'][0]
+  block:
+    - name: Écrire les manifestes (k3s les applique dès qu'ils changent)
+      ansible.builtin.template:
+        src: vidp.yaml.j2
+        dest: "{{ services_manifeste }}"
+        mode: "0600"
+      vars:
+        images_vidp: "{{ (lookup('ansible.builtin.file', images_manifeste) | from_json).images }}"
+
+    - name: Attendre que chaque service soit prêt
+      ansible.builtin.command: >-
+        k3s kubectl -n {{ services_espace }} rollout status deployment/{{ item }} --timeout=600s
+      loop: "{{ ['postgres', 'cloud', 'cloud-worker', 'nginx-mtls'] + groups['edge'] }}"
+      register: services_deploiement
+      until: services_deploiement.rc == 0
+      retries: 12
+      delay: 10
+      changed_when: false

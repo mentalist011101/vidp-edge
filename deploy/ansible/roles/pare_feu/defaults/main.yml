@@ -12,6 +12,11 @@ pare_feu_internes:
     - {port: "123", proto: udp}
     - {port: "9090", proto: tcp}
     - {port: "3100", proto: tcp}
+# Ports ouverts aux seuls Edge : l'entrée mTLS du Cloud (S5-1, Nginx).
+pare_feu_edges: "{{ groups['edge'] | map('extract', hostvars, 'adresse_privee') | unique | list }}"
+pare_feu_depuis_edge:
+  cloud:
+    - {port: "8443", proto: tcp}
 # Ports ouverts à tous : la page publique du Cloud derrière Nginx (D11).
 pare_feu_publics:
   cloud:

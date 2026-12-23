@@ -60,3 +60,34 @@ def test_pare_feu_ouvre_ntp_a_l_observation() -> None:
     defauts = yaml.safe_load((ANSIBLE / "roles" / "pare_feu" / "defaults" / "main.yml").read_text())
     assert {"port": "123", "proto": "udp"} in defauts["pare_feu_internes"]["observation"]
     assert {"port": "6443", "proto": "tcp"} in defauts["pare_feu_internes"]["cloud"]
+
+
+def test_port_mtls_ouvert_aux_seuls_edges() -> None:
+    defauts = yaml.safe_load((ANSIBLE / "roles" / "pare_feu" / "defaults" / "main.yml").read_text())
+    assert defauts["pare_feu_depuis_edge"] == {"cloud": [{"port": "8443", "proto": "tcp"}]}
+    assert "groups['edge']" in defauts["pare_feu_edges"]
+    for ports in (defauts["pare_feu_internes"], defauts["pare_feu_publics"]):
+        assert all(p["port"] != "8443" for liste in ports.values() for p in liste)
+
+
+def test_images_tierces_par_empreinte_et_secrets_hors_variables() -> None:
+    variables = yaml.safe_load((ANSIBLE / "group_vars" / "all.yml").read_text())
+    for image in variables["images_tierces"].values():
+        assert re.search(r"@sha256:[0-9a-f]{64}$", image), image
+    assert "postgres_mot_de_passe" not in variables  # secret : Ansible Vault (D9)
+
+
+def test_playbook_verifie_les_images_en_premier() -> None:
+    jeux = yaml.safe_load((ANSIBLE / "site.yml").read_text())
+    assert jeux[0]["roles"] == ["images"]
+    roles = [r if isinstance(r, str) else r["role"] for j in jeux for r in j.get("roles", [])]
+    assert roles.index("pki") < roles.index("k3s") < roles.index("services")
+
+
+def test_manifestes_edge_tolerent_la_coupure() -> None:
+    gabarit = (ANSIBLE / "roles" / "services" / "templates" / "vidp.yaml.j2").read_text()
+    for cle in ("node.kubernetes.io/unreachable", "node.kubernetes.io/not-ready"):
+        assert f"{{key: {cle}, operator: Exists, effect: NoExecute}}" in gabarit
+    assert "tolerationSeconds" not in gabarit  # sans délai : jamais évincé (banc S2-6)
+    assert "hostNetwork: true" in gabarit  # Nginx : le pare-feu filtre le port 8443
+    assert "image: {{ images_vidp[" in gabarit and ":latest" not in gabarit

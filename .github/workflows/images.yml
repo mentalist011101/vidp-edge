@@ -27,6 +27,7 @@ on:
       - .dockerignore
       - deploy/images/**
       - .github/workflows/images.yml
+      - "!**/*.md"
   pull_request:
     branches: [main]
     paths:
@@ -39,6 +40,7 @@ on:
       - .dockerignore
       - deploy/images/**
       - .github/workflows/images.yml
+      - "!**/*.md"
 
 permissions:
   contents: read

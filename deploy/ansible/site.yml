@@ -1,12 +1,29 @@
-# Playbook principal (S5-4 a) : socle des machines et cluster k3s.
-#   ansible-playbook -i inventaires/<inventaire>.yml site.yml --ask-vault-pass
+# Playbook principal (S5-4) : socle des machines, certificats, cluster k3s, services.
+#   ansible-playbook -i inventaires/<inventaire>.yml site.yml -e @secrets.yml --ask-vault-pass
 ---
+- name: Images vérifiées avant toute modification (cosign, D9)
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    # Poste de contrôle, sans sudo (cosign est dans le PATH de l'utilisateur). Une variable :
+    # elle l'emporte sur ansible_become de l'inventaire, ce que le mot-clé become ne fait pas.
+    ansible_become: false
+  roles:
+    - images
+
 - name: Socle de toutes les machines
   hosts: all
   roles:
     - commun
     - chrony
     - pare_feu
+
+- name: Certificats du mTLS (S5-1)
+  hosts: all
+  gather_facts: false
+  roles:
+    - pki
 
 - name: Serveur k3s (Cloud)
   hosts: cloud
@@ -30,3 +47,8 @@
         k3s kubectl wait --for=condition=Ready --timeout=300s
         {{ (groups['cloud'] + groups['edge']) | unique | map('regex_replace', '^', 'node/') | join(' ') }}
       changed_when: false
+
+- name: Services de l'application sur k3s
+  hosts: cloud:edge
+  roles:
+    - services

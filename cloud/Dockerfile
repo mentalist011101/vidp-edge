@@ -3,7 +3,7 @@
 #   docker build -f cloud/Dockerfile -t vidp-cloud .                          # API (par défaut)
 #   docker build -f cloud/Dockerfile --target worker -t vidp-cloud-worker .   # worker (D11)
 # L'API n'a ni ffmpeg ni modèle ; le worker a les deux (retranscription, S3-1).
-FROM python:3.12.16-slim-bookworm AS deps
+FROM python:3.12.16-slim-trixie AS deps
 
 COPY --from=ghcr.io/astral-sh/uv:0.13.9 /uv /usr/local/bin/uv
 
@@ -31,7 +31,7 @@ RUN useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin app
 # --- Worker : vide la file de travaux (python -m cloud.worker) ---------------------------
 FROM deps AS worker
 
-# ffmpeg : décodage des blocs audio (Opus, WAV) ; version de Debian bookworm.
+# ffmpeg : décodage des blocs audio (Opus, WAV) ; version de Debian trixie.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ffmpeg \
     && rm -rf /var/lib/apt/lists/*

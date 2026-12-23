@@ -3,7 +3,10 @@
 - name: Reprendre la CA conservée (clé déchiffrée par Ansible Vault)
   delegate_to: localhost
   run_once: true
-  become: false
+  vars:
+    # Sur le poste de contrôle, sans sudo. Une variable l'emporte sur ansible_become de
+    # l'inventaire, ce que le mot-clé become ne fait pas.
+    ansible_become: false
   block:
     - name: Chercher la CA conservée
       ansible.builtin.stat:
@@ -117,23 +120,23 @@
 - name: Copier la CA, le certificat et la clé du nœud
   when: inventory_hostname in (groups[pki_groupe_edge] | default([]) + groups[pki_groupe_cloud] | default([]))
   vars:
-    pki_nom: "{{ 'cloud' if inventory_hostname in (groups[pki_groupe_cloud] | default([])) else inventory_hostname }}"
+    # Une machine qui porte le Cloud et un Edge (essai sur une machine) reçoit les deux.
+    pki_noms: >-
+      {{ (['cloud'] if inventory_hostname in (groups[pki_groupe_cloud] | default([])) else [])
+         + ([inventory_hostname] if inventory_hostname in (groups[pki_groupe_edge] | default([])) else []) }}
   ansible.builtin.copy:
-    src: "{{ pki_travail }}/{{ item.fichier }}"
-    dest: "{{ pki_destination }}/{{ item.fichier }}"
+    src: "{{ pki_travail }}/{{ item | join('.') }}"
+    dest: "{{ pki_destination }}/{{ item | join('.') }}"
     owner: "{{ pki_uid }}"
     group: "{{ pki_gid }}"
-    mode: "{{ item.mode }}"
-  loop:
-    - { fichier: ca.crt, mode: "0644" }
-    - { fichier: "{{ pki_nom }}.crt", mode: "0644" }
-    - { fichier: "{{ pki_nom }}.key", mode: "0600" }
+    mode: "{{ '0600' if item[1] == 'key' else '0644' }}"
+  loop: "{{ [['ca', 'crt']] + pki_noms | product(['crt', 'key']) | list }}"
   loop_control:
-    label: "{{ item.fichier }}"
+    label: "{{ item | join('.') }}"
 
 - name: Copier la liste de révocation sur le Cloud (lue par Nginx)
-  # Nginx la lit au démarrage : après une révocation, le recharger (nginx -s reload). Le
-  # déploiement de Nginx (S5-4) le fera sur ce changement.
+  # Nginx la lit au démarrage : le rôle services met son empreinte dans le pod de Nginx, que
+  # k3s redémarre quand elle change (#178).
   when: inventory_hostname in (groups[pki_groupe_cloud] | default([]))
   ansible.builtin.copy:
     src: "{{ pki_travail }}/crl.pem"
