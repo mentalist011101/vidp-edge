@@ -149,7 +149,7 @@ Notations : `debut` est l'instant où le découpeur de l'Edge lance ffmpeg (sch�
 | Incertitude d'horloge | `vidp:incertitude_delai_edge_cloud_secondes`, prise à sa valeur maximale sur la fenêtre mesurée. Elle est rapportée avec chaque latence, car `debut` est lu sur l'horloge de l'Edge et `recu` sur celle du Cloud | chrony (#155) |
 | Part de 480p remplacé | Positions 480p servies en 360p (table `substitutions`) / positions 480p de la fenêtre | PostgreSQL du Cloud |
 | Pertes | Pour chaque Edge et chaque variante (vidéo, st, 360p, 480p, opus, morceaux de l'original) : éléments inscrits dans le buffer pendant l'essai − éléments présents une fois au Cloud après la vidange. Elles se décomposent en **perdus** (état `perdu` ou `refuse` du buffer, avec la raison) et **non livrés** (encore en attente quand la vidange s'arrête à sa limite). Cible : 0 | SQLite des Edge, PostgreSQL |
-| Finales manquantes | Blocs entièrement capturés avant la fin du retour au nominal, sans version finale après la vidange. Le dernier bloc, coupé par l'arrêt de la caméra, est exclu dans tous les modes : sans `PUT …/fin`, il n'est pas traité en CO (INTERFACES, section 10) | PostgreSQL |
+| Finales manquantes | Blocs entièrement capturés avant la fin du retour au nominal, sans version finale après la vidange. Le dernier bloc, coupé par l'arrêt de la caméra, est exclu dans tous les modes : tant que l'Edge n'envoie pas `PUT …/fin` (ajouté par B après le mTLS, décision du 2026-12-23), il n'est pas traité en CO ; l'exclusion est gardée ensuite, pour que tous les essais se comparent | PostgreSQL |
 | Envois répétés | Hausse de `vidp_edge_envois{issue="deja_recu"}` pendant l'essai. Ce n'est pas une perte, mais un coût en octets | Prometheus |
 | Backlog | Côté Edge : `vidp_edge_attente_octets` et `vidp_edge_attente_elements`. Côté Cloud : les travaux en attente (`vidp_cloud_travaux`). On rapporte la courbe, le maximum, l'aire (octets × secondes) et la durée de retour au niveau nominal | Prometheus, toutes les 15 s |
 | Retard de `edge-a` à l'instant t | t − (`debut` + fin du dernier segment 360p reçu sans trou avant t), calculé a posteriori seconde par seconde à partir des `recu` (définition de `retard_s`, INTERFACES section 8) | PostgreSQL |
@@ -240,7 +240,7 @@ Aucune vidéo n'est versionnée. Les résultats calculés vont dans un dossier `
 |---|---|
 | P4 (Edge surchargé) ajouté aux perturbations de D10 | **À valider par Luciano** : sans lui, la priorité 1 ne distingue pas l'hybride d'Edge-first |
 | Précision de « résultat utile » pour les sous-titres (WER par boucle complète, point 6) | **À valider par Luciano** (D1) |
-| `PUT …/fin` jamais envoyé par l'Edge (INTERFACES, section 10) | Sans effet sur les mesures grâce à l'exclusion du dernier bloc (point 6) ; à corriger pour le système |
+| `PUT …/fin` jamais envoyé par l'Edge | Ajouté par B après le mTLS (décision de Luciano, 2026-12-23) ; sans effet sur les mesures grâce à l'exclusion du dernier bloc (point 6) |
 | Fichiers de la caméra préparés, empreintes dans `experiments/videos.md` | À faire (S6-1) |
 | Script d'essai et d'analyse | S6-1 (Luciano) |
 | Vrai processeur des VM, pour l'énergie (#157) | À obtenir de l'hébergeur (S5) |
