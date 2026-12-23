@@ -162,9 +162,10 @@ class Partage:
     _envois: deque[tuple[float, int, str]] = field(default_factory=deque)  # (instant, octets, flux)
 
     def flux(self, type_: str, produit: str | None, maintenant: float) -> str:
-        """Vidéo et sous-titres : hors partage ; segment, bloc audio ou morceau de l'original :
-        direct ou rattrapage selon son âge."""
-        if type_ not in ("segment", "audio", "original"):
+        """Vidéo et sous-titres : hors partage ; segment, bloc audio, morceau de l'original ou
+        fin : direct ou rattrapage selon son âge. La fin est dans le partage pour garder sa
+        priorité 5, après le 480p (contrat, section 5) : hors partage, elle passerait d'abord."""
+        if type_ not in ("segment", "audio", "original", "fin"):
             return HORS_PARTAGE
         instant = _epoque(produit)
         if instant is not None and maintenant - instant > self.seuil_s:
@@ -206,6 +207,9 @@ def requete(d: Descripteur, racine: Path) -> Requete:
     node, video = quote(d.node), quote(d.video)
     if d.type == "video":
         return Requete(f"/api/v1/videos/{node}/{video}", corps,
+                       {"Content-Type": "application/json"})
+    if d.type == "fin":  # vidéo terminée (#169) : corps {"dernier_segment", "fin"}
+        return Requete(f"/api/v1/videos/{node}/{video}/fin", corps,
                        {"Content-Type": "application/json"})
     if d.type == "st":
         return Requete(f"/api/v1/sous-titres/{node}/{video}/{d.numero}", corps,
@@ -457,8 +461,8 @@ class Envoyeur:
         """Octets et séjour sur l'Edge d'un élément confirmé (S4-1, #143)."""
         d = resultat.descripteur
         ligne = self.buffer.ligne(nom)
-        flux = (ligne["flux"] if ligne is not None and d.type in ("segment", "audio", "original")
-                else HORS_PARTAGE)
+        partage = d.type in ("segment", "audio", "original", "fin")
+        flux = ligne["flux"] if ligne is not None and partage else HORS_PARTAGE
         metriques.octets_confirmes.labels(variante, flux).inc(resultat.octets)
         produit = _epoque(d.produit)
         if produit is not None:

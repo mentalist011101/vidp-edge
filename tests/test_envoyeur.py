@@ -29,6 +29,7 @@ from edge.envoyeur import (
     Partage,
     Reponse,
     backoff,
+    requete,
 )
 from tests.outils_envoi import (
     NODE,
@@ -614,3 +615,28 @@ def test_mtls_refuse_rien_n_est_perdu(tmp_path: Path, pki: Path, cas: str) -> No
 def test_configuration_tls_incoherente_refusee(tmp_path: Path, options: dict) -> None:
     with pytest.raises(ValueError):
         ConfigEnvoyeur(racine=tmp_path, **options)
+
+
+def test_fin_envoyee_par_la_meme_file(tmp_path: Path) -> None:
+    """Descripteur « fin » (#169) : PUT …/fin avec le corps de fin.json, confirmé, puis envoye/."""
+    tous = deposer_tout(tmp_path, segments=2, blocs=0)
+    fin = deposer(tmp_path, "fin")
+    r = requete(fin, tmp_path)
+    assert r.chemin == f"/api/v1/videos/{NODE}/{VIDEO}/fin"
+    assert r.entetes == {"Content-Type": "application/json"}
+    assert json.loads(r.corps) == {"dernier_segment": 3, "fin": fin.produit}
+    with faux_cloud() as (etat, url):
+        etat.panne_tous_les = 0
+        e = Envoyeur(ConfigEnvoyeur(racine=tmp_path, cloud_url=url, lien_base_s=0.0, alea=0.0,
+                                    essai_base_s=0.0))
+        for _ in range(20):
+            e.passe()
+            if not e.a_envoyer():
+                break
+        assert {chemin(d) for d in [*tous, fin]} <= set(etat.recus)
+        # Après la vidéo et le 360p (priorité 5, contrat section 5 ; ordre fin : test_buffer). Le
+        # partage direct / rattrapage peut faire passer le dernier 480p après la fin.
+        ordre = [c for c, _ in etat.journal if c in {chemin(d) for d in [*tous, fin]}]
+        assert ordre.index(chemin(fin)) > max(ordre.index(chemin(d)) for d in tous
+                                              if d.variante in (None, "360p"))
+    assert (tmp_path / "envoye" / fin.nom_fichier()).exists()

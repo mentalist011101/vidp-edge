@@ -180,6 +180,10 @@ def deposer(racine: Path, type_: str, numero: int | None = None,
                              duree_s=30.0, version="brouillon", modele="small", voix=False,
                              langue=None, segments=[], produit="2026-12-14T09:02:13.880Z",
                              calcul_s=1.0).model_dump_json(by_alias=True).encode()
+    elif type_ == "fin":  # vidéo terminée (#169), corps du PUT …/fin
+        fichier = dossier / "fin.json"
+        contenu = json.dumps({"dernier_segment": 3, "fin": produit}).encode()
+        variante = "fin"
     elif type_ == "audio":  # bloc audio en Opus (#116), 30 s
         fichier = dossier / "audio" / f"blk_{numero:06d}.opus"
         contenu = contenu or f"opus-{numero}".encode()
@@ -187,13 +191,14 @@ def deposer(racine: Path, type_: str, numero: int | None = None,
         fichier = dossier / variante / f"seg_{numero:06d}.ts"
         contenu = contenu or f"{variante}-{numero}".encode()
     ecrire_atomique(racine / fichier, contenu)
+    sans_position = type_ in ("video", "fin")
     d = Descripteur(
         type=type_, cle=EventId(NODE, VIDEO, numero, variante).key(), node=NODE, video=VIDEO,
         numero=numero, variante=variante,
-        reprise=None if type_ == "video" else 0, fichier=fichier.as_posix(),
+        reprise=None if sans_position else 0, fichier=fichier.as_posix(),
         octets=len(contenu), sha256=sha256(racine / fichier),
-        debut_s=None if type_ == "video" else (30.0 if type_ == "audio" else 6.0) * numero,
-        duree_s=None if type_ == "video" else 30.0 if type_ == "audio" else 6.0,
+        debut_s=None if sans_position else (30.0 if type_ == "audio" else 6.0) * numero,
+        duree_s=None if sans_position else 30.0 if type_ == "audio" else 6.0,
         produit=produit,
     )
     ecrire_json(racine / "a-envoyer" / d.nom_fichier(), d)
@@ -225,6 +230,8 @@ def deposer_tout(racine: Path, segments: int = 4, blocs: int = 2) -> list[Descri
 
 
 def chemin(d: Descripteur) -> str:
+    if d.type == "fin":
+        return f"/api/v1/videos/{NODE}/{VIDEO}/fin"
     if d.type == "video":
         return f"/api/v1/videos/{NODE}/{VIDEO}"
     if d.type == "st":

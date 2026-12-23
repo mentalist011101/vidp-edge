@@ -352,3 +352,74 @@ def test_cloud_la_mire_est_encodee_comme_une_camera(tmp_path: Path) -> None:
     morceaux = [d for d in descripteurs(tmp_path, "a-envoyer") if d.type == "original"]
     assert len(morceaux) >= 2
     assert sum(d.duree_s for d in morceaux) == pytest.approx(13.0, abs=0.2)
+
+
+# --- Fin de la vidéo (PUT …/fin, contrat section 7) -------------------------------------------
+
+
+def test_source_finie_deduite_de_la_source(tmp_path: Path) -> None:
+    def finie(source: str, **kw) -> bool:
+        return ConfigDecoupeur(node="edge-a", flux="cam1", titre="x", source=source,
+                               racine=tmp_path, **kw).finie
+    assert finie("mire:13") and finie(str(tmp_path / "cam1.mp4"))
+    assert not finie("mire") and not finie("rtsp://camera:8554/cam1")
+    assert finie("rtsp://camera:8554/cam1", source_finie=True)  # CAMERA_BOUCLE=0
+    assert not finie("mire:13", source_finie=False)
+
+
+def executer_jusqu_au_repos(decoupeur: Decoupeur) -> threading.Thread:
+    arret = threading.Event()
+    fil = threading.Thread(target=decoupeur.executer, args=(arret,), daemon=True)
+    fil.start()
+    limite = time.monotonic() + 60
+    while not decoupeur.terminee:
+        assert time.monotonic() < limite and fil.is_alive(), "vidéo jamais terminée"
+        time.sleep(0.1)
+    time.sleep(0.5)  # au repos : plus aucun lancement de ffmpeg
+    assert fil.is_alive()
+    arret.set()
+    fil.join(timeout=5)
+    assert not fil.is_alive()
+    return fil
+
+
+def test_source_finie_la_video_se_termine_sans_relance(tmp_path: Path) -> None:
+    """Mire de 13 s : fin.json une fois, ffmpeg n'est pas relancé (il rejouerait la source)."""
+    decoupeur = Decoupeur(config(tmp_path, "mire:13"))
+    executer_jusqu_au_repos(decoupeur)
+    [video] = (tmp_path / "videos").iterdir()
+    fin = json.loads((video / "fin.json").read_text())
+    assert fin["dernier_segment"] == 2  # 13 s : segments 0, 1 et 2
+    assert fin["fin"].endswith("Z")
+    assert not (video / "ffmpeg-r1.log").exists()
+    # Redémarrage du conteneur : même vidéo, toujours terminée, rien n'est relancé ni réécrit.
+    redemarre = Decoupeur(config(tmp_path, "mire:13"))
+    executer_jusqu_au_repos(redemarre)
+    assert [p.name for p in (tmp_path / "videos").iterdir()] == [video.name]
+    assert json.loads((video / "fin.json").read_text()) == fin
+    assert redemarre.terminer() == fin  # idempotent : le même corps à chaque envoi
+    # Un seul descripteur « fin », dans la file d'envoi, qui désigne fin.json.
+    [d] = [d for d in descripteurs(tmp_path, "a-envoyer") if d.type == "fin"]
+    assert (d.cle, d.variante, d.fichier) == (f"edge-a/{video.name}/-/fin", "fin",
+                                              f"videos/{video.name}/fin.json")
+    assert d.sha256 == sha256(video / "fin.json") and d.produit == fin["fin"]
+    # Arrêt brutal entre fin.json et son descripteur : il est redéposé, à l'identique.
+    (tmp_path / "a-envoyer" / d.nom_fichier()).unlink()
+    assert redemarre.terminer() == fin
+    assert [x for x in descripteurs(tmp_path, "a-envoyer") if x.type == "fin"] == [d]
+
+
+def test_cloud_dernier_segment_est_le_dernier_morceau_de_l_original(tmp_path: Path) -> None:
+    decoupeur = Decoupeur(config_cloud(tmp_path, "mire:13"))
+    executer_jusqu_au_repos(decoupeur)
+    morceaux = [d.numero for d in descripteurs(tmp_path, "a-envoyer") if d.type == "original"]
+    [video] = (tmp_path / "videos").iterdir()
+    assert json.loads((video / "fin.json").read_text())["dernier_segment"] == max(morceaux)
+
+
+def test_flux_continu_jamais_termine(tmp_path: Path) -> None:
+    """« mire » (comme une caméra en boucle) : pas de fin, même quand ffmpeg finit sans erreur."""
+    decoupeur = Decoupeur(config(tmp_path, "mire"))
+    assert not decoupeur.cfg.finie
+    assert Decoupeur(config(tmp_path, "mire:7")).executer_reprise() == 0
+    assert not list((tmp_path / "videos").glob("*/fin.json"))
