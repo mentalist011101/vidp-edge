@@ -32,3 +32,6 @@ news_feed_enabled = false
 [plugins]
 # Pas d'installation d'extensions depuis Internet au démarrage.
 preinstall_disabled = true
+# Sources de données livrées avec Grafana (dont Prometheus) : chemin relatif par défaut, résolu
+# depuis le dossier courant du service, d'où un chemin absolu.
+bundled_plugins = {{ tableaux_opt }}/data/plugins-bundled
