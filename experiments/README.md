@@ -78,7 +78,9 @@ Contrôles du point 9 : quand l'un d'eux échoue, le script écrit `INVALIDE` av
 | `pilote.py` | `PiloteCompose` (dev) et `PiloteK3s` (VM, SSH et `k3s kubectl`) |
 | `lancer.py` | Déroulé, reprise en direct, export, contrôles de validité, campagne |
 | `verifier_segments.py` | Décodage et durée de chaque segment, exécuté dans le conteneur du worker |
-| `k3s.exemple.json` | Adresses des machines, carte réseau des Edge, commande Ansible du mode |
+| `k3s.exemple.json` | Adresses des machines (inventaire de Terraform : `edge-a`, `cloud`, `observation`), carte réseau de l'Edge, commande Ansible du mode |
+
+**Un seul Edge mesuré** (protocole, point 1, révisé par #207) : un essai n'utilise que `edge-a` par défaut. Pour une **répétition à deux Edge** (vérifier le fonctionnement ; chiffres non comptés), ajouter `edge-b` à `hotes` et à `cartes` dans la configuration k3s, ou passer `--deux-edges` au Compose de dev. `plan.json` liste alors les deux Edge et porte `"repetition_deux_edges": true` ; l'analyseur écarte ces essais de ses statistiques et les liste à part. La perturbation ne porte toujours que sur `edge-a`.
 
 Notions :
 - **Espace de noms réseau** : la vue du réseau d'un processus (cartes, règles, routes). Dans le Compose de dev, chaque conteneur a le sien. `nsenter -n` exécute `nft` ou `tc` dans celui de `edge-a`, sans toucher au réseau de la machine.
@@ -91,4 +93,4 @@ Sur les VM (`--pilote k3s`, procédure convenue avec A sur #187) :
 
 Notion : un **tunnel SSH** (`ssh -L port_local:127.0.0.1:9090 observation`) fait suivre les connexions d'un port du poste de contrôle vers un port de l'observation, à travers la connexion SSH déjà autorisée. Rien n'est ouvert de plus sur le pare-feu.
 
-Le Compose de dev n'est jamais une mesure (D12) : une seule machine, une seule caméra pour les deux Edge, coupure restreinte à l'adresse du Cloud. Un test de bout en bout (`tests/e2e/test_essai_compose.py`, job « script d'essai ») y lance un essai raccourci, puis l'analyse.
+Le Compose de dev n'est jamais une mesure (D12) : une seule machine, une seule caméra pour tous les Edge, coupure restreinte à l'adresse du Cloud. Un test de bout en bout (`tests/e2e/test_essai_compose.py`, job « script d'essai ») y lance un essai raccourci, puis l'analyse.

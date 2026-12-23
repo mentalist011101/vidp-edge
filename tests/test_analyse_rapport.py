@@ -37,6 +37,11 @@ def runs(tmp_path_factory: pytest.TempPathFactory) -> Path:
                                               lambda t: 0.0)]),
         })
     fabriquer(racine / "HY-P1_b3", invalide="perturbation appliquée 3 s en retard")
+    # Répétition à deux Edge (point 1, #207) : listée, jamais comptée.
+    rep = fabriquer(racine / "HY-P1_b4")
+    plan = json.loads((rep / "plan.json").read_text())
+    (rep / "plan.json").write_text(json.dumps(plan | {"edges": ["edge-a", "edge-b"],
+                                                      "repetition_deux_edges": True}))
     return racine
 
 
@@ -45,6 +50,8 @@ def test_etape_nominale(runs: Path, tmp_path: Path) -> None:
     assert r.main(["nominal", str(runs), "-o", str(sortie), "--tirages", "200"]) == 0
     res = json.loads((sortie / "nominal.json").read_text())
     assert res["valides"] == 5 and res["invalides"][0]["essai"] == "HY-P1_b3"
+    assert len(res["invalides"]) == 1
+    assert res["repetitions_deux_edges_non_comptees"] == ["HY-P1_b4"]
     assert set(res["nominal"]) == {"CO-P1", "EF-P4", "HY-P1", "HY-P4"}
     hy = res["nominal"]["HY-P1"]["edge-a/360p"]
     assert hy["p95"]["essais"] == 2 and hy["p99"]["rapporte"] is False  # 200 segments
