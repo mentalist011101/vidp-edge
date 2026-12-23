@@ -1,0 +1,6 @@
+---
+- name: Recharger systemd et redémarrer Loki
+  ansible.builtin.systemd_service:
+    name: vidp-loki
+    daemon_reload: true
+    state: restarted

@@ -21,6 +21,11 @@
     - pare_feu
     - metriques   # exporteurs ; Prometheus serveur sur l'observation
 
+- name: Loki de l'observation (journaux, S5-4 c)
+  hosts: observation
+  roles:
+    - journaux
+
 - name: Certificats du mTLS (S5-1)
   hosts: all
   gather_facts: false

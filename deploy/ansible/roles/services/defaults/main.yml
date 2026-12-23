@@ -16,3 +16,4 @@ services_cloud_url: https://cloud:8443
 services_pki_travail: "{{ playbook_dir }}/pki"
 services_utilisateur: 10001   # utilisateur des images edge et cloud (Dockerfile)
 services_utilisateur_postgres: 70   # utilisateur postgres de l'image alpine
+services_fluent_bit: "{{ playbook_dir }}/../../observability/fluent-bit"

@@ -1,0 +1,12 @@
+---
+# Loki de l'observation (S5-4 c, D8) : binaire officiel vérifié par son empreinte sur le poste de
+# contrôle, puis copié (aucun téléchargement sur les machines, D12).
+journaux_loki:
+  version: "3.5.0"
+  url: https://github.com/grafana/loki/releases/download/v3.5.0/loki-linux-amd64.zip
+  empreinte: 45131e8b799c46ad58a94fad6bf5e0d508ed56fb016d45a6eade7801b95377de
+journaux_utilisateur: vidp-mesure
+journaux_opt: /opt/vidp/loki-3.5.0
+journaux_conf: /etc/vidp/loki
+journaux_donnees: /var/lib/vidp/loki
+journaux_fichiers: "{{ playbook_dir }}/../../observability/loki"

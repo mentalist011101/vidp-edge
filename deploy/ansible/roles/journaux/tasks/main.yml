@@ -1,0 +1,71 @@
+# Loki de la machine d'observation (S5-4 c, D8). Les Fluent Bit des nœuds k3s (manifeste vidp.yaml)
+# lui envoient les journaux des services sur le port 3100, ouvert aux seules machines de
+# l'inventaire (rôle pare_feu).
+---
+- name: Archive de Loki sur le poste de contrôle
+  ansible.builtin.get_url:
+    url: "{{ journaux_loki.url }}"
+    dest: "{{ cache_controle }}/{{ journaux_loki.url | basename }}"
+    checksum: "sha256:{{ journaux_loki.empreinte }}"
+    mode: "0644"
+  delegate_to: localhost
+  run_once: true
+  vars:
+    ansible_become: false
+
+- name: Utilisateur système des outils de mesure
+  ansible.builtin.user:
+    name: "{{ journaux_utilisateur }}"
+    system: true
+    shell: /usr/sbin/nologin
+    create_home: false
+
+- name: Dossiers de Loki
+  ansible.builtin.file:
+    path: "{{ item.chemin }}"
+    state: directory
+    owner: "{{ item.proprietaire | default('root') }}"
+    mode: "{{ item.mode | default('0755') }}"
+  loop:
+    - {chemin: "{{ journaux_opt }}"}
+    - {chemin: "{{ journaux_conf }}"}
+    - {chemin: "{{ journaux_donnees }}", proprietaire: "{{ journaux_utilisateur }}", mode: "0750"}
+  loop_control:
+    label: "{{ item.chemin }}"
+
+- name: Paquet unzip (dépaquetage de l'archive de Loki)
+  ansible.builtin.apt:
+    name: unzip
+    state: present
+
+- name: Dépaqueter Loki
+  ansible.builtin.unarchive:
+    src: "{{ cache_controle }}/{{ journaux_loki.url | basename }}"
+    dest: "{{ journaux_opt }}"
+    creates: "{{ journaux_opt }}/loki-linux-amd64"
+  notify: Recharger systemd et redémarrer Loki
+
+# Même configuration qu'en développement, chemins sur le disque de la machine.
+- name: Configuration de Loki (observability/loki/loki.yml)
+  ansible.builtin.copy:
+    content: "{{ lookup('ansible.builtin.file', journaux_fichiers ~ '/loki.yml')
+                 | regex_replace('(?<=[ :])/loki\\b', journaux_donnees) }}\n"
+    dest: "{{ journaux_conf }}/loki.yml"
+    mode: "0644"
+  notify: Recharger systemd et redémarrer Loki
+
+- name: Service Loki
+  ansible.builtin.template:
+    src: vidp-loki.service.j2
+    dest: /etc/systemd/system/vidp-loki.service
+    mode: "0644"
+  notify: Recharger systemd et redémarrer Loki
+
+- name: Appliquer les changements
+  ansible.builtin.meta: flush_handlers
+
+- name: Loki démarré au démarrage de la machine
+  ansible.builtin.service:
+    name: vidp-loki
+    state: started
+    enabled: true

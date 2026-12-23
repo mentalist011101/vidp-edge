@@ -25,3 +25,18 @@ def test_job_ou_noeud_manquant() -> None:
 
 def test_reponse_vide() -> None:
     assert module.manquants({}, ["edge-a:edge"]) == ["edge-a:edge"]
+
+
+def test_etiquette_service_pour_loki() -> None:
+    loki = {"data": {"result": [{"metric": {"node": "cloud", "service": "cloud-worker"},
+                                 "value": [0, "12"]}]}}
+    assert module.manquants(loki, ["cloud:cloud-worker"], "service") == []
+    assert module.manquants(loki, ["cloud:cloud-worker"]) == ["cloud:cloud-worker"]
+
+
+def test_option_etiquette(capsys, monkeypatch) -> None:
+    import io
+    import json
+    loki = {"data": {"result": [{"metric": {"node": "edge-a", "service": "edge"}}]}}
+    monkeypatch.setattr("sys.stdin", io.StringIO(json.dumps(loki)))
+    assert module.main(["--etiquette", "service", "edge-a:edge"]) == 0

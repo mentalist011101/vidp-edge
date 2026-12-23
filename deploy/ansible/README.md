@@ -207,3 +207,15 @@ ssh observation "curl -s 'http://127.0.0.1:9090/api/v1/query_range?query=...&sta
 ```
 
 Machine partagée (repli sur 3 ou 2 machines) : si l'observation est aussi un nœud k3s, c'est son agent qui lit ses exporteurs, pour ne pas les compter deux fois.
+
+## Journaux (rôle `journaux` et manifeste, S5-4 c)
+
+- **Loki** : binaire officiel vérifié par empreinte, en service systemd sur l'observation (`:3100`, ouvert aux machines de l'inventaire). Configuration : `observability/loki/loki.yml`, données dans `/var/lib/vidp/loki`.
+- **Fluent Bit** : un pod par nœud k3s (DaemonSet `fluent-bit`, image `ghcr.io/fluent/fluent-bit` désignée par empreinte). Il lit les journaux des pods de VidP (`/var/log/pods`, format CRI) et garde son buffer sur le disque du nœud (`/var/lib/vidp/fluent-bit`) pendant les coupures.
+- **Libellés Loki** : `job=vidp`, `service`, `level`, et `node` = nom d'inventaire du nœud, comme pour Prometheus.
+
+Interroger depuis le poste de contrôle (le port 3100 n'est ouvert qu'aux machines de l'inventaire) :
+
+```bash
+ssh observation "curl -sG http://127.0.0.1:3100/loki/api/v1/query_range --data-urlencode 'query={job=\"vidp\", node=\"edge-a\"} | json | event=\"edge-a/…\"'"
+```

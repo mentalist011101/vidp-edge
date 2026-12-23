@@ -31,6 +31,8 @@ images_tierces:
   postgres: public.ecr.aws/docker/library/postgres:17.12-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
   nginx: public.ecr.aws/nginx/nginx-unprivileged:1.29.5-alpine@sha256:42a7d7f2ee23e9f5a1dcdf3647ba5c585bbd18f79e79cd817e70e8cd61c55779
   camera: bluenviron/mediamtx:1.22.1-ffmpeg@sha256:60dfca38d79bdf40b608011396ef4f0ed8435c8d5419d99776dee0d0964d180e
+  # Journaux des nœuds k3s vers Loki (S5-4 c) : image officielle publiée sur GHCR.
+  fluent_bit: ghcr.io/fluent/fluent-bit:4.0.3@sha256:d6cc0a0a45a4fc61acde53939ed91672ed6fada7bb87710976309c0831232a79
 # Mot de passe de PostgreSQL : secret, dans le fichier chiffré par Ansible Vault (D9).
 # postgres_mot_de_passe: …
 
