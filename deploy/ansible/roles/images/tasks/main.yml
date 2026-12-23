@@ -13,7 +13,7 @@
     quiet: true
   loop: [edge, cloud, cloud-worker]
 
-- name: cosign présent sur le poste de contrôle
+- name: Vérifier que cosign est présent sur le poste de contrôle
   ansible.builtin.command: cosign version
   changed_when: false
 
