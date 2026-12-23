@@ -13,6 +13,8 @@ Restart=always
 NoNewPrivileges=true
 ProtectSystem=strict
 ProtectHome=true
+# Les sources de données livrées avec Grafana écrivent dans /tmp : un /tmp privé, accessible en écriture.
+PrivateTmp=true
 ReadWritePaths={{ tableaux_donnees }}
 
 [Install]
