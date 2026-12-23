@@ -93,3 +93,27 @@ def test_remise_a_zero_accepte_l_absence_de_pod():
     ex = SansPod()
     _pilote(ex).remise_a_zero({})
     assert any("rollout status" in a[-1] for a in ex.appels)
+
+
+def test_edge_b_facultatif_et_absent_par_defaut():
+    # Campagne (point 1, #207) : edge-a seul ; ni scale, ni PVC, ni caméra de edge-b.
+    ex = Enregistreur()
+    un = PiloteK3s(hotes={k: v for k, v in HOTES.items() if k != "edge-b"},
+                   cartes={"edge-a": "ens3"}, executer=ex)
+    assert un.edges == ("edge-a",)
+    un.remise_a_zero({})
+    distants = " ".join(a[-1] for a in ex.appels)
+    assert "edge-a-buffer" in distants and "edge-b" not in distants
+    # Répétition à deux Edge : edge-b dans les hôtes.
+    assert _pilote(Enregistreur()).edges == ("edge-a", "edge-b")
+
+
+def test_edges_mal_decrits_refuses(tmp_path: Path):
+    from experiments.essai.pilote import PiloteCompose
+
+    with pytest.raises(ValueError, match="carte"):
+        PiloteK3s(hotes=HOTES, cartes={"edge-a": "ens3"}, executer=Enregistreur())
+    with pytest.raises(ValueError, match="obligatoire"):
+        PiloteCompose(tmp_path, edges=("edge-b",))
+    assert "edge-b" not in PiloteCompose(tmp_path).services
+    assert "edge-b" in PiloteCompose(tmp_path, edges=("edge-a", "edge-b")).services

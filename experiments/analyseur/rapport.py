@@ -29,20 +29,32 @@ from experiments.analyseur.essai import FENETRE, Essai, lire
 
 ENERGIE = Path(__file__).resolve().parents[2] / "observability" / "energie" / "energie.py"
 TYPES = ("360p", "480p", "finale", "brouillon")
+EDGE_MESURE = "edge-a"  # seul Edge mesuré (point 1, #207)
 EDGES = ("edge-a", "edge-b")
 STATS = {"p50": st.percentile(50), "p95": st.percentile(95), "p99": st.percentile(99)}
 
 
 def charger(runs: Path) -> tuple[list[Essai], list[dict]]:
-    """Essais valides (triés par nom) et liste des invalides avec leur raison."""
+    """Essais valides (triés par nom) et liste des invalides avec leur raison.
+
+    Les répétitions à deux Edge ne sont ni valides ni invalides : voir `repetitions`."""
     valides, invalides = [], []
     for dossier in sorted(p for p in runs.iterdir() if (p / "plan.json").exists()):
         essai = lire(dossier)
+        if essai.repetition_deux_edges:
+            continue
         if essai.invalide:
             invalides.append({"essai": essai.nom, "raison": essai.invalide})
         else:
             valides.append(essai)
     return valides, invalides
+
+
+def repetitions(runs: Path) -> list[str]:
+    """Répétitions à deux Edge : listées, jamais comptées (point 1, #207)."""
+    return [p.name for p in sorted(runs.iterdir())
+            if (p / "plan.json").exists()
+            and json.loads((p / "plan.json").read_text()).get("repetition_deux_edges")]
 
 
 def _latences(essai: Essai, phases: Iterable[str]) -> dict[tuple[str, str], np.ndarray]:
@@ -78,12 +90,11 @@ def resumer(essais: list[Essai], phases: tuple[str, ...], tirages: int) -> dict:
 
 
 def etape_nominale(essais: list[Essai], tirages: int = st.TIRAGES) -> dict:
-    """Statistiques des régimes nominaux et proposition des SLO (point 7)."""
+    """Statistiques des régimes nominaux et proposition des SLO (point 7, `edge-a` seul)."""
     hy = [e for e in essais if e.mode == "HY"]
-    seg = [np.concatenate([x.get((edge, t), np.array([])) for edge in EDGES
-                           for t in ("360p", "480p")])
+    seg = [np.concatenate([x.get((EDGE_MESURE, t), np.array([])) for t in ("360p", "480p")])
            for x in (_latences(e, ("nominal",)) for e in hy)]
-    fin = [np.concatenate([x.get((edge, "finale"), np.array([])) for edge in EDGES])
+    fin = [x.get((EDGE_MESURE, "finale"), np.array([]))
            for x in (_latences(e, ("nominal",)) for e in hy)]
     pentes = [p for p in (m.pente_nominale(e) for e in hy) if not math.isnan(p)]
     return {
@@ -110,7 +121,7 @@ def _energie() -> object:
 
 def energie(essai: Essai, machines: Path | None, resultats: int) -> dict | None:
     """E / R par `energie.py calculer` (#157), à partir de `energie_cpu.json` (sortie de
-    `energie.py collecter`, chauffe → vidange) ; R = extraits utiles des deux Edge."""
+    `energie.py collecter`, chauffe → vidange) ; R = extraits utiles des Edge de l'essai."""
     cpu = essai.dossier / "energie_cpu.json"
     if machines is None or not cpu.exists():
         return None
@@ -126,7 +137,7 @@ def par_essai(essai: Essai, slo_segment: float, slo_sous_titre: float | None,
     debut, fin = essai.fenetre
     sortie: dict = {"essai": essai.nom, "configuration": essai.configuration,
                     "bloc": essai.bloc, "edges": {}}
-    for edge in EDGES:
+    for edge in essai.edges:
         boucles = u.boucles(essai, edge)
         segs = [e for e in evts if e.node == edge and e.type in ("360p", "480p")]
         finales = [e for e in evts if e.node == edge and e.type == "finale"]
@@ -138,6 +149,7 @@ def par_essai(essai: Essai, slo_segment: float, slo_sous_titre: float | None,
                        for (n, v), p in g.pertes(essai).items() if n == edge},
             "finales_manquantes": manquantes, "remarque_finales": remarque,
             "part_480p_remplace": g.part_480p_remplace(essai, edge),
+            "decomposition_retard": g.resume_decomposition(essai, edge),
             "wer_par_boucle": [{"boucle": b.indice, "wer": b.wer} for b in boucles],
             "extraits": vars(x),
             "violations_segment": g.episodes_de_violation(segs, slo_segment, debut, fin),
@@ -189,7 +201,7 @@ def decision_d5(essais: list[Essai], lignes: list[dict], tirages: int) -> dict |
     """Règle de décision des seuils de D5 (point 11) ; None sans essais HY-P4 et EF-P4."""
     def p95_par_bloc(mode: str) -> dict[int, np.ndarray]:
         return {e.bloc: _latences(e, ("perturbation", "recuperation")).get(
-                    ("edge-a", "360p"), np.array([]))
+                    (EDGE_MESURE, "360p"), np.array([]))
                 for e in essais if e.configuration == f"{mode}-P4"}
     hy, ef = p95_par_bloc("HY"), p95_par_bloc("EF")
     if not hy or not ef:
@@ -206,6 +218,27 @@ def decision_d5(essais: list[Essai], lignes: list[dict], tirages: int) -> dict |
             "decision": st.decision_d5(stable, utilite)}
 
 
+def decomposition_par_configuration(essais: list[Essai]) -> dict:
+    """Configuration → type → phase → part → {n, mediane, p95}, événements de `edge-a` de tous
+    les essais de la configuration réunis (point 6). `attente_wan` mêle les deux horloges :
+    l'incertitude d'horloge de chaque essai s'y applique."""
+    sortie: dict = {}
+    for conf, groupe in _par_configuration(essais).items():
+        valeurs: dict = defaultdict(list)
+        for e in groupe:
+            for d in g.decomposition(e, EDGE_MESURE):
+                phase = e.phase(d.capture)
+                if phase not in FENETRE:
+                    continue
+                for part in g.PARTS:
+                    if getattr(d, part) is not None:
+                        valeurs[d.type, phase, part].append(getattr(d, part))
+        for (type_, phase, part), v in sorted(valeurs.items()):
+            (sortie.setdefault(conf, {}).setdefault(type_, {}).setdefault(phase, {}))[part] = {
+                "n": len(v), "mediane": float(np.median(v)), "p95": float(np.percentile(v, 95))}
+    return sortie
+
+
 def etape_complete(essais: list[Essai], slo_segment: float, slo_sous_titre: float | None,
                    tirages: int = st.TIRAGES, machines: Path | None = None) -> dict:
     lignes = [par_essai(e, slo_segment, slo_sous_titre, machines) for e in essais]
@@ -213,6 +246,8 @@ def etape_complete(essais: list[Essai], slo_segment: float, slo_sous_titre: floa
     par_phase["fenetre"] = resumer(essais, FENETRE, tirages)
     return {"slo": {"segment_s": slo_segment, "sous_titre_s": slo_sous_titre},
             "par_phase": par_phase, "essais": lignes, "volume_evite": volume_evite(lignes),
+            "decomposition_retard": decomposition_par_configuration(essais),
+            "decomposition_parts_deux_horloges": list(g.PARTS_DEUX_HORLOGES),
             "decision_d5": decision_d5(essais, lignes, tirages)}
 
 
@@ -264,7 +299,8 @@ def main(argv: list[str] | None = None) -> int:
     else:
         resultat = etape_complete(essais, args.slo_segment, args.slo_sous_titre, args.tirages,
                                   args.machines)
-    resultat = {"etape": args.etape, "valides": len(essais), "invalides": invalides} | resultat
+    resultat = {"etape": args.etape, "valides": len(essais), "invalides": invalides,
+                "repetitions_deux_edges_non_comptees": repetitions(args.runs)} | resultat
     sortie = args.sortie or args.runs.parent / "analyse"
     sortie.mkdir(parents=True, exist_ok=True)
     (sortie / f"{args.etape}.json").write_text(_json(resultat))

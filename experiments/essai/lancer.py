@@ -27,7 +27,14 @@ from experiments.analyseur import grandeurs
 from experiments.analyseur.essai import Essai as EssaiLu
 from experiments.analyseur.metriques import PAS_S, REQUETES
 from experiments.essai import plan as p
-from experiments.essai.pilote import EDGES, TABLES, Pilote, PiloteCompose, requete_copie
+from experiments.essai.pilote import (
+    EDGE_MESURE,
+    EDGES,
+    TABLES,
+    Pilote,
+    PiloteCompose,
+    requete_copie,
+)
 
 RACINE = Path(__file__).resolve().parents[2]
 VIDEOS_MD = RACINE / "experiments" / "videos.md"
@@ -74,6 +81,15 @@ def lire_videos(chemin: Path = VIDEOS_MD) -> dict[str, dict]:
     return sortie
 
 
+REMARQUE_DEUX_EDGES = "répétition à deux Edge : chiffres non comptés (protocole, point 1)"
+
+
+def videos_de_l_essai(videos: dict[str, dict], edges: tuple[str, ...]) -> dict[str, dict]:
+    """Vidéos des seuls Edge de l'essai. Une empreinte manquante est refusée par la commande
+    pour une mesure (k3s, point 1) ; le Compose de dev peut s'en passer."""
+    return {e: v for e, v in videos.items() if e in edges}
+
+
 def controle_videos(attendues: dict[str, dict], lues: dict[str, str]) -> list[str]:
     """Raisons d'invalidité : empreinte absente ou différente (point 9)."""
     raisons = []
@@ -88,13 +104,14 @@ def controle_videos(attendues: dict[str, dict], lues: dict[str, str]) -> list[st
 # --- Variables du mode (point 2) ------------------------------------------------------
 
 
-def variables_manquantes(configuration: dict[str, list], variables: dict[str, str]) -> list[str]:
+def variables_manquantes(configuration: dict[str, list], variables: dict[str, str],
+                         edges: tuple[str, ...] = (EDGE_MESURE,)) -> list[str]:
     """Variables du mode absentes ou différentes dans l'environnement réel de chaque Edge.
 
     `configuration` : service → liste « NOM=valeur » (Compose) ou {name, value} (Kubernetes).
     """
     manquantes = []
-    for edge in EDGES:
+    for edge in edges:
         cles = [k for k in configuration if k == edge or k.startswith(f"{edge}/edge")]
         env: dict[str, str] = {}
         for k in cles:
@@ -126,7 +143,7 @@ def reprise_en_direct(pilote: Pilote, essai: p.Essai, phases: dict[str, tuple[fl
     lu = EssaiLu(dossier=Path("."), mode=essai.mode, perturbation=essai.perturbation,
                  bloc=essai.bloc, phases=dict(phases), cameras=cameras, commandes=[],
                  cloud=cloud, buffers={}, decodage=[], metriques={})
-    return grandeurs.temps_de_reprise(lu, "edge-a")
+    return grandeurs.temps_de_reprise(lu, EDGE_MESURE)
 
 
 # --- Exports (point 10) -------------------------------------------------------------------
@@ -153,7 +170,8 @@ def exporter_prometheus(url: str, debut: float, fin: float, dossier: Path) -> li
     return echecs
 
 
-def couverture_observation(dossier: Path, fin: float) -> list[str]:
+def couverture_observation(dossier: Path, fin: float,
+                           edges: tuple[str, ...] = (EDGE_MESURE,)) -> list[str]:
     """Point 9 : séries des Edge qui s'arrêtent plus de 60 s avant la fin de la vidange."""
     chemin = dossier / "metriques" / "attente_octets.json"
     if not chemin.exists():
@@ -161,7 +179,7 @@ def couverture_observation(dossier: Path, fin: float) -> list[str]:
     raisons = []
     series = json.loads(chemin.read_text()).get("data", {}).get("result", [])
     vus = {s["metric"].get("node"): float(s["values"][-1][0]) for s in series if s["values"]}
-    for edge in EDGES:
+    for edge in edges:
         dernier = vus.get(edge)
         if dernier is None or fin - dernier > OBSERVATION_RETARD_MAX_S:
             raisons.append(f"données de l'observation de {edge} manquantes à la fin")
@@ -251,13 +269,13 @@ def perturber(d: Deroule, pilote: Pilote, essai: p.Essai, echelle: float,
     """Planifie le retrait sur l'Edge, puis applique. Renvoie (application, retrait prévu)."""
     duree = p.duree_perturbation(essai, echelle)
     prevu = d.phases["nominal"][1]
-    c = pilote.commandes(essai.perturbation, "edge-a", duree)
+    c = pilote.commandes(essai.perturbation, EDGE_MESURE, duree)
     horloge.attendre(prevu)
     planifie = None
     if c.retirer:
-        planifie = _commande(d, pilote, "edge-a", c.retirer, "true", horloge, planifiee=True,
+        planifie = _commande(d, pilote, EDGE_MESURE, c.retirer, "true", horloge, planifiee=True,
                              delai_s=duree)
-    debut = _commande(d, pilote, "edge-a", c.appliquer, c.etat, horloge, prevu=prevu)
+    debut = _commande(d, pilote, EDGE_MESURE, c.appliquer, c.etat, horloge, prevu=prevu)
     if abs(debut - prevu) > TOLERANCE_PERTURBATION_S:
         d.invalide.append(f"perturbation appliquée à {debut - prevu:+.1f} s de l'heure prévue")
     # Retrait : à l'échéance du minuteur posé sur l'Edge (P4 : fin du `--timeout`).
@@ -265,12 +283,12 @@ def perturber(d: Deroule, pilote: Pilote, essai: p.Essai, echelle: float,
     horloge.attendre(retrait)
     # État lu après le retrait (pendant une coupure, l'Edge ne répondait pas : on réessaie).
     for _ in range(int(60 / 5)):
-        lu = pilote.sur_edge("edge-a", c.etat)
+        lu = pilote.sur_edge(EDGE_MESURE, c.etat)
         if lu.code == 0:
             break
         horloge.dormir(5)
     retire = c.retirer is None or not _encore_applique(essai.perturbation, lu.texte)
-    d.commandes.append({"t": iso(horloge.maintenant()), "machine": "edge-a",
+    d.commandes.append({"t": iso(horloge.maintenant()), "machine": EDGE_MESURE,
                         "commande": "(lecture après le retrait planifié)", "prevu": iso(retrait),
                         "etat": lu.texte.strip()[-2000:], "retire": retire})
     if not retire:
@@ -288,26 +306,37 @@ def _encore_applique(code: str, etat: str) -> bool:
 
 
 def lancer(essai: p.Essai, pilote: Pilote, runs: Path, echelle: float = 1.0,
-           horloge: Horloge | None = None, videos: dict[str, dict] | None = None) -> Path:
-    """Un essai complet ; renvoie son dossier (point 10)."""
+           horloge: Horloge | None = None, videos: dict[str, dict] | None = None,
+           session: dict | None = None) -> Path:
+    """Un essai complet ; renvoie son dossier (point 10). `TERMINE` est écrit en dernier, une
+    fois toutes les données exportées : sans lui, l'essai a été coupé (point 13)."""
     horloge = horloge or Horloge()
-    videos = lire_videos() if videos is None else videos
+    videos = videos_de_l_essai(lire_videos() if videos is None else videos, pilote.edges)
     t0 = horloge.maintenant()
     dossier = runs / nom_dossier(essai, t0)
     (dossier / "configuration").mkdir(parents=True)
     plan_json = essai.plan() | {"echelle": echelle, "pilote": pilote.nom,
+                                "edges": list(pilote.edges),
                                 "cameras": {e: {"video": v["video"], "duree_s": v["duree_s"]}
                                             for e, v in videos.items()}}
+    remarques = []
     if echelle != 1.0:
-        plan_json["remarque"] = "durées raccourcies : vérification du script, pas une mesure"
+        remarques.append("durées raccourcies : vérification du script, pas une mesure")
+    if len(pilote.edges) > 1:
+        plan_json["repetition_deux_edges"] = True
+        remarques.append(REMARQUE_DEUX_EDGES)
+    if remarques:
+        plan_json["remarque"] = " ; ".join(remarques)
     (dossier / "plan.json").write_text(json.dumps(plan_json, indent=1, ensure_ascii=False))
     (dossier / "version.json").write_text(json.dumps(version(), indent=1))
+    if session is not None:
+        (dossier / "session.json").write_text(json.dumps(session, indent=1, ensure_ascii=False))
     d = Deroule()
     if isinstance(pilote, PiloteCompose):
         pilote.ecrire_surcharge(essai.variables, dossier / "configuration")
 
     pilote.remise_a_zero(essai.variables)
-    ecarts = variables_manquantes(pilote.configuration(), essai.variables)
+    ecarts = variables_manquantes(pilote.configuration(), essai.variables, pilote.edges)
     if ecarts:  # l'essai tournerait dans un autre mode : on s'arrête avant de mesurer
         (dossier / "INVALIDE").write_text("variables du mode non appliquées : "
                                           + "; ".join(ecarts) + "\n")
@@ -359,6 +388,7 @@ def lancer(essai: p.Essai, pilote: Pilote, runs: Path, echelle: float = 1.0,
     (dossier / "phases.json").write_text(json.dumps(d.json(), indent=1, ensure_ascii=False))
     if d.invalide:
         (dossier / "INVALIDE").write_text("\n".join(d.invalide) + "\n")
+    (dossier / "TERMINE").write_text(iso(horloge.maintenant()) + "\n")
     return dossier
 
 
@@ -368,7 +398,7 @@ def exporter(dossier: Path, pilote: Pilote, d: Deroule) -> None:
     for table in TABLES:
         (dossier / "cloud" / f"{table}.csv").write_text(pilote.sql_csv(requete_copie(table)))
     (dossier / "cloud" / "decodage.csv").write_text(pilote.verifier_segments())
-    for edge in EDGES:
+    for edge in pilote.edges:
         (dossier / edge).mkdir(exist_ok=True)
         (dossier / edge / "buffer.sqlite3").write_bytes(pilote.copie_buffer(edge))
         (dossier / edge / "politique.json").write_bytes(pilote.politique(edge))
@@ -382,16 +412,17 @@ def _exporter_depuis_observation(dossier: Path, pilote: Pilote, d: Deroule) -> N
     debut, fin = d.phases["chauffe"][0], d.phases["vidange"][1]
     try:
         with pilote.observation() as (prometheus, loki):
-            _exporter_observation(dossier, d, prometheus, loki, debut, fin)
+            _exporter_observation(dossier, d, prometheus, loki, debut, fin, pilote.edges)
     except RuntimeError as e:  # tunnel SSH impossible : rien n'est exporté
         d.invalide.append(f"accès à l'observation : {e}")
 
 
 def _exporter_observation(dossier: Path, d: Deroule, prometheus: str, loki: str | None,
-                          debut: float, fin: float) -> None:
+                          debut: float, fin: float,
+                          edges: tuple[str, ...] = (EDGE_MESURE,)) -> None:
     echecs = exporter_prometheus(prometheus, debut, fin, dossier)
     d.invalide += [f"export Prometheus : {e}" for e in echecs]
-    d.invalide += couverture_observation(dossier, fin)
+    d.invalide += couverture_observation(dossier, fin, edges)
     d.invalide += _horloge(dossier, d)
     for nom, fonction, url in (("énergie", exporter_energie, prometheus),
                                ("journaux", exporter_loki, loki)):
@@ -419,16 +450,3 @@ def _horloge(dossier: Path, d: Deroule) -> list[str]:
     return raisons
 
 
-def campagne(essais: list[p.Essai], lancer_un: Callable[[p.Essai], Path]) -> list[Path]:
-    """Essais dans l'ordre ; un essai invalide est relancé juste après son bloc (point 9)."""
-    dossiers = []
-    for bloc in sorted({e.bloc for e in essais}):
-        a_refaire = []
-        for e in (x for x in essais if x.bloc == bloc):
-            dossier = lancer_un(e)
-            dossiers.append(dossier)
-            if (dossier / "INVALIDE").exists():
-                a_refaire.append(e)
-        for e in a_refaire:
-            dossiers.append(lancer_un(e))
-    return dossiers

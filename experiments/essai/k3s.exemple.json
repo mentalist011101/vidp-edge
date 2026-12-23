@@ -1,9 +1,8 @@
 {
-  "hotes": {"edge-a": "192.0.2.11", "edge-b": "192.0.2.12", "cloud": "192.0.2.20",
-            "observation": "192.0.2.30"},
-  "cartes": {"edge-a": "ens3", "edge-b": "ens3"},
+  "hotes": {"edge-a": "192.0.2.11", "cloud": "192.0.2.20", "observation": "192.0.2.30"},
+  "cartes": {"edge-a": "ens3"},
   "utilisateur": "ubuntu",
-  "remettre_variables": ["ansible-playbook", "-i", "deploy/ansible/inventaires/exemple-4-machines.yml",
+  "remettre_variables": ["ansible-playbook", "-i", "deploy/ansible/inventaires/terraform.yml",
                          "deploy/ansible/site.yml", "--tags", "services",
                          "-e", "@deploy/ansible/secrets.yml", "--vault-password-file",
                          "deploy/ansible/vault-password"]

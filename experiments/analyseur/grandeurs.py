@@ -298,3 +298,135 @@ def part_480p_remplace(essai: Essai, node: str) -> float | None:
         if (sub["video_id"], int(sub["numero"])) in positions:
             remplacees.add((sub["video_id"], int(sub["numero"])))
     return len(remplacees) / len(positions) if positions else None
+
+
+# --- Décomposition du retard (point 6, ajoutée le 2026-12-23, #207) ---------------------------
+
+PARTS = ("edge", "attente_wan", "cloud")
+TOLERANCE_COUVERTURE_S = 0.05  # bornes arrondies à la milliseconde (comme le buffer)
+# Parts qui mêlent l'horloge de l'Edge (`produit`, `debut`) et celle du Cloud (`recu`) :
+# l'incertitude d'horloge s'y applique (point 6).
+PARTS_DEUX_HORLOGES = ("attente_wan",)
+
+
+@dataclass(frozen=True)
+class Decoupe:
+    """Retard d'un événement découpé par étape (secondes).
+
+    - `edge` : `produit` de l'élément envoyé (horloge de l'Edge) − instant de capture ;
+    - `attente_wan` : `recu` de cet élément au Cloud − son `produit` ;
+    - `cloud` : `recu` de l'événement − `recu` du dernier élément dont le Cloud a besoin.
+      Absente (None) quand l'événement est lui-même l'élément envoyé (segment en EF et HY).
+
+    L'élément envoyé est le segment lui-même (EF, HY), l'audio Opus du bloc (version finale en
+    EF et HY), ou, en CO, les morceaux de l'original qui couvrent l'événement (segment 360p ou
+    bloc) : leur dernier `produit` et leur dernier `recu`. Les trois parts sont alors positives
+    (aux erreurs d'horloge près) et leur somme vaut la latence.
+    """
+
+    node: str
+    type: str  # « 360p » ou « finale »
+    numero: int
+    capture: float
+    edge: float
+    attente_wan: float
+    cloud: float | None
+
+
+def _morceaux_couvrants(morceaux: list[dict], debut_s: float, fin_s: float) -> dict | None:
+    """Morceaux de l'original qui recouvrent [debut_s, fin_s), résumés par leur dernier
+    `produit` (l'Edge a tout produit) et leur dernier `recu` (le Cloud a tout reçu). None si
+    les morceaux reçus ne couvrent pas tout l'intervalle : le Cloud n'avait pas tout."""
+    if not _couvre(morceaux, debut_s, fin_s):
+        return None
+    couvrants = [m for m in morceaux
+                 if float(m["debut_s"]) < fin_s - TOLERANCE_COUVERTURE_S
+                 and float(m["debut_s"]) + float(m["duree_s"]) > debut_s + TOLERANCE_COUVERTURE_S]
+    return {"produit": max((m["produit"] for m in couvrants), key=instant),
+            "recu": max((m["recu"] for m in couvrants), key=instant)}
+
+
+def _couvre(morceaux: list[dict], debut_s: float, fin_s: float) -> bool:
+    """Les morceaux reçus couvrent-ils tout [debut_s, fin_s) ? Sinon le Cloud n'a pas pu
+    produire l'événement à partir d'eux seuls : pas de découpe."""
+    t = debut_s
+    for m in sorted(morceaux, key=lambda m: float(m["debut_s"])):
+        if float(m["debut_s"]) > t + TOLERANCE_COUVERTURE_S:
+            break
+        t = max(t, float(m["debut_s"]) + float(m["duree_s"]))
+        if t >= fin_s - TOLERANCE_COUVERTURE_S:
+            return True
+    return t >= fin_s - TOLERANCE_COUVERTURE_S
+
+
+def decomposition(essai: Essai, edge: str = "edge-a") -> list[Decoupe]:
+    """Découpe du retard de chaque segment 360p et de chaque version finale reçus de `edge`."""
+    videos = {k: v for k, v in _videos(essai).items() if v["node"] == edge}
+    recus: dict[tuple[str, str], list[dict]] = defaultdict(list)
+    for r in essai.cloud["recus"]:
+        if r["video_id"] in videos:
+            recus[r["video_id"], r["variante"]].append(r)
+    opus = {(vid, int(r["numero"])): r for (vid, var), lignes in recus.items() if var == "opus"
+            for r in lignes}
+    sortie = []
+
+    def ajouter(type_: str, numero: int, capture: float, recu: float, envoye: dict | None,
+                lui_meme: bool) -> None:
+        if envoye is None:
+            return
+        produit, arrive = instant(envoye["produit"]), instant(envoye["recu"])
+        sortie.append(Decoupe(edge, type_, numero, capture, produit - capture,
+                              arrive - produit, None if lui_meme else recu - arrive))
+
+    for s in essai.cloud["segments"]:
+        v = videos.get(s["video_id"])
+        if v is None or s["variante"] != "360p":
+            continue
+        debut, debut_s, duree_s = instant(v["debut"]), float(s["debut_s"]), float(s["duree_s"])
+        capture, recu = debut + debut_s + duree_s, instant(s["recu"])
+        if _cloud_only(essai, v):
+            envoye = _morceaux_couvrants(recus[s["video_id"], "original"], debut_s,
+                                       debut_s + duree_s)
+            ajouter("360p", int(s["numero"]), capture, recu, envoye, False)
+        else:
+            ajouter("360p", int(s["numero"]), capture, recu, s, True)
+    for t in essai.cloud["sous_titres"]:
+        v = videos.get(t["video_id"])
+        if v is None or t["version"] != "finale":
+            continue
+        debut, debut_s, duree_s = instant(v["debut"]), float(t["debut_s"]), float(t["duree_s"])
+        capture, recu = debut + debut_s + duree_s, instant(t["recu"])
+        if _cloud_only(essai, v):
+            envoye = _morceaux_couvrants(recus[t["video_id"], "original"], debut_s,
+                                       debut_s + duree_s)
+        else:
+            envoye = opus.get((t["video_id"], int(t["bloc"])))
+        ajouter("finale", int(t["bloc"]), capture, recu, envoye, False)
+    return sortie
+
+
+def _cloud_only(essai: Essai, video: dict) -> bool:
+    """Traitement « cloud » : colonne `traitement` de la vidéo, sinon le mode de l'essai."""
+    traitement = (video.get("traitement") or "").strip()
+    return traitement == "cloud" if traitement else essai.mode == "CO"
+
+
+def resume_decomposition(essai: Essai, edge: str = "edge-a") -> dict:
+    """Type → phase → part → {n, mediane, p95}, phases de la fenêtre mesurée rattachées par
+    l'instant de capture (point 6). La part qui monte pendant la perturbation désigne l'étape
+    qui limite : Edge, attente et WAN, ou Cloud."""
+    sortie: dict = {}
+    for d in decomposition(essai, edge):
+        phase = essai.phase(d.capture)
+        if phase not in FENETRE:
+            continue
+        for part in PARTS:
+            valeur = getattr(d, part)
+            if valeur is not None:
+                (sortie.setdefault(d.type, {}).setdefault(phase, {})
+                 .setdefault(part, [])).append(valeur)
+    return {type_: {phase: {part: {"n": len(v), "mediane": float(np.median(v)),
+                                   "p95": float(np.percentile(v, 95))}
+                            for part, v in parts.items()}
+                    for phase, parts in phases.items()}
+            for type_, phases in sortie.items()}

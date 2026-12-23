@@ -14,7 +14,7 @@ Format de `phases.json` (écrit par le script d'essai) :
     {"schema": 1,
      "phases": {"chauffe": ["…Z", "…Z"], "nominal": […], "perturbation": […],
                 "recuperation": […], "retour": […], "vidange": […]},
-     "cameras": {"edge-a": "…Z", "edge-b": "…Z"},
+     "cameras": {"edge-a": "…Z"},
      "commandes": [{"t": "…Z", "machine": "edge-a", "commande": "…", "etat": "…"}]}
 """
 
@@ -77,6 +77,17 @@ class Essai:
             if debut is not None and debut <= t < fin:
                 return nom
         return None
+
+    @property
+    def edges(self) -> tuple[str, ...]:
+        """Edge de l'essai : `plan.json` (« edges »), sinon ceux qui ont une caméra."""
+        return tuple(self.plan.get("edges") or sorted(self.cameras) or ("edge-a",))
+
+    @property
+    def repetition_deux_edges(self) -> bool:
+        """Répétition à deux Edge, marquée par le script d'essai dans `plan.json` : chiffres
+        non comptés (protocole, point 1, #207)."""
+        return bool(self.plan.get("repetition_deux_edges"))
 
     @property
     def fenetre(self) -> tuple[float, float]:

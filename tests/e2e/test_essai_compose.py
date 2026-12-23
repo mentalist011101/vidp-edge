@@ -38,7 +38,7 @@ pytestmark = pytest.mark.skipif(
 def test_essai_hy_p1_puis_analyse(tmp_path: Path) -> None:
     pilote = PiloteCompose(RACINE, projet=PROJET, prometheus_url="http://127.0.0.1:9",
                            loki_url=None,
-                           services=("postgres", "cloud", "camera", "edge-a", "edge-b"),
+                           services=("postgres", "cloud", "camera", "edge-a"),
                            construire=os.environ.get("VIDP_E2E_BUILD", "1") != "0",
                            service_decodage=None)
     essai = plan.Essai("HY", "P1", 1, 1,

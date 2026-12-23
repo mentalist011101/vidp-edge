@@ -2,7 +2,7 @@
 
 Issue #37. Décisions liées : D7 (modèles), D8 (énergie). Lieu choisi par Luciano le 2026-12-23 : son Codespace 4 cœurs / 16 Go, avec les vidéos préparées `cam1.mp4` et `cam2.mp4` (option 1).
 
-> **Statut de la règle : proposée, à valider par Luciano avant la mesure.** Elle suit la liste de contrôle de `docs/PROTOCOLE.md`. Une fois validée, elle n'est plus modifiée ; ce qui serait ajouté ensuite est daté et séparé, comme dans S0-1 ter.
+> **Statut de la règle : validée par Luciano le 2026-12-23, avant toute mesure.** Elle suit la liste de contrôle de `docs/PROTOCOLE.md`. Elle n'est plus modifiée ; ce qui serait ajouté ensuite est daté et séparé, comme dans S0-1 ter.
 
 ## Questions
 
@@ -46,7 +46,7 @@ Révisions complètes dans `transcrire.py`. Licences : MIT pour les cinq modèle
 - **Résumé** sur les 5 passages : moyenne, médiane, minimum, maximum, et **intervalle à 95 % de la moyenne par bootstrap sur les passages entiers** (10 000 tirages, graine 20261223), comme le prévoit D10.
 - **Différence entre deux configurations** : calculée passage par passage (les deux configurations du même passage), puis résumée de la même façon. Elle est en **points de WER** (WER de A − WER de B).
 
-## Règle de décision (proposée, à valider avant la mesure)
+## Règle de décision (validée le 2026-12-23, avant la mesure)
 
 Tolérance commune : **2 points de WER**, la même que la règle `temperature=0` de S0-1 ter. Vidéo de décision : **C1**, comme dans S0-1. **C6 est toujours regardée** : une dégradation nette sur C6 empêche un changement.
 
