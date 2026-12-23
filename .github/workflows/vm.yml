@@ -1,0 +1,157 @@
+# VM (S5-4 c) : Terraform crée plusieurs VM Ubuntu 24.04 sous KVM sur la machine du job, puis
+# Ansible y déploie tout (site.yml), comme sur de vraies machines. Vérifie ce qu'une seule
+# machine ne montre pas : agent k3s sur une autre VM que le serveur, chrony entre machines,
+# pare-feu entre machines, envoi mTLS d'une VM Edge vers la VM Cloud.
+name: VM
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - deploy/terraform/**
+      - deploy/ansible/**
+      - deploy/nginx/**
+      - deploy/pki/**
+      - observability/chrony/**
+      - .github/workflows/vm.yml
+  push:
+    branches: [main]
+    paths:
+      - deploy/terraform/**
+      - deploy/ansible/**
+      - .github/workflows/vm.yml
+
+permissions:
+  contents: read
+  actions: read   # images.json, artefact du workflow « Images »
+
+concurrency:
+  group: vm-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  TERRAFORM_VERSION: 1.17.3
+  TERRAFORM_SHA256: c020da3e2b9e6ab1484119034bfe4233aa2b1669fc10e2455edded020ccd0510
+  UBUNTU_IMAGE: https://cloud-images.ubuntu.com/releases/noble/release-20261213/ubuntu-24.04-server-cloudimg-amd64.img
+  UBUNTU_SHA256: ce8aacfc51dca2628edf87901336f21d0443bb9961d8523e727f33d76c2c77e2
+  COSIGN_VERSION: v3.1.7   # même version que le workflow « Images »
+  COSIGN_SHA256: 51c91de4d1a42872db0067b48518175e8cb08f6c1d53c21bdc8cb1c552f53afe
+  ANSIBLE_HOST_KEY_CHECKING: "False"
+  ANSIBLE_PRIVATE_KEY_FILE: /home/runner/.ssh/vidp
+  INVENTAIRE: inventaires/terraform.yml
+
+jobs:
+  vm:
+    name: Trois VM (Terraform, Ansible, pare-feu, mTLS)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"   # ansible 15
+      - name: Outils du poste de contrôle
+        run: |
+          pip install -r deploy/ansible/requirements.txt
+          curl -sSfL -o tf.zip "https://releases.hashicorp.com/terraform/${TERRAFORM_VERSION}/terraform_${TERRAFORM_VERSION}_linux_amd64.zip"
+          echo "${TERRAFORM_SHA256}  tf.zip" | sha256sum -c -
+          sudo unzip -o -q tf.zip terraform -d /usr/local/bin && rm tf.zip
+          curl -sSfL -o cosign "https://github.com/sigstore/cosign/releases/download/${COSIGN_VERSION}/cosign-linux-amd64"
+          echo "${COSIGN_SHA256}  cosign" | sha256sum -c -
+          sudo install -m 0755 cosign /usr/local/bin/cosign && rm cosign
+      - name: KVM et libvirt sur la machine du job
+        run: |
+          # Accès à /dev/kvm pour tous (recette de GitHub pour les machines Linux hébergées).
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends libvirt-daemon-system qemu-system-x86 qemu-utils genisoimage dnsmasq-base netcat-openbsd
+          # Disques dans /mnt (grand disque temporaire) : pas de profil AppArmor par VM ici.
+          echo 'security_driver = "none"' | sudo tee -a /etc/libvirt/qemu.conf
+          sudo systemctl restart libvirtd
+          sudo chmod 666 /var/run/libvirt/libvirt-sock
+          sudo mkdir -p /mnt/vidp-pool
+          ls -l /dev/kvm && virsh -c qemu:///system version
+      - name: Image Ubuntu 24.04 (empreinte vérifiée)
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/ubuntu.img" "$UBUNTU_IMAGE"
+          echo "${UBUNTU_SHA256}  $RUNNER_TEMP/ubuntu.img" | sha256sum -c -
+      - name: images.json de la dernière exécution réussie du workflow « Images » sur main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        working-directory: deploy/ansible
+        run: |
+          run=$(gh run list -R "$GITHUB_REPOSITORY" --workflow images.yml --branch main --status success --limit 1 --json databaseId -q '.[0].databaseId')
+          gh run download "$run" -R "$GITHUB_REPOSITORY" --name images --dir .
+      - name: Créer les VM (Terraform)
+        working-directory: deploy/terraform
+        run: |
+          ssh-keygen -q -t ed25519 -N '' -f "$ANSIBLE_PRIVATE_KEY_FILE"
+          terraform fmt -check -diff
+          terraform init -input=false
+          terraform validate
+          terraform apply -input=false -auto-approve -var-file=ci.tfvars \
+            -var "image_ubuntu=$RUNNER_TEMP/ubuntu.img" -var "cle_ssh_publique=$(cat "$ANSIBLE_PRIVATE_KEY_FILE.pub")"
+          terraform output -raw inventaire | tee "../ansible/$INVENTAIRE"
+      - name: Attendre les VM (SSH, cloud-init)
+        working-directory: deploy/ansible
+        run: |
+          ansible all -i "$INVENTAIRE" -m ansible.builtin.wait_for_connection -a timeout=600
+          ansible all -i "$INVENTAIRE" -m ansible.builtin.command -a "cloud-init status --wait"
+      - name: Déployer (site.yml)
+        working-directory: deploy/ansible
+        run: |
+          umask 077
+          { echo "k3s_jeton: $(openssl rand -hex 24)"; echo "postgres_mot_de_passe: $(openssl rand -hex 24)"; } > "$RUNNER_TEMP/secrets.yml"
+          ansible-playbook -i "$INVENTAIRE" site.yml -e "@$RUNNER_TEMP/secrets.yml"
+      - name: Agent k3s sur une autre VM que le serveur
+        working-directory: deploy/ansible
+        run: |
+          ansible cloud -i "$INVENTAIRE" -m ansible.builtin.command -a "k3s kubectl get nodes -o wide --show-labels"
+          ansible cloud -i "$INVENTAIRE" -m ansible.builtin.command -a "k3s kubectl wait --for=condition=Ready node/edge-a node/cloud --timeout=120s"
+          # edge-a est un agent : pas de rôle control-plane, et le service k3s-agent tourne.
+          ansible cloud -i "$INVENTAIRE" -m ansible.builtin.shell -a "! k3s kubectl get node edge-a -o jsonpath='{.metadata.labels}' | grep -q control-plane"
+          ansible edge -i "$INVENTAIRE" -m ansible.builtin.command -a "systemctl is-active k3s-agent"
+      - name: chrony entre machines (l'observation sert de référence)
+        working-directory: deploy/ansible
+        run: |
+          for i in $(seq 30); do
+            if ansible edge,cloud -i "$INVENTAIRE" -m ansible.builtin.shell -a "chronyc -n sources | grep -E '^\^\* +10\.77\.0\.30 '"; then exit 0; fi
+            sleep 10
+          done
+          ansible edge,cloud -i "$INVENTAIRE" -m ansible.builtin.command -a "chronyc -n sources"
+          exit 1
+      - name: Pare-feu entre machines
+        working-directory: deploy/ansible
+        run: |
+          set -x
+          # 8443 (entrée mTLS) : ouvert à l'Edge, fermé à l'observation et à la machine hôte.
+          ansible edge -i "$INVENTAIRE" -m ansible.builtin.command -a "nc -z -w 5 10.77.0.20 8443"
+          ansible observation -i "$INVENTAIRE" -m ansible.builtin.shell -a "! nc -z -w 5 10.77.0.20 8443"
+          # « ! commande » ne fait pas échouer une étape bash (set -e l'ignore) : test explicite.
+          if nc -z -w 5 10.77.0.20 8443; then echo "8443 joignable depuis la machine hôte"; exit 1; fi
+          # 6443 (API k3s) : ouvert aux machines de l'inventaire, fermé à la machine hôte.
+          ansible observation -i "$INVENTAIRE" -m ansible.builtin.command -a "nc -z -w 5 10.77.0.20 6443"
+          if nc -z -w 5 10.77.0.20 6443; then echo "6443 joignable depuis la machine hôte"; exit 1; fi
+          # 123/udp (NTP) de l'observation : chrony des autres machines la joint (étape précédente).
+          nc -z -w 5 10.77.0.20 22
+      - name: Envoi réel de la VM Edge vers la VM Cloud (mTLS)
+        working-directory: deploy/ansible
+        run: |
+          for i in $(seq 60); do
+            acceptes=$(ansible cloud -i "$INVENTAIRE" -m ansible.builtin.shell -a "k3s kubectl -n vidp logs deploy/nginx-mtls | grep -cE '\"PUT /api/v1/segments/edge-a/[^ ]+ HTTP/1.1\" 201' || true" | tail -1)
+            echo "segments de edge-a acceptés par Nginx puis le Cloud : $acceptes"
+            if [ "${acceptes:-0}" -ge 2 ] 2>/dev/null; then
+              ansible cloud -i "$INVENTAIRE" -m ansible.builtin.shell -a "k3s kubectl -n vidp logs deploy/nginx-mtls | grep 'segments/edge-a' | tail -3"
+              exit 0
+            fi
+            sleep 10
+          done
+          ansible cloud -i "$INVENTAIRE" -m ansible.builtin.shell -a "k3s kubectl -n vidp get pods -o wide; k3s kubectl -n vidp logs deploy/edge-a -c edge --tail=30; k3s kubectl -n vidp logs deploy/nginx-mtls --tail=30"
+          exit 1
+      - name: État des VM en cas d'échec
+        if: failure()
+        run: |
+          virsh -c qemu:///system list --all || true
+          free -m; df -h /mnt

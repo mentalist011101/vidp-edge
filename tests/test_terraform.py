@@ -1,0 +1,61 @@
+"""Cohérence du module Terraform des VM de test (S5-4 c) avec Ansible et la CI."""
+
+import re
+from pathlib import Path
+
+import yaml
+
+RACINE = Path(__file__).resolve().parents[1]
+TF = RACINE / "deploy" / "terraform"
+WORKFLOW = RACINE / ".github" / "workflows" / "vm.yml"
+GROUPES = {"edge", "cloud", "observation"}
+
+
+def machines(texte: str) -> dict[str, tuple[list[str], str]]:
+    """Machines déclarées (`nom = { groupes = [...], adresse = "..." ... }`)."""
+    motif = re.compile(
+        r'^\s*([\w-]+)\s*=\s*\{\s*groupes\s*=\s*\[([^\]]*)\],\s*adresse\s*=\s*"([\d.]+)"', re.M
+    )
+    return {
+        nom: ([g.strip().strip('"') for g in groupes.split(",") if g.strip()], adresse)
+        for nom, groupes, adresse in motif.findall(texte)
+    }
+
+
+def test_machines_par_defaut_et_ci_couvrent_les_roles() -> None:
+    for fichier in (TF / "variables.tf", TF / "ci.tfvars"):
+        decl = machines(fichier.read_text())
+        assert decl, fichier
+        groupes = [g for gs, _ in decl.values() for g in gs]
+        assert set(groupes) == GROUPES, fichier
+        assert groupes.count("cloud") == 1, fichier
+        adresses = [a for _, a in decl.values()]
+        assert len(set(adresses)) == len(adresses), fichier
+        assert all(a.startswith("10.77.0.") for a in adresses), fichier
+
+
+def test_adresses_du_workflow_conformes_a_ci_tfvars() -> None:
+    decl = machines((TF / "ci.tfvars").read_text())
+    adresses = {nom: a for nom, (_, a) in decl.items()}
+    texte = WORKFLOW.read_text().replace("\\.", ".")  # adresses échappées dans les grep
+    assert adresses["cloud"] in texte
+    assert adresses["observation"] in texte
+    assert "segments/edge-a/" in texte and "edge-a" in adresses
+
+
+def test_versions_epinglees() -> None:
+    versions = (TF / "versions.tf").read_text()
+    assert re.search(r'version\s*=\s*"\d+\.\d+\.\d+"', versions)
+    verrou = (TF / ".terraform.lock.hcl").read_text()
+    assert 'version     = "0.8.3"' in verrou
+    env = yaml.safe_load(WORKFLOW.read_text())["env"]
+    for cle in ("TERRAFORM_SHA256", "UBUNTU_SHA256", "COSIGN_SHA256"):
+        assert re.fullmatch(r"[0-9a-f]{64}", env[cle]), cle
+    assert "release-" in env["UBUNTU_IMAGE"] and "/current/" not in env["UBUNTU_IMAGE"]
+
+
+def test_etat_et_inventaire_genere_ignores() -> None:
+    ignores = (RACINE / ".gitignore").read_text().splitlines()
+    for motif in ("deploy/terraform/.terraform/", "deploy/terraform/*.tfstate*",
+                  "deploy/ansible/inventaires/terraform.yml"):
+        assert motif in ignores

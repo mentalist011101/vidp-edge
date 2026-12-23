@@ -32,12 +32,15 @@ data/
 
 # Ansible : artefacts téléchargés sur le poste de contrôle (k3s…)
 deploy/ansible/.cache/
+deploy/ansible/inventaires/terraform.yml
+deploy/ansible/images.json
 
 # Terraform
 .terraform/
 *.tfstate
 *.tfstate.*
 *.tfvars
+!deploy/terraform/ci.tfvars
 
 # Divers
 .DS_Store
@@ -54,3 +57,5 @@ spikes/**/media/
 # Audio de travail des spikes (régénérable)
 *.wav
 spikes/**/blocks/
+deploy/terraform/.terraform/
+deploy/terraform/*.tfstate*
