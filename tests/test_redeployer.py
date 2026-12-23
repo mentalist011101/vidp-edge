@@ -124,8 +124,9 @@ def test_sans_internet_et_sans_detruire(tmp_path, monkeypatch) -> None:
     assert not any(c[:2] == ["terraform", "destroy"] for c in lancees)
     apply = next(c for c in lancees if c[:2] == ["terraform", "apply"])
     assert "-var=internet=false" in apply
+    # Aucune tolérance : une erreur de cloud-init invalide l'essai, avec ou sans Internet.
     cloud_init = next(c for c in lancees if "ansible.builtin.shell" in c)
-    assert "boot-finished" in cloud_init[-1]
+    assert cloud_init[-1].endswith("exit 1; }")
 
 
 def test_le_workflow_vm_execute_le_script() -> None:

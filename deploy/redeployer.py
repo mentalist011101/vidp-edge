@@ -135,13 +135,10 @@ class Redeploiement:
         (ANSIBLE / INVENTAIRE).write_text(inventaire, encoding="utf-8")
         self.lancer(self.ansible("all", "-m", "ansible.builtin.wait_for_connection",
                                  "-a", "timeout=600"), journal, ANSIBLE)
-        # Sans Internet, un module de cloud-init qui cherche le réseau finit en erreur : on
-        # garde le détail dans le journal et on n'accepte que si le premier démarrage est fini.
-        fini = "test -f /var/lib/cloud/instance/boot-finished"
-        tolerance = fini if self.sans_internet else "false"
+        # En cas d'erreur de cloud-init, le détail va au journal et l'essai est invalide.
         self.lancer(self.ansible(
             "all", "-m", "ansible.builtin.shell", "-a",
-            f"cloud-init status --wait || {{ cloud-init status --long; {tolerance}; }}"),
+            "cloud-init status --wait || { cloud-init status --long; exit 1; }"),
             journal, ANSIBLE)
 
     def site(self, journal: Path) -> None:
