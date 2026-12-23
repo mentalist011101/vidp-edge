@@ -15,6 +15,8 @@ secrets/
 *.pem
 *.p12
 vault-password*
+# Dossier de travail du rôle Ansible pki (S5-1) : clés en clair de la CA et des nœuds
+deploy/ansible/pki/
 
 # Fichiers lourds : vidéos, segments, modèles (stockés hors Git)
 *.mp4
@@ -25,6 +27,9 @@ vault-password*
 *.m4s
 models/
 data/
+
+# Ansible : artefacts téléchargés sur le poste de contrôle (k3s…)
+deploy/ansible/.cache/
 
 # Terraform
 .terraform/

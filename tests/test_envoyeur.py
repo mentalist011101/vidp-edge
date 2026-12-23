@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import json
 import shutil
+import ssl
+import subprocess
 import threading
 import time
 from collections.abc import Iterator
@@ -130,7 +132,7 @@ def test_rejeu_apres_confirmation_perdue(tmp_path: Path, cloud: tuple[FauxCloud,
     assert (tmp_path / "envoye" / video.nom_fichier()).exists()
 
 
-@pytest.mark.parametrize("code", [409, 422])
+@pytest.mark.parametrize("code", [403, 409, 422])
 def test_refus_journalise_sans_nouvel_essai(
     tmp_path: Path, cloud: tuple[FauxCloud, str], code: int, caplog: pytest.LogCaptureFixture
 ) -> None:
@@ -543,6 +545,78 @@ def test_metriques_lien_coupe_et_jauges(tmp_path: Path) -> None:
     assert valeur("vidp_edge_pertes", raison="fichier_absent") == 1
 
 
+# --- mTLS (S5-1, D9) ------------------------------------------------------------------------
+
+PKI = Path(__file__).resolve().parents[1] / "deploy" / "pki" / "pki.sh"
+
+
+@pytest.fixture
+def pki(tmp_path: Path) -> Path:
+    if shutil.which("openssl") is None:
+        pytest.skip("openssl requis")
+    d = tmp_path / "pki"
+    for args in (("ca",), ("serveur", "cloud", "IP:127.0.0.1"), ("client", NODE)):
+        subprocess.run([str(PKI), args[0], str(d), *args[1:]], check=True,  # noqa: S603
+                       capture_output=True)
+    return d
+
+
+def cloud_mtls(d: Path) -> ssl.SSLContext:
+    """Faux Cloud qui exige un certificat client signé par la CA, comme l'entrée mTLS de Nginx."""
+    ctx = ssl.create_default_context(ssl.Purpose.CLIENT_AUTH, cafile=d / "ca.crt")
+    ctx.verify_mode = ssl.CERT_REQUIRED
+    ctx.load_cert_chain(d / "cloud.crt", d / "cloud.key")
+    return ctx
+
+
+def test_mtls_envois_confirmes_avec_le_certificat_de_l_edge(tmp_path: Path, pki: Path) -> None:
+    with faux_cloud(tls=cloud_mtls(pki)) as (etat, url):
+        etat.panne_tous_les = 0
+        assert url.startswith("https://127.0.0.1:")
+        tous = deposer_tout(tmp_path / "buffer", segments=2, blocs=1)
+        e = envoyeur(tmp_path / "buffer", url, tls_ca=pki / "ca.crt",
+                     tls_cert=pki / f"{NODE}.crt", tls_cle=pki / f"{NODE}.key")
+        vider(e)
+        assert {chemin(d) for d in tous} <= set(etat.recus)
+        assert not list((tmp_path / "buffer" / "a-envoyer").glob("*.json"))
+
+
+@pytest.mark.parametrize("cas", ["sans_certificat", "autre_ca", "cloud_inconnu"])
+def test_mtls_refuse_rien_n_est_perdu(tmp_path: Path, pki: Path, cas: str) -> None:
+    """Poignée de main refusée : vue comme un lien coupé, tout reste dans le buffer (D4)."""
+    autre = tmp_path / "autre"
+    for args in (("ca",), ("client", NODE)):
+        subprocess.run([str(PKI), args[0], str(autre), *args[1:]], check=True,  # noqa: S603
+                       capture_output=True)
+    options = {
+        "sans_certificat": {"tls_ca": pki / "ca.crt"},
+        "autre_ca": {"tls_ca": pki / "ca.crt", "tls_cert": autre / f"{NODE}.crt",
+                     "tls_cle": autre / f"{NODE}.key"},
+        # L'Edge ne fait confiance qu'à une autre CA : il refuse le certificat du Cloud.
+        "cloud_inconnu": {"tls_ca": autre / "ca.crt", "tls_cert": pki / f"{NODE}.crt",
+                          "tls_cle": pki / f"{NODE}.key"},
+    }[cas]
+    with faux_cloud(tls=cloud_mtls(pki)) as (etat, url):
+        etat.panne_tous_les = 0
+        tous = deposer_tout(tmp_path / "buffer", segments=1, blocs=0)
+        e = envoyeur(tmp_path / "buffer", url, **options)
+        for _ in range(3):
+            e.passe()
+        assert not etat.recus
+        assert len(list((tmp_path / "buffer" / "a-envoyer").glob("*.json"))) == len(tous)
+        assert sum(e.buffer.pertes().values()) == 0
+
+
+@pytest.mark.parametrize("options", [
+    {"cloud_url": "http://cloud:8000", "tls_ca": Path("ca.crt")},
+    {"cloud_url": "https://cloud", "tls_cert": Path("edge.crt")},
+    {"cloud_url": "https://cloud", "tls_cle": Path("edge.key")},
+])
+def test_configuration_tls_incoherente_refusee(tmp_path: Path, options: dict) -> None:
+    with pytest.raises(ValueError):
+        ConfigEnvoyeur(racine=tmp_path, **options)
+
+
 def test_fin_envoyee_par_la_meme_file(tmp_path: Path) -> None:
     """Descripteur « fin » (#169) : PUT …/fin avec le corps de fin.json, confirmé, puis envoye/."""
     tous = deposer_tout(tmp_path, segments=2, blocs=0)
@@ -555,12 +629,14 @@ def test_fin_envoyee_par_la_meme_file(tmp_path: Path) -> None:
         etat.panne_tous_les = 0
         e = Envoyeur(ConfigEnvoyeur(racine=tmp_path, cloud_url=url, lien_base_s=0.0, alea=0.0,
                                     essai_base_s=0.0))
-        for _ in range(10):
+        for _ in range(20):
             e.passe()
             if not e.a_envoyer():
                 break
         assert {chemin(d) for d in [*tous, fin]} <= set(etat.recus)
-        # Juste après la vidéo (priorité), avant les segments.
+        # Après la vidéo et le 360p (priorité 5, contrat section 5 ; ordre fin : test_buffer). Le
+        # partage direct / rattrapage peut faire passer le dernier 480p après la fin.
         ordre = [c for c, _ in etat.journal if c in {chemin(d) for d in [*tous, fin]}]
-        assert ordre.index(chemin(fin)) == 1
+        assert ordre.index(chemin(fin)) > max(ordre.index(chemin(d)) for d in tous
+                                              if d.variante in (None, "360p"))
     assert (tmp_path / "envoye" / fin.nom_fichier()).exists()

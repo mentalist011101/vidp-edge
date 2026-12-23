@@ -1,0 +1,5 @@
+---
+# La machine d'observation est la référence de temps (S4-2 c).
+chrony_reference: "{{ inventory_hostname in groups['observation'] }}"
+# Fichiers de configuration, partagés avec la documentation de l'observabilité.
+chrony_fichiers: "{{ playbook_dir }}/../../observability/chrony"

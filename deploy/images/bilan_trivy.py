@@ -18,6 +18,8 @@ from pathlib import Path
 from typing import Any
 
 GRAVITES = ("CRITICAL", "HIGH", "MEDIUM", "LOW", "UNKNOWN")
+GRAVES = ("CRITICAL", "HIGH")
+TOP_PAQUETS = 10
 
 
 def vulnerabilites(rapport: dict[str, Any]) -> list[dict[str, Any]]:
@@ -41,20 +43,42 @@ def bloquantes(vulns: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return [v for v in vulns if v.get("Severity") == "CRITICAL" and corrigible(v)]
 
 
+def cve_distinctes(vulns: list[dict[str, Any]]) -> Counter[str]:
+    """Nombre d'identifiants distincts par gravité. Une même faille compte autant de fois que
+    de paquets touchés dans « Vulnérabilités » (krb5 : quatre paquets binaires), une seule ici."""
+    gravite: dict[str, str] = {}
+    for v in vulns:
+        gravite.setdefault(v.get("VulnerabilityID", ""), v.get("Severity", "UNKNOWN"))
+    return Counter(gravite.values())
+
+
+def paquets_touches(vulns: list[dict[str, Any]], n: int = TOP_PAQUETS) -> list[tuple[str, int]]:
+    """Les n paquets qui portent le plus de vulnérabilités critiques ou hautes."""
+    graves = Counter(v.get("PkgName", "") for v in vulns if v.get("Severity") in GRAVES)
+    return sorted(graves.items(), key=lambda p: (-p[1], p[0]))[:n]
+
+
 def bilan(rapport: dict[str, Any], image: str) -> tuple[str, bool]:
     """Texte Markdown du bilan, et vrai si l'image passe la règle."""
     vulns = vulnerabilites(rapport)
     total = Counter(v.get("Severity", "UNKNOWN") for v in vulns)
     avec_correctif = Counter(v.get("Severity", "UNKNOWN") for v in vulns if corrigible(v))
+    distinctes = cve_distinctes(vulns)
     bloque = bloquantes(vulns)
     lignes = [
         f"### Trivy : {image} — {'BLOQUÉE' if bloque else 'acceptée'}",
         "",
-        "| Gravité | Vulnérabilités | dont avec correctif |",
-        "|---|---:|---:|",
-        *(f"| {g} | {total[g]} | {avec_correctif[g]} |" for g in GRAVITES),
+        "| Gravité | Vulnérabilités | dont avec correctif | CVE distinctes |",
+        "|---|---:|---:|---:|",
+        *(f"| {g} | {total[g]} | {avec_correctif[g]} | {distinctes[g]} |" for g in GRAVITES),
         "",
     ]
+    if critiques := sorted({(v.get("VulnerabilityID", ""), v.get("PkgName", ""))
+                            for v in vulns if v.get("Severity") == "CRITICAL"}):
+        lignes += ["Critiques : " + ", ".join(f"`{i}` ({p})" for i, p in critiques), ""]
+    if touches := paquets_touches(vulns):
+        lignes += ["Paquets les plus touchés (critiques et hautes) : "
+                   + ", ".join(f"{nom} ({n})" for nom, n in touches), ""]
     if bloque:
         lignes += ["Critiques avec correctif (bloquantes) :", ""]
         lignes += [

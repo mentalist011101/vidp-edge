@@ -1,0 +1,8 @@
+# Certificats du mTLS (S5-1) : ansible-playbook -i <inventaire> deploy/ansible/pki.yml
+#   --ask-vault-pass (ou --vault-password-file) dès que la clé de la CA est conservée chiffrée.
+# Le playbook complet du déploiement (S5-4) inclura le rôle pki.
+- name: Autorité de certification et certificats mTLS
+  hosts: all
+  gather_facts: false
+  roles:
+    - pki

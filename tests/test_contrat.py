@@ -75,6 +75,31 @@ def test_bloc_opus_a_sa_propre_cle_distincte_du_wav() -> None:
     assert d.cle != EventId(d.node, d.video, d.numero, "audio").key()
 
 
+def fin(**changes: object) -> dict:
+    donnees = {"schema": 1, "type": "fin", "variante": "fin", "node": "edge-a", "video": "cam1-x",
+               "cle": "edge-a/cam1-x/-/fin", "fichier": "videos/cam1-x/fin.json", "octets": 48,
+               "sha256": "0" * 64, "produit": "2026-12-23T14:42:31.009Z"}
+    return {**donnees, **changes}
+
+
+def test_descripteur_de_fin() -> None:
+    """Contrat, section 5 (2026-12-23) : clé edge-a/<video>/-/fin, sans numéro."""
+    d = Descripteur.model_validate(fin())
+    assert d.cle == EventId("edge-a", "cam1-x", variante="fin").key()
+    assert d.nom_fichier() == "edge-a__cam1-x__-__fin.json"
+
+
+@pytest.mark.parametrize("changes", [
+    {"variante": None, "cle": "edge-a/cam1-x/-/-"},  # type fin sans variante fin
+    {"type": "video"},  # variante fin sur un autre type
+    {"numero": 3, "cle": "edge-a/cam1-x/3/fin"},  # une fin n'a pas de numéro
+    {"cle": "edge-a/cam1-x/fin"},  # clé hors du format en quatre champs
+])
+def test_descripteur_de_fin_incoherent_refuse(changes: dict) -> None:
+    with pytest.raises(ValidationError):
+        Descripteur.model_validate(fin(**changes))
+
+
 def test_traitement_par_defaut_edge_et_cloud_accepte() -> None:
     donnees = json.loads((EXEMPLES / "video.json").read_text())
     assert "traitement" not in donnees  # video.json écrit avant le champ : toujours lisible

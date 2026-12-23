@@ -77,7 +77,7 @@ TOLERANCE_S = 0.05  # écart admis entre bornes de morceaux et de segments (arro
 
 # Ordre d'envoi (contrat de #20) : vidéo, sous-titres, 360p, audio Opus, 480p. L'original n'est
 # envoyé qu'en traitement « cloud » (#117), où il est la seule donnée : rang du 360p.
-_PRIORITE = {"video": 0, "st": 1, "360p": 2, "original": 2, "opus": 3, "480p": 4}
+_PRIORITE = {"video": 0, "st": 1, "360p": 2, "original": 2, "opus": 3, "480p": 4, "fin": 5}
 _PRIORITE_INCONNUE = 99
 
 _SCHEMA = """
@@ -131,11 +131,9 @@ CREATE TABLE IF NOT EXISTS compteurs (
 
 
 def priorite(d: Descripteur) -> tuple[int, int]:
-    """Priorité et ordre d'envoi : vidéo, fin, sous-titres (récents d'abord), 360p, audio, 480p."""
+    """Priorité et ordre d'envoi : vidéo, sous-titres (récents d'abord), 360p, audio, 480p, fin."""
     if d.type == "video":
         return _PRIORITE["video"], 0
-    if d.type == "fin":  # juste après la vidéo : quelques octets ; le Cloud ferme les listes
-        return _PRIORITE["video"], 1  # HLS quand la suite continue atteint dernier_segment
     numero = d.numero or 0
     if d.type == "st":
         return _PRIORITE["st"], -numero

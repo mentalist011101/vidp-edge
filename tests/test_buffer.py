@@ -49,9 +49,9 @@ def test_priorite() -> None:
                 d("audio", 1, "opus"), d("st", 4, "st"), d("video"), d("segment", 0, "360p"),
                 d("audio", 0, "opus"), d("fin", None, "fin")]
     assert [(x.type, x.numero, x.variante) for x in sorted(elements, key=priorite)] == [
-        ("video", None, None), ("fin", None, "fin"), ("st", 4, "st"), ("st", 1, "st"),
+        ("video", None, None), ("st", 4, "st"), ("st", 1, "st"),
         ("segment", 0, "360p"), ("segment", 1, "360p"), ("audio", 0, "opus"),
-        ("audio", 1, "opus"), ("segment", 0, "480p"),
+        ("audio", 1, "opus"), ("segment", 0, "480p"), ("fin", None, "fin"),
     ]
 
 

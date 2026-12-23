@@ -11,7 +11,8 @@ Règles du contrat :
   sa vidéo soit confirmée (sinon 404) ;
 - 200 ou 201 : confirmé, le descripteur est déplacé dans envoye/ (D3 : sortie du buffer après
   confirmation seulement) ;
-- 409 ou 422 : erreur journalisée, pas de nouvel essai ; comptée comme perte « refuse » ;
+- 403, 409 ou 422 : erreur journalisée, pas de nouvel essai ; comptée comme perte « refuse ».
+  403 : le Cloud (Nginx, S5-1) refuse un nœud différent de celui du certificat de l'Edge ;
 - tout le reste (404, 5xx, délai dépassé, Cloud injoignable) : nouvel essai plus tard.
 
 Le PUT est idempotent : si la confirmation se perd, le même PUT rejoué reçoit 200 « déjà reçu ».
@@ -53,6 +54,7 @@ import http.client
 import json
 import logging
 import random
+import ssl
 import threading
 import time
 from collections import deque
@@ -82,8 +84,9 @@ from edge.politique import ConfigPolitique, Politique
 log = logging.getLogger("edge.envoyeur")
 
 CONFIRME = frozenset({200, 201})
-REFUSE_HTTP = frozenset({409, 422})  # le Cloud ne changera pas d'avis : ne pas réessayer
-ISSUES = {201: "confirme", 200: "deja_recu", 409: "refuse", 422: "refuse"}  # métriques (#143)
+REFUSE_HTTP = frozenset({403, 409, 422})  # le Cloud ne changera pas d'avis : ne pas réessayer
+# Issue de chaque réponse, pour les métriques (#143).
+ISSUES = {201: "confirme", 200: "deja_recu", 403: "refuse", 409: "refuse", 422: "refuse"}
 
 
 @dataclass(frozen=True)
@@ -107,10 +110,20 @@ class ConfigEnvoyeur:
     seuil_rattrapage_s: float = 12.0  # âge au-delà duquel un segment est du rattrapage
     paliers: ConfigPaliers = field(default_factory=ConfigPaliers)  # S2-3
     politique: ConfigPolitique = field(default_factory=ConfigPolitique)  # S3-2
+    # mTLS (S5-1, D9), avec une adresse https:// : CA qui a signé le certificat du Cloud (sinon
+    # celles du système), certificat et clé de cet Edge, montés en fichiers au démarrage.
+    tls_ca: Path | None = None  # EDGE_TLS_CA
+    tls_cert: Path | None = None  # EDGE_TLS_CERT
+    tls_cle: Path | None = None  # EDGE_TLS_CLE
 
     def __post_init__(self) -> None:
-        if urlsplit(self.cloud_url).scheme not in ("http", "https"):
+        schema = urlsplit(self.cloud_url).scheme
+        if schema not in ("http", "https"):
             raise ValueError(f"cloud_url invalide : {self.cloud_url!r}")
+        if (self.tls_cert is None) != (self.tls_cle is None):
+            raise ValueError("tls_cert et tls_cle vont ensemble")
+        if schema == "http" and (self.tls_ca or self.tls_cert):
+            raise ValueError("certificats TLS donnés avec une adresse http://")
         if self.envois_simultanes < 1:
             raise ValueError("envois_simultanes doit valoir au moins 1")
         if not 0.0 <= self.part_rattrapage <= 1.0:
@@ -149,9 +162,10 @@ class Partage:
     _envois: deque[tuple[float, int, str]] = field(default_factory=deque)  # (instant, octets, flux)
 
     def flux(self, type_: str, produit: str | None, maintenant: float) -> str:
-        """Vidéo et sous-titres : hors partage ; segment, bloc audio ou morceau de l'original :
-        direct ou rattrapage selon son âge."""
-        if type_ not in ("segment", "audio", "original"):
+        """Vidéo et sous-titres : hors partage ; segment, bloc audio, morceau de l'original ou
+        fin : direct ou rattrapage selon son âge. La fin est dans le partage pour garder sa
+        priorité 5, après le 480p (contrat, section 5) : hors partage, elle passerait d'abord."""
+        if type_ not in ("segment", "audio", "original", "fin"):
             return HORS_PARTAGE
         instant = _epoque(produit)
         if instant is not None and maintenant - instant > self.seuil_s:
@@ -261,8 +275,13 @@ class Client:
     def __init__(self, cfg: ConfigEnvoyeur) -> None:
         url = urlsplit(cfg.cloud_url)
         self.cfg = cfg
-        self._classe = (http.client.HTTPSConnection if url.scheme == "https"
-                        else http.client.HTTPConnection)
+        self._contexte: ssl.SSLContext | None = None
+        if url.scheme == "https":
+            # Le Cloud est vérifié (CA, nom ou adresse du certificat) ; l'Edge présente le sien.
+            # Les fichiers sont lus ici : un certificat renouvelé sert au redémarrage.
+            self._contexte = ssl.create_default_context(cafile=cfg.tls_ca)
+            if cfg.tls_cert is not None:
+                self._contexte.load_cert_chain(cfg.tls_cert, cfg.tls_cle)
         self._hote = url.hostname or ""
         self._port = url.port
         self._prefixe = url.path.rstrip("/")
@@ -272,7 +291,13 @@ class Client:
     def _connexion(self) -> http.client.HTTPConnection:
         connexion = getattr(self._local, "connexion", None)
         if connexion is None:
-            connexion = self._classe(self._hote, self._port, timeout=self.cfg.delai_connexion_s)
+            if self._contexte is not None:
+                connexion = http.client.HTTPSConnection(
+                    self._hote, self._port, timeout=self.cfg.delai_connexion_s,
+                    context=self._contexte)
+            else:
+                connexion = http.client.HTTPConnection(
+                    self._hote, self._port, timeout=self.cfg.delai_connexion_s)
             connexion.connect()
             connexion.sock.settimeout(self.cfg.delai_requete_s)  # délai par opération ensuite
             self._local.connexion = connexion
@@ -436,8 +461,8 @@ class Envoyeur:
         """Octets et séjour sur l'Edge d'un élément confirmé (S4-1, #143)."""
         d = resultat.descripteur
         ligne = self.buffer.ligne(nom)
-        flux = (ligne["flux"] if ligne is not None and d.type in ("segment", "audio", "original")
-                else HORS_PARTAGE)
+        partage = d.type in ("segment", "audio", "original", "fin")
+        flux = ligne["flux"] if ligne is not None and partage else HORS_PARTAGE
         metriques.octets_confirmes.labels(variante, flux).inc(resultat.octets)
         produit = _epoque(d.produit)
         if produit is not None:
