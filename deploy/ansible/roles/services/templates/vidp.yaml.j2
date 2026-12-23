@@ -261,6 +261,109 @@ data:
     {{ lookup('ansible.builtin.file', playbook_dir ~ '/../../camera/mediamtx.yml') | indent(4) }}
   diffuser.sh: |
     {{ lookup('ansible.builtin.file', playbook_dir ~ '/../../camera/diffuser.sh') | indent(4) }}
+---
+# Journaux (S5-4 c, S4-3, D8) : un Fluent Bit par nœud k3s lit les journaux des pods de VidP et
+# les envoie au Loki de l'observation, avec un buffer sur le disque du nœud pour les coupures du
+# WAN. Même traitement qu'en développement (observability/fluent-bit), entrée au format CRI.
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: fluent-bit, namespace: {{ services_espace }}}
+data:
+  parsers.conf: |
+{{ lookup('ansible.builtin.file', services_fluent_bit ~ '/parsers.conf') | indent(4, true) }}
+  fluent-bit.conf: |
+    [SERVICE]
+        Flush                     1
+        Log_Level                 warn
+        Parsers_File              parsers.conf
+        HTTP_Server               On
+        HTTP_Listen               127.0.0.1
+        HTTP_Port                 2020
+        storage.path              /var/fluent-bit/stockage
+        storage.sync              normal
+        storage.checksum          On
+        storage.backlog.mem_limit 16M
+
+    # Pods de VidP du nœud (format CRI de containerd). La base garde la position lue.
+    [INPUT]
+        Name              tail
+        Tag               pods.*
+        Path              /var/log/pods/{{ services_espace }}_*/*/*.log
+        multiline.parser  cri
+        DB                /var/fluent-bit/stockage/positions.db
+        Read_from_Head    On
+        Refresh_Interval  5
+        Mem_Buf_Limit     16M
+        storage.type      filesystem
+
+    [FILTER]
+        Name          parser
+        Match         pods.*
+        Key_Name      log
+        Parser        vidp
+        Reserve_Data  On
+
+    # Seuls nos services (champ « service » de common/logs.py) partent vers Loki.
+    [FILTER]
+        Name    grep
+        Match   pods.*
+        Regex   service .+
+
+    # Libellé node = nom d'inventaire du nœud, comme pour Prometheus (dans un pod, « host » est le
+    # nom du pod).
+    [FILTER]
+        Name    record_modifier
+        Match   pods.*
+        Record  noeud ${NOEUD}
+
+    [OUTPUT]
+        Name                      loki
+        Match                     pods.*
+        Host                      {{ hostvars[groups['observation'][0]].adresse_privee }}
+        Port                      3100
+        Labels                    job=vidp, service=$service, node=$noeud, level=$level
+        Remove_Keys               stream, time, _p, noeud
+        Line_Format               json
+        Retry_Limit               no_limits
+        storage.total_limit_size  512M
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata: {name: fluent-bit, namespace: {{ services_espace }}}
+spec:
+  selector: {matchLabels: {app: fluent-bit}}
+  template:
+    metadata:
+      labels: {app: fluent-bit}
+      annotations:
+        vidp/configuration-sha256: {{ (lookup('ansible.builtin.file', services_fluent_bit ~ '/parsers.conf') ~ hostvars[groups['observation'][0]].adresse_privee) | hash('sha256') | to_json }}
+    spec:
+      tolerations:
+        - {key: node.kubernetes.io/unreachable, operator: Exists, effect: NoExecute}
+        - {key: node.kubernetes.io/not-ready, operator: Exists, effect: NoExecute}
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      containers:
+        - name: fluent-bit
+          image: {{ images_tierces.fluent_bit }}
+          # Lecture des journaux des pods (fichiers de root) : outil de mesure, root sans capacité.
+          securityContext:
+            runAsUser: 0
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+            seccompProfile: {type: RuntimeDefault}
+          env:
+            - name: NOEUD
+              valueFrom: {fieldRef: {fieldPath: spec.nodeName}}
+          volumeMounts:
+            - {name: configuration, mountPath: /fluent-bit/etc, readOnly: true}
+            - {name: pods, mountPath: /var/log/pods, readOnly: true}
+            - {name: stockage, mountPath: /var/fluent-bit/stockage}
+      volumes:
+        - {name: configuration, configMap: {name: fluent-bit}}
+        - {name: pods, hostPath: {path: /var/log/pods, type: Directory}}
+        - {name: stockage, hostPath: {path: /var/lib/vidp/fluent-bit, type: DirectoryOrCreate}}
 {% for edge in groups['edge'] %}
 {% set flux = hostvars[edge].edge_flux | default('cam' ~ loop.index) %}
 {{ volume_local(edge ~ '-buffer', '10Gi') }}

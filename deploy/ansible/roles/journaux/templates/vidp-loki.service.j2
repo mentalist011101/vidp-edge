@@ -1,0 +1,16 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Loki de l'observation (VidP-Edge, D8)
+After=network-online.target
+
+[Service]
+User={{ journaux_utilisateur }}
+ExecStart={{ journaux_opt }}/loki-linux-amd64 -config.file={{ journaux_conf }}/loki.yml
+Restart=always
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths={{ journaux_donnees }}
+
+[Install]
+WantedBy=multi-user.target
