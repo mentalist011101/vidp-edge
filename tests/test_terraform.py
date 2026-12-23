@@ -70,8 +70,11 @@ def test_variantes_du_workflow() -> None:
     matrice = yaml.safe_load(WORKFLOW.read_text())["jobs"]["vm"]["strategy"]["matrix"]["include"]
     assert {v["tfvars"] for v in matrice} == {
         "ci.tfvars", "codespace.tfvars", "deux-machines.tfvars"}
+    suivis = __import__("subprocess").run(
+        ["git", "ls-files", "deploy/terraform"], cwd=RACINE, capture_output=True, text=True,
+        check=True).stdout.split()
     for v in matrice:
-        assert (TF / v["tfvars"]).exists()
+        assert f"deploy/terraform/{v['tfvars']}" in suivis, f"{v['tfvars']} absent de Git"
 
 
 def test_etat_et_inventaire_genere_ignores() -> None:
