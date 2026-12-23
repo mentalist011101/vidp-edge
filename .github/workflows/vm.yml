@@ -54,6 +54,7 @@ jobs:
         include:
           - nom: Trois VM (Terraform, Ansible, pare-feu, mTLS)
             tfvars: ci.tfvars
+            edges: edge-a
             epingler: false
             observation: 10.77.0.30
             observation_separee: true
@@ -63,6 +64,7 @@ jobs:
               cloud:node cloud:chrony cloud:cadvisor cloud:cloud cloud:cloud-worker
           - nom: Codespace (Cloud en 4 Go, épinglage)
             tfvars: codespace.tfvars
+            edges: edge-a
             epingler: true
             observation: 10.77.0.30
             observation_separee: true
@@ -72,14 +74,27 @@ jobs:
               cloud:node cloud:chrony cloud:cadvisor cloud:cloud cloud:cloud-worker
           - nom: Deux machines (observation sur le Cloud)
             tfvars: deux-machines.tfvars
+            edges: edge-a
             epingler: false
             observation: 10.77.0.20
             observation_separee: false
             metriques: >-
               cloud:prometheus cloud:node cloud:chrony cloud:cadvisor cloud:cloud cloud:cloud-worker
               edge-a:node edge-a:chrony edge-a:cadvisor edge-a:edge edge-a:ebpf
+          - nom: Deux Edge (répétitions de la démo)
+            tfvars: codespace-deux-edge.tfvars
+            edges: edge-a edge-b
+            epingler: false
+            observation: 10.77.0.30
+            observation_separee: true
+            metriques: >-
+              observation:prometheus observation:node observation:chrony
+              edge-a:node edge-a:chrony edge-a:cadvisor edge-a:edge edge-a:ebpf
+              edge-b:node edge-b:chrony edge-b:cadvisor edge-b:edge edge-b:ebpf
+              cloud:node cloud:chrony cloud:cadvisor cloud:cloud cloud:cloud-worker
     env:
       OBSERVATION: ${{ matrix.observation }}
+      EDGES: ${{ matrix.edges }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -152,9 +167,11 @@ jobs:
         working-directory: deploy/ansible
         run: |
           ansible cloud -i "$INVENTAIRE" -m ansible.builtin.command -a "k3s kubectl get nodes -o wide --show-labels"
-          ansible cloud -i "$INVENTAIRE" -m ansible.builtin.command -a "k3s kubectl wait --for=condition=Ready node/edge-a node/cloud --timeout=120s"
-          # edge-a est un agent : pas de rôle control-plane, et le service k3s-agent tourne.
-          ansible cloud -i "$INVENTAIRE" -m ansible.builtin.shell -a "! k3s kubectl get node edge-a -o jsonpath='{.metadata.labels}' | grep -q control-plane"
+          ansible cloud -i "$INVENTAIRE" -m ansible.builtin.command -a "k3s kubectl wait --for=condition=Ready node --all --timeout=120s"
+          # Chaque Edge est un agent : pas de rôle control-plane, et le service k3s-agent tourne.
+          for edge in $EDGES; do
+            ansible cloud -i "$INVENTAIRE" -m ansible.builtin.shell -a "! k3s kubectl get node $edge -o jsonpath='{.metadata.labels}' | grep -q control-plane"
+          done
           ansible edge -i "$INVENTAIRE" -m ansible.builtin.command -a "systemctl is-active k3s-agent"
       - name: chrony entre machines (l'observation sert de référence)
         working-directory: deploy/ansible
@@ -220,27 +237,29 @@ jobs:
             ansible observation -i "$INVENTAIRE" -m ansible.builtin.shell \
               -a "curl -sG http://127.0.0.1:3100/loki/api/v1/query --data-urlencode 'query=sum by (node, service) (count_over_time({job=\"vidp\"}[30m]))'" \
               | tail -n +2 > journaux.json || true
-            if python3 verifier_metriques.py --etiquette service edge-a:edge cloud:cloud cloud:cloud-worker < journaux.json; then exit 0; fi
+            if python3 verifier_metriques.py --etiquette service $(for e in $EDGES; do echo "$e:edge"; done) cloud:cloud cloud:cloud-worker < journaux.json; then exit 0; fi
             sleep 10
           done
           ansible cloud -i "$INVENTAIRE" -m ansible.builtin.shell \
             -a "k3s kubectl -n vidp get pods -o wide -l app=fluent-bit; k3s kubectl -n vidp logs daemonset/fluent-bit --tail=30" || true
           ansible observation -i "$INVENTAIRE" -m ansible.builtin.command -a "journalctl -u vidp-loki --no-pager -n 30" || true
           exit 1
-      - name: Envoi réel de la VM Edge vers la VM Cloud (mTLS)
+      - name: Envoi réel de chaque VM Edge vers la VM Cloud (mTLS)
         working-directory: deploy/ansible
         run: |
-          for i in $(seq 60); do
-            acceptes=$(ansible cloud -i "$INVENTAIRE" -m ansible.builtin.shell -a "k3s kubectl -n vidp logs deploy/nginx-mtls | grep -cE '\"PUT /api/v1/segments/edge-a/[^ ]+ HTTP/1.1\" 201' || true" | tail -1)
-            echo "segments de edge-a acceptés par Nginx puis le Cloud : $acceptes"
-            if [ "${acceptes:-0}" -ge 2 ] 2>/dev/null; then
-              ansible cloud -i "$INVENTAIRE" -m ansible.builtin.shell -a "k3s kubectl -n vidp logs deploy/nginx-mtls | grep 'segments/edge-a' | tail -3"
-              exit 0
+          for edge in $EDGES; do
+            ok=0
+            for i in $(seq 60); do
+              acceptes=$(ansible cloud -i "$INVENTAIRE" -m ansible.builtin.shell -a "k3s kubectl -n vidp logs deploy/nginx-mtls | grep -cE '\"PUT /api/v1/segments/$edge/[^ ]+ HTTP/1.1\" 201' || true" | tail -1)
+              echo "segments de $edge acceptés par Nginx puis le Cloud : $acceptes"
+              if [ "${acceptes:-0}" -ge 2 ] 2>/dev/null; then ok=1; break; fi
+              sleep 10
+            done
+            if [ "$ok" != 1 ]; then
+              ansible cloud -i "$INVENTAIRE" -m ansible.builtin.shell -a "k3s kubectl -n vidp get pods -o wide; k3s kubectl -n vidp logs deploy/$edge -c edge --tail=30; k3s kubectl -n vidp logs deploy/nginx-mtls --tail=30"
+              exit 1
             fi
-            sleep 10
           done
-          ansible cloud -i "$INVENTAIRE" -m ansible.builtin.shell -a "k3s kubectl -n vidp get pods -o wide; k3s kubectl -n vidp logs deploy/edge-a -c edge --tail=30; k3s kubectl -n vidp logs deploy/nginx-mtls --tail=30"
-          exit 1
       - name: Cloud en 4 Go (#58) - aucun arrêt faute de mémoire, une retranscription turbo faite
         if: matrix.tfvars == 'codespace.tfvars'
         working-directory: deploy/ansible
