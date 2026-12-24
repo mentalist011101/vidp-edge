@@ -18,6 +18,20 @@ Deux étapes, comme le veut le point 7 :
 1. **`nominal`** : seulement les régimes nominaux. Statistiques par configuration (mode et perturbation), par Edge et par type d'événement (360p, 480p, sous-titre final, brouillon), puis **SLO proposés** à partir des essais HY. Les SLO sont inscrits dans le protocole par une PR, puis figés.
 2. **`complet`** : avec les SLO figés. Pour chaque essai : temps de reprise, pertes, finales manquantes, part de 480p remplacé, WER par boucle, extraits utiles, épisodes de violation, backlog, CPU, WSS, octets WAN, énergie par résultat utile, décomposition du retard. Ensuite : statistiques par phase et sur la fenêtre mesurée, volume évité, décomposition du retard par configuration, et règle de décision de D5 (point 11).
 
+### Test de charge du Cloud à deux flux (T5)
+
+```bash
+uv run python -m experiments.analyseur charge experiments/runs
+```
+
+Règle : `docs/PROTOCOLE.md`, section « Test de charge du Cloud à deux flux » (#229). Les essais `charge-<1F|2F>_p<paire>` (`plan.json` avec `"test": "charge"`) sont lus à part et ignorés par `nominal` et `complet`. Sorties : `analyse/charge.json` et `analyse/charge.txt`.
+
+- **Règle A** : pente de la file de retranscription sur les 20 min de charge, avec son intervalle à 95 % (bootstrap par essai), en 1F et en 2F. Si la file est instable, les vCPU qu'il faudrait sont extrapolés linéairement.
+- **Règle B** : p95 de la durée d'envoi d'un segment 360p de C1, 2F − 1F, bootstrap par paire, marge max(1 s ; 10 % du p95 en 1F) : « protégée », « dégradée » ou « non concluant ». Le 480p est rapporté à côté, sans décider.
+- **À côté** : débit de retranscription et médiane de `fini − pris`, délai d'inscription avec l'incertitude d'horloge, CPU et mémoire par conteneur, arrêts faute de mémoire (recommandation d'un Cloud de 6 Go s'il y en a en 2F).
+- **Essai invalide** : fichier `INVALIDE`, ou un envoi parti plus de 1 s après le calendrier de l'injecteur.
+- **Journal de l'injecteur** (`injecteur.csv`, une ligne par appel) : colonnes `cle`, `flux`, `variante`, `prevu`, `debut`, `fin`, `statut`. Le format complet est dans la docstring de `analyseur/charge.py`.
+
 **Décomposition du retard** (point 6, à la place du témoin `edge-b`) : pour chaque segment 360p et chaque version finale de `edge-a`, le retard est découpé en trois parts, avec leur médiane et leur p95 par phase.
 - **Edge** = `produit` de l'élément envoyé − instant de capture ;
 - **attente et WAN** = son `recu` au Cloud − son `produit` ;
@@ -38,7 +52,8 @@ Les résultats vont dans `experiments/analyse/` par défaut, comme le prévoit l
 | `analyseur/utile.py` | WER par boucle (normalisation et écoute de S0-1 ter), segments, blocs et extraits utiles (point 6) |
 | `analyseur/metriques.py` | Exports Prometheus (`REQUETES`, partagé avec le script d'essai) : backlog, CPU, WSS, octets WAN, changements de décision |
 | `analyseur/stats.py` | Percentiles, bootstrap par essai, différences par bloc, SLO, règle de D5 (points 7, 8 et 11) |
-| `analyseur/rapport.py` | Commande en deux étapes |
+| `analyseur/rapport.py` | Commande en deux étapes, plus `charge` |
+| `analyseur/charge.py` | Test de charge du Cloud à deux flux (T5) : lecture, grandeurs, règles A et B ; format de `injecteur.csv` |
 
 Notions :
 - **Bootstrap par essai entier** : pour estimer l'incertitude d'un percentile, on retire au hasard (avec remise) des essais entiers parmi ceux qu'on a, on recalcule le percentile, et on recommence 10 000 fois ; l'intervalle à 95 % est l'étendue des 95 % de valeurs centrales. Tirer des essais entiers, et non des segments, respecte le fait que les segments d'un même essai se ressemblent.
