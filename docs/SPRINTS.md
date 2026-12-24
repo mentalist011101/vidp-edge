@@ -40,7 +40,7 @@ Issues livrées, **fermées le 2026-12-23** à la demande de Luciano, chacune av
 
 ### Tâches de suivi de #207 : campagne sur 2 VM mesurées dans Codespaces (proposées le 2026-12-23)
 
-Issues créées le 2026-12-23 (#217 à #222). A et B ont ouvert leurs propres issues pour T1 à T3 (#215, #224, #227, #228) : #217, #218 et #219 font doublon, leur fermeture est proposée à Luciano. Attribution décidée par Luciano le même jour : B sur T1 et T2, A sur T3 après les tableaux de bord Grafana, D puis C sur T5 (règle écrite : PROTOCOLE.md, « Test de charge du Cloud à deux flux »).
+Issues créées le 2026-12-23 (#217 à #222). A et B ont ouvert leurs propres issues pour T1 à T3 (#215, #224, #227, #228) : #217, #218 et #219 faisaient doublon : fermées le 2026-12-24 à la demande de Luciano. Attribution décidée par Luciano le même jour : B sur T1 et T2, A sur T3 après les tableaux de bord Grafana, D puis C sur T5 (règle écrite : PROTOCOLE.md, « Test de charge du Cloud à deux flux »).
 
 | Tâche | Contenu | Agent proposé | Dépend de |
 |---|---|---|---|
