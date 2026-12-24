@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import csv
 import json
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -119,6 +120,13 @@ def test_executer_envoie_tout_reessaie_et_journalise(c1, tmp_path, faux_cloud):
     reessai = [li for li in lignes if li["cle"] == "edge-a/charge-x-c6/2/360p"]
     assert [(li["tentative"], li["code"]) for li in reessai] == [(1, 503), (2, 201)]
     assert json.loads((tmp_path / "sortie" / inj.RESUME).read_text())["invalide"] == []
+    # Format lu par l'analyseur (#247) : sept colonnes, statut vide si l'appel n'a pas abouti.
+    with (tmp_path / "sortie" / inj.CSV).open(newline="") as f:
+        csv_lignes = list(csv.DictReader(f))
+    assert list(csv_lignes[0]) == ["cle", "flux", "variante", "prevu", "debut", "fin", "statut"]
+    assert len(csv_lignes) == len(lignes)
+    assert [li["statut"] for li in csv_lignes if li["cle"] == "edge-a/charge-x-c6/2/360p"] == [
+        "503", "201"]
 
 
 def test_un_envoi_en_retard_rend_l_essai_invalide(c1, tmp_path):

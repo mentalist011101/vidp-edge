@@ -98,6 +98,8 @@ class FausseMachines:
             return json.dumps(self.resume).encode()
         if commande.endswith("injecteur.jsonl"):
             return b'{"cle": "edge-a/v/0/360p"}\n'
+        if commande.endswith("injecteur.csv"):
+            return b"cle,flux,variante,prevu,debut,fin,statut\n"
         if commande.endswith("corpus.json"):
             return b'{"empreinte": "e"}'
         return b""
@@ -150,6 +152,7 @@ def test_un_essai_ecrit_son_dossier_et_termine(tmp_path):
     assert "sudo install -d -o 10001" in m.commandes[0]
     assert json.loads((d / "plan.json").read_text())["flux"] == ["C1", "C6"]
     assert (d / "injecteur" / "injecteur.jsonl").exists()
+    assert (d / "injecteur.csv").read_text().startswith("cle,flux,variante,prevu,debut,fin,")
     assert sorted(p.name for p in (d / "corpus").iterdir()) == ["C1.json", "C6.json"]
     assert {p.stem for p in (d / "cloud").iterdir()} == set(TABLES)
     phases = json.loads((d / "phases.json").read_text())["phases"]

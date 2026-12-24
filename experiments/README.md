@@ -132,7 +132,7 @@ Le Compose de dev n'est jamais une mesure (D12) : une seule machine, une seule c
 Règle et définitions : `docs/PROTOCOLE.md`, section « Test de charge du Cloud à deux flux ». Le code est dans `experiments/charge/` :
 
 - `corpus.py` extrait une fois, du buffer d'un Edge qui a tourné en mode EF, les sorties à rejouer : `video.json`, segments 360p et 480p, blocs Opus et brouillons, avec leurs empreintes (`corpus.json`). Bibliothèque standard seulement : il tourne aussi sur la VM de l'Edge.
-- `injecteur.py` les rejoue en boucle au rythme d'un ou de deux flux, par le client F4 de l'Edge (`edge/envoyeur.py`) et le mTLS. Il journalise chaque tentative (`injecteur.jsonl`) et écrit un résumé (`injecteur.json`).
+- `injecteur.py` les rejoue en boucle au rythme d'un ou de deux flux, par le client F4 de l'Edge (`edge/envoyeur.py`) et le mTLS. Il écrit chaque appel dans `injecteur.csv` (format de l'analyseur, #247) et, avec le détail, dans `injecteur.jsonl`, puis un résumé (`injecteur.json`).
 - `lancer.py` déroule un essai sur le déploiement k3s et enchaîne les 5 paires dans l'ordre tiré.
 
 ```bash
@@ -150,7 +150,7 @@ uv run python -m experiments.charge --config k3s.json campagne
 
 **Déroulé d'un essai.** Remise à zéro du Cloud (procédure de la campagne, mode EF) → déploiements des Edge à 0 → pod `charge-injecteur` sur `edge-a` (image, nœud, nom du Cloud, certificat et protections du conteneur de l'Edge, repris de son déploiement) → attente de la fin du pod (chauffe 5 min, charge 20 min, envois en vol 5 min) → export → `TERMINE`.
 
-**Dossier** `experiments/runs/<AAAAMMJJ>T<hhmmss>Z_charge-<1F|2F>_p<paire>/` : `plan.json`, `version.json`, `injecteur/` (journal, résumé, journal du pod), `corpus/<flux>.json` (manifeste et empreintes du contenu rejoué), `cloud/` (tables), `configuration/`, `machines.json`, `metriques/`, `journaux/`, `energie_cpu.json`, `phases.json` (chauffe, charge, vol), `INVALIDE` s'il y a lieu, `TERMINE` en dernier.
+**Dossier** `experiments/runs/<AAAAMMJJ>T<hhmmss>Z_charge-<1F|2F>_p<paire>/` : `plan.json`, `version.json`, `injecteur.csv` (une ligne par appel : `cle, flux, variante, prevu, debut, fin, statut`, le format lu par l'analyseur de #247), `injecteur/` (journal détaillé, résumé, journal du pod), `corpus/<flux>.json` (manifeste et empreintes du contenu rejoué), `cloud/` (tables), `configuration/`, `machines.json`, `metriques/`, `journaux/`, `energie_cpu.json`, `phases.json` (chauffe, charge, vol), `INVALIDE` s'il y a lieu, `TERMINE` en dernier.
 
 **Calendrier de l'injecteur.** `video.json` à t0, segment n à t0 + 6 (n + 1) s, bloc k à t0 + 30 (k + 1) s ; à un même instant : vidéo, sous-titres, 360p, Opus, 480p. Chaque envoi part à son heure dans un fil (16 par défaut) sans attendre les autres. La numérotation continue d'une boucle du corpus à l'autre. Un envoi non confirmé est réessayé comme par l'Edge (délai qui double), jusqu'à la fin des envois en vol ; une connexion fermée par le serveur pendant l'attente est refaite aussitôt, une fois (`reconnexion` dans le journal).
 

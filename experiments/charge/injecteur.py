@@ -22,13 +22,18 @@ non confirmé (404, 5xx, Cloud injoignable) est réessayé après un délai qui 
 fin des envois en vol ; un nouvel essai n'est pas tenu au calendrier. 403, 409 et 422 ne sont
 pas réessayés.
 
-Sorties dans `sortie/` : `injecteur.jsonl` (une ligne par tentative, écrite au fil de l'eau) et
-`injecteur.json` (résumé, écrit en dernier).
+Sorties dans `sortie/`, écrites au fil de l'eau sauf le résumé :
+- `injecteur.csv` : le format lu par l'analyseur (`experiments/analyseur/charge.py`, #247), une
+  ligne par appel, colonnes `cle, flux, variante, prevu, debut, fin, statut` (code HTTP, vide si
+  l'appel n'a pas abouti) ;
+- `injecteur.jsonl` : les mêmes appels avec le détail (tentative, durée, retard, octets, erreur) ;
+- `injecteur.json` : résumé, écrit en dernier.
 """
 
 from __future__ import annotations
 
 import argparse
+import csv
 import heapq
 import json
 import logging
@@ -57,6 +62,8 @@ CONFIRME = frozenset({200, 201})
 REFUSE = frozenset({403, 409, 422})
 RETARD_MAX_S = 1.0  # règle de validité du protocole
 JOURNAL = "injecteur.jsonl"
+CSV = "injecteur.csv"
+COLONNES_CSV = ("cle", "flux", "variante", "prevu", "debut", "fin", "statut")  # analyseur, #247
 RESUME = "injecteur.json"
 # Connexion gardée ouverte puis fermée par le serveur pendant l'attente (uvicorn la ferme après
 # 5 s d'inactivité ; Nginx après 75 s) : la requête est refaite aussitôt sur une connexion neuve,
@@ -188,6 +195,7 @@ class Injecteur:
         self._en_vol = 0
         self._verrou_journal = threading.Lock()
         self._lignes: list[dict] = []
+        self._csv: csv.DictWriter | None = None
         self.t0 = 0.0
 
     # --- Journal -----------------------------------------------------------------------------
@@ -197,6 +205,10 @@ class Injecteur:
             self._lignes.append(ligne)
             self._journal.write(json.dumps(ligne, ensure_ascii=False) + "\n")
             self._journal.flush()
+            if self._csv is not None:
+                self._csv.writerow({k: ligne[k] for k in COLONNES_CSV[:-1]}
+                                   | {"statut": "" if ligne["code"] is None else ligne["code"]})
+                self._fichier_csv.flush()
 
     # --- Un envoi (fil du groupe) ------------------------------------------------------------
 
@@ -258,7 +270,10 @@ class Injecteur:
                 heapq.heappush(self._file, e)
         log.info("injecteur : %d envois prévus, t0 = %s", len(self._file), iso(self.t0))
         with (cfg.sortie / JOURNAL).open("w") as self._journal, \
+                (cfg.sortie / CSV).open("w", newline="", encoding="utf-8") as self._fichier_csv, \
                 ThreadPoolExecutor(cfg.fils, thread_name_prefix="envoi") as pool:
+            self._csv = csv.DictWriter(self._fichier_csv, fieldnames=COLONNES_CSV)
+            self._csv.writeheader()
             while True:
                 with self._cond:
                     while True:

@@ -252,13 +252,15 @@ def lancer(essai: Essai, pilote: PiloteK3s, runs: Path, echelle: float = 1.0,
         m.kubectl("logs", POD, "--tail=-1") if phase else "")
     if phase != "Succeeded":
         invalide.append(f"injecteur : pod {phase or 'introuvable'} à la fin de l'attente")
-    for fichier in ("injecteur.json", "injecteur.jsonl"):
+    for fichier in ("injecteur.json", "injecteur.jsonl", "injecteur.csv"):
         try:
             contenu = m.sur(EDGE, f"sudo cat {shlex.quote(sortie_vm + '/' + fichier)}")
         except RuntimeError as e:
             invalide.append(f"{fichier} absent : {e}")
             continue
-        (dossier / "injecteur" / fichier).write_bytes(contenu)
+        # Le CSV est lu par l'analyseur à la racine du dossier (#247).
+        cible = dossier / fichier if fichier.endswith(".csv") else dossier / "injecteur" / fichier
+        cible.write_bytes(contenu)
     m.kubectl("delete", "pod", POD, "--ignore-not-found", "--wait=false")
 
     resume_chemin = dossier / "injecteur" / "injecteur.json"
