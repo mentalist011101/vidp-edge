@@ -8,8 +8,9 @@ dossier porte `TERMINE` et pas `INVALIDE`. Il n'y a pas de fichier d'état à pa
 - La session reprend au premier bloc non fini, dans l'ordre du plan (règle 1). Dans ce bloc :
   d'abord les essais jamais tentés, dans l'ordre, puis les invalides (règle 3 : relancés juste
   après leur bloc, ou au début de la session suivante si le bloc s'est fini avec la session).
-- Aucun essai n'est lancé s'il peut dépasser la fin de la session : durée maximale de l'essai
-  plus 10 min d'export (règle 4). Un essai n'est jamais coupé volontairement.
+- Aucun essai n'est lancé s'il peut dépasser la fin de la session : durée maximale de l'essai,
+  plus sa remise à zéro, plus 10 min d'export (règle 4, complétée le 2026-12-24 par #240). Un
+  essai n'est jamais coupé volontairement.
 - Démarrage refusé si le code diffère de celui de la campagne pour autre chose que l'analyse ou
   la documentation, ou si l'épinglage des VM diffère (règle 5, point 9).
 - `session.json` dans chaque dossier (règle 6), sans nom de compte réel.
@@ -32,6 +33,9 @@ from experiments.essai import plan as p
 TERMINE, INVALIDE = "TERMINE", "INVALIDE"
 INTERROMPU = "interrompu (ni TERMINE ni INVALIDE au démarrage de la session, point 13)"
 EXPORT_S = 600.0  # règle 4 : 10 min d'export après la vidange
+# Règle 4 (#240) : remise à zéro comptée dans la marge ; 10 min par défaut, à remplacer par la
+# plus longue remise à zéro relevée à la répétition T6 (#222), option --remise-a-zero-min.
+REMISE_A_ZERO_S = 600.0
 PSEUDONYME = re.compile(r"membre-[0-9]+")
 # Règle 5 : changer seulement l'analyse ou la documentation ne recommence pas la campagne.
 CHEMINS_LIBRES = ("docs/", "experiments/analyseur/", "experiments/runs/", "spikes/", "tests/")
@@ -109,9 +113,13 @@ def prochains(essais: list[p.Essai], runs: Path) -> list[p.Essai]:
 # --- Règle 4 : fin de session ------------------------------------------------------------
 
 
-def duree_max_s(essai: p.Essai, echelle: float = 1.0) -> float:
-    """Pire cas d'un essai (point 4) plus l'export (règle 4) : 75 + 10 min au plus."""
-    return sum(essai.phases_s.values()) + p.duree_perturbation(essai, echelle) + EXPORT_S * echelle
+def duree_max_s(essai: p.Essai, echelle: float = 1.0,
+                remise_a_zero_s: float = REMISE_A_ZERO_S) -> float:
+    """Pire cas d'un essai (point 4), plus sa remise à zéro, plus l'export (règle 4) :
+    75 + 10 + 10 = 95 min par défaut. La remise à zéro dure le temps réel du déploiement, même
+    avec des durées raccourcies : elle n'est pas multipliée par `echelle`."""
+    return (sum(essai.phases_s.values()) + p.duree_perturbation(essai, echelle)
+            + remise_a_zero_s + EXPORT_S * echelle)
 
 
 def lire_fin(texte: str) -> float:
@@ -189,11 +197,14 @@ class Session:
     epinglage: str | None = None
     hote: dict = field(default_factory=dict)
     rang: int = 0
+    remise_a_zero_s: float = REMISE_A_ZERO_S  # compté dans la marge de fin (règle 4)
 
     def __post_init__(self) -> None:
         if not PSEUDONYME.fullmatch(self.membre):
             raise ValueError("pseudonyme attendu, de la forme « membre-1 » : aucun nom de "
                              "compte réel dans le dépôt (point 10)")
+        if self.remise_a_zero_s <= 0:
+            raise ValueError("durée de la remise à zéro attendue positive (règle 4)")
 
     @property
     def identifiant(self) -> str:
@@ -204,7 +215,8 @@ class Session:
             return None if t is None else datetime.fromtimestamp(t, UTC).isoformat()
         return {"identifiant": self.identifiant, "membre": self.membre,
                 "debut": iso(self.debut), "fin_prevue": iso(self.fin),
-                "hote": self.hote, "epinglage": self.epinglage, "rang": self.rang}
+                "hote": self.hote, "epinglage": self.epinglage, "rang": self.rang,
+                "remise_a_zero_s": self.remise_a_zero_s}
 
 
 def hote(executer: Executeur = _executer) -> dict:
@@ -273,7 +285,8 @@ def session(essais: list[p.Essai], runs: Path, lancer_un: Callable[[p.Essai, Ses
             journal("campagne terminée : tous les essais du plan ont un dossier valide")
             return faits
         e = restants[0]
-        if s.fin is not None and maintenant() + duree_max_s(e, echelle) > s.fin:
+        if (s.fin is not None
+                and maintenant() + duree_max_s(e, echelle, s.remise_a_zero_s) > s.fin):
             journal(f"fin de session : {e.configuration} (bloc {e.bloc}) ne tient plus avant "
                     "la fin prévue ; il ouvrira la prochaine session")
             return faits
