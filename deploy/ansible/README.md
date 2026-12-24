@@ -216,6 +216,21 @@ sudo python3 verifier_droits.py --requis edge,camera,ebpf,fluent-bit
 
 Les workflows Ansible (une machine) et VM (chaque nœud, chaque variante) le lancent et écrivent le tableau dans le résumé de l'exécution.
 
+Résultat du workflow VM du 2026-12-24 sur la PR #252, variante « Deux Edge » ([exécution 51594853098](https://github.com/mentalist011101/vidp-edge/actions/runs/51594853098)), images de main. Les noms des pods sont abrégés ; le noyau est celui d'Ubuntu 24.04 (D12) :
+
+| Nœud | Conteneur | uid | Capacités | Racine en lecture seule | no_new_privs | seccomp | Résultat |
+|---|---|---|---|---|---|---|---|
+| edge-a, edge-b | `edge` | 10001 | aucune | oui | oui | filtre | conforme |
+| edge-a, edge-b | `camera` | 10001 | aucune | oui | oui | filtre | conforme |
+| edge-a, edge-b | `ebpf` | 0 | BPF, PERFMON | oui | oui | filtre | conforme (exception) |
+| tous | `fluent-bit` | 0 | aucune | oui | oui | filtre | conforme (exception) |
+| cloud | `cloud` | 10001 | aucune | oui | oui | filtre | conforme |
+| cloud | `cloud-worker` | 10001 | aucune | oui | oui | filtre | conforme |
+| cloud | `nginx` | 10001 | aucune | oui | oui | filtre | conforme |
+| cloud | `postgres` | 70 | aucune | oui | oui | filtre | conforme |
+
+Dans la même exécution, une connexion sans clé a été refusée par les quatre VM avec `Permission denied (publickey)`. La métrique `ebpf` de chaque Edge est restée remontée : bpftrace tourne avec ces deux seules capacités.
+
 **`tc` et nftables** (perturbations des essais, S6) ne tournent dans aucun conteneur du système. Le script d'essai (`experiments/essai/`) les lance par SSH avec `sudo`, depuis le poste de contrôle. Aucun conteneur du pipeline n'a `NET_ADMIN`.
 
 **SSH par clé seulement.** Le rôle `commun` écrit `/etc/ssh/sshd_config.d/00-vidp.conf`, validé par `sshd -t` avant d'être posé : pas de mot de passe ni de clavier interactif, root par clé seulement. Ce fichier est lu en premier, et sshd garde la première valeur lue : il l'emporte donc sur `50-cloud-init.conf`. Le workflow VM tente une connexion sans clé sur chaque VM et attend `Permission denied (publickey)`.
