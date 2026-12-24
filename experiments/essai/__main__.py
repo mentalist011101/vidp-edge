@@ -51,6 +51,9 @@ def main(argv: list[str] | None = None) -> int:
                    help="pseudonyme de qui ouvre la session (membre-1…), jamais un nom de compte")
     c.add_argument("--fin-session", help="heure de fin de la session en UTC, par exemple "
                                          "2026-12-24T05:00Z : aucun essai ne la dépassera")
+    c.add_argument("--remise-a-zero-min", type=float, default=reprise.REMISE_A_ZERO_S / 60,
+                   help="durée de la remise à zéro comptée dans la marge de fin de session "
+                        "(10 par défaut ; la plus longue relevée à la répétition T6)")
     c.add_argument("--epinglage", help="épinglage des VM, tel qu'appliqué (même texte à chaque"
                                        " session), par exemple « edge-a:0,1 cloud:2,3 »")
     c.add_argument("--pousser", metavar="BRANCHE",
@@ -88,7 +91,8 @@ def session(args: argparse.Namespace, parser: argparse.ArgumentParser, pilote: P
                      "Edge se lance essai par essai (« lancer »)")
     try:
         fin = reprise.lire_fin(args.fin_session) if args.fin_session else None
-        s = reprise.Session(args.membre, time.time(), fin, args.epinglage, reprise.hote())
+        s = reprise.Session(args.membre, time.time(), fin, args.epinglage, reprise.hote(),
+                            remise_a_zero_s=args.remise_a_zero_min * 60)
     except ValueError as e:
         parser.error(str(e))
     refus = reprise.refus_de_demarrer(args.runs, RACINE, args.epinglage)

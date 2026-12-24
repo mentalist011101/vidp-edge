@@ -75,22 +75,42 @@ def test_repetitions_a_deux_edge_ignorees(tmp_path: Path) -> None:
 
 def test_fin_de_session_aucun_essai_ne_la_depasse(tmp_path: Path) -> None:
     essais = p1()
-    # Pire cas d'un essai : 75 min, plus 10 min d'export (règle 4).
-    assert r.duree_max_s(essais[0]) == 85 * 60
+    # Pire cas d'un essai : 75 min, plus 10 min de remise à zéro par défaut, plus 10 min
+    # d'export (règle 4, #240) : 95 min.
+    assert r.duree_max_s(essais[0]) == 95 * 60
+    assert r.duree_max_s(essais[0], remise_a_zero_s=25 * 60) == 110 * 60
     lances = []
 
     def lancer(e: plan.Essai, s: r.Session) -> Path:
         lances.append(e)
         return ecrire(tmp_path, e, len(lances), commit="c1")
 
-    horloge = iter(DEBUT + 85 * 60 * k for k in range(100))
+    horloge = iter(DEBUT + 95 * 60 * k for k in range(100))
     s = r.Session("membre-1", DEBUT, fin=DEBUT + 4 * 3600)
     messages: list[str] = []
     r.session(essais, tmp_path, lancer, s, maintenant=lambda: next(horloge),
               journal=messages.append)
-    # 4 h = 240 min : deux essais de 85 min tiennent, le troisième dépasserait.
+    # 4 h = 240 min : deux essais de 95 min tiennent (190 min), le troisième dépasserait.
     assert len(lances) == 2 and s.rang == 2
     assert "fin de session" in messages[-1]
+
+
+def test_remise_a_zero_comptee_dans_la_marge(tmp_path: Path) -> None:
+    # 90 min avant la fin : sans la remise à zéro (85 min), un essai serait lancé ; avec elle
+    # (95 min), aucun (règle 4, #240).
+    lances: list[plan.Essai] = []
+    r.session(p1(), tmp_path, lambda e, s: lances.append(e) or ecrire(tmp_path, e, 0),
+              r.Session("membre-1", DEBUT, fin=DEBUT + 90 * 60), maintenant=lambda: DEBUT,
+              journal=lambda m: None)
+    assert lances == []
+    # Valeur relevée à la répétition (T6) plus courte : 2 min, marge de 87 min, l'essai tient.
+    s = r.Session("membre-1", DEBUT, fin=DEBUT + 90 * 60, remise_a_zero_s=120)
+    horloge = iter([DEBUT, DEBUT + 87 * 60])
+    r.session(p1(), tmp_path, lambda e, s: lances.append(e) or ecrire(tmp_path, e, 1), s,
+              maintenant=lambda: next(horloge), journal=lambda m: None)
+    assert len(lances) == 1 and s.json()["remise_a_zero_s"] == 120
+    with pytest.raises(ValueError, match="remise à zéro"):
+        r.Session("membre-1", DEBUT, remise_a_zero_s=0)
 
 
 def test_session_relance_puis_s_arrete_sur_un_essai_toujours_invalide(tmp_path: Path) -> None:
@@ -127,7 +147,8 @@ def test_pseudonyme_obligatoire() -> None:
     j = s.json()
     assert j["membre"] == "membre-3" and j["identifiant"] == "s20270115T0800Z"
     assert set(j) == {"identifiant", "membre", "debut", "fin_prevue", "hote", "epinglage",
-                      "rang"}
+                      "rang", "remise_a_zero_s"}
+    assert j["remise_a_zero_s"] == 600
 
 
 def test_lire_fin() -> None:
