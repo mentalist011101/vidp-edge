@@ -251,7 +251,7 @@ Aucune vidéo n'est versionnée. Les résultats calculés vont dans un dossier `
 
 **Seuils des paliers (D4)** : le temps passé dans chaque palier est rapporté en priorité 2 (1 et 2 Mbit/s). Aucune règle de changement n'est prévue dans S6 ; une règle sera écrite avant toute modification.
 
-**Autres choix tranchés par la mesure** : avance de la bascule 360p/480p (D11), chiffrement du disque de l'Edge (D9), coût du mTLS, confirmation de k3s sur VM (D6), tailles de modèle et WER (S6-4). Chacun reçoit sa règle, avec la liste de contrôle ci-dessus, **dans sa propre PR, avant sa campagne**. Le chiffrement attend d'abord la décision sur l'emplacement de la clé (D10).
+**Autres choix tranchés par la mesure** : avance de la bascule 360p/480p (D11), chiffrement du disque de l'Edge (D9), coût du mTLS, confirmation de k3s sur VM (D6), tailles de modèle et WER (S6-4). Chacun reçoit sa règle, avec la liste de contrôle ci-dessus, **dans sa propre PR, avant sa campagne**. Le chiffrement attendait la décision sur l'emplacement de la clé (D10) : clé dans le TPM proposée le 2026-12-24, règle dans la section « Banc du chiffrement du disque de l'Edge » (#59).
 
 ### 12. À valider ou à préparer avant la première campagne
 
@@ -347,6 +347,65 @@ Une **session** est un Codespace de 4 cœurs ouvert par un membre du groupe pour
 **Validité d'un essai** : les règles du point 9 des essais de S6 s'appliquent quand elles ont un sens. S'y ajoute un cas : un essai est **invalide** si un envoi part avec plus de 1 s de retard sur le calendrier de l'injecteur, parce que la charge n'est alors plus celle prévue. Les essais invalides sont relancés après leur paire.
 
 **Dossier d'un essai** : `experiments/runs/<AAAAMMJJ>T<hhmmss>Z_charge-<1F|2F>_p<paire>/`, avec les fichiers du point 10 qui ont un sens, plus le journal de l'injecteur et les empreintes du contenu rejoué.
+
+## Banc du chiffrement du disque de l'Edge (D9, #59, écrit le 2026-12-24, avant toute mesure)
+
+**Pourquoi.** D9 chiffre les seuls volumes sensibles de l'Edge (originaux, buffer) si le coût est acceptable, et la clé est scellée dans le TPM de la machine (journal, D9, proposé le 2026-12-24). Le banc dit si le chiffrement dégrade le service de l'Edge, en régime nominal et quand le buffer se vide après une coupure. Où que soit la clé, le coût de LUKS est le même : le banc ne dépend donc pas de la présence d'un vTPM.
+
+**Machines.** Celles de la campagne (point 1 des essais de S6), dans une session Codespace, avec le commit et l'épinglage de la campagne. La VM `edge-a` reçoit **deux disques virtuels identiques**, de même taille et de même format, sur le même disque de l'hôte : l'un en clair, l'autre en LUKS2 (`aes-xts-plain64`, clé de 512 bits, réglages par défaut de `cryptsetup`). Chaque essai place les volumes de l'Edge sur l'un ou l'autre. On évite ainsi un redéploiement entre deux essais, et les deux configurations ne diffèrent que par le chiffrement.
+
+**Configuration** : mode EF, vidéo C1, perturbation P1 (coupure totale de 2 min, point 3), qui fait remplir puis vider le buffer.
+
+**Phases d'un essai** : remise à zéro (comme le pilote k3s) ; chauffe de 5 min, exclue ; nominal de 10 min ; coupure de 2 min ; récupération jusqu'à la reprise (définitions), 15 min au plus. Pas de retour ni de vidange : la campagne les mesure déjà.
+
+**Répétitions et ordre** : 5 paires CLAIR / LUKS. L'ordre dans chaque paire est tiré ici, avant toute mesure (Python `random.Random(202612241)`, une permutation par paire) :
+
+| Paire | Ordre |
+|---|---|
+| 1 | LUKS → CLAIR |
+| 2 | CLAIR → LUKS |
+| 3 | CLAIR → LUKS |
+| 4 | CLAIR → LUKS |
+| 5 | LUKS → CLAIR |
+
+**Budget**, estimé et non mesuré : environ 45 min par essai, remise à zéro comprise, soit environ 7 h 30 pour les 10 essais, c'est-à-dire 2 sessions. Le banc est de priorité 3 (comparaisons) : il passe après la priorité 1, la priorité 1 bis et le test de charge (T5). Sinon, il va dans les perspectives du rapport, et le chiffrement n'est pas activé à la démo, ce qui est déclaré.
+
+**Grandeurs**, sur `edge-a`, calculées comme au point 6 des essais de S6 :
+
+| Grandeur | Phases | Rôle |
+|---|---|---|
+| p95 de la latence 360p | Nominal ; récupération | Décide |
+| Temps de reprise | Après la coupure | Décide |
+| CPU de la machine (cœurs occupés, moyenne) et part d'attente du disque (`iowait`) | Nominal ; récupération | Rapporté |
+| Énergie de l'essai (méthode SCI, `energie.py`) | Essai entier, chauffe exclue | Rapporté |
+| Débit du disque (octets lus et écrits par seconde) | Nominal ; récupération | Rapporté |
+| `cryptsetup benchmark` (aes-xts, 512 bits) et présence du jeu d'instructions `aes` dans la VM | Une fois par session, dans `session.json` | Contexte |
+
+**Règle de décision.** Pour chaque grandeur qui décide, on calcule la différence LUKS − CLAIR par bootstrap par paire (10 000 tirages, graine fixe), avec un intervalle à 95 %. Marges de non-dégradation, fixées ici :
+- latence 360p : max(1 s ; 10 % de la valeur en clair), la même qu'au point 11 des essais de S6 ;
+- temps de reprise : max(10 s ; 10 % de la valeur en clair). La reprise se mesure à la seconde près et dépend du vidage du buffer : une marge de 1 s serait sous son bruit.
+
+Décision :
+- **Les trois intervalles (latence nominale, latence en récupération, reprise) sont entièrement sous leur marge** : chiffrement **activé** par défaut sur les machines qui ont un TPM.
+- **Au moins un intervalle est entièrement au-dessus de sa marge** : chiffrement **désactivé** par défaut. L'option reste documentée, et le risque résiduel (vol du disque) est déclaré dans le modèle de menace.
+- **Cas non concluant** (au moins un intervalle contient sa marge, aucun n'est au-dessus) : chiffrement **activé**, et le résultat est rapporté comme non concluant. Le cas penche vers la sécurité, selon le choix de Luciano pour D9 (« pour la sécurité, on ne lésine pas »).
+- Le CPU, l'énergie et le débit du disque sont rapportés avec leurs intervalles, sans décider : ils donnent le prix du chiffrement, la décision porte sur le service.
+- Dans tous les cas, **sans TPM sur les machines de la démo**, le chiffrement n'y est pas activé (journal, D9).
+
+**Liste de contrôle** (section « Liste de contrôle d'une règle de décision ») :
+- tolérance chiffrée : max(1 s ; 10 %) pour la latence, max(10 s ; 10 %) pour la reprise ;
+- nombre de passages : 5 paires, résumé par bootstrap par paire ;
+- version des références : sans objet, aucun WER n'est calculé ici ;
+- vidéos regardées : C1 seule, comme toute la campagne depuis #207 ; c'est déclaré ;
+- cas non concluant : prévu, chiffrement activé.
+
+**Validité d'un essai** : les règles du point 9 des essais de S6 s'appliquent. S'y ajoute un cas : si la VM `edge-a` n'a pas le jeu d'instructions `aes` (relevé dans `session.json`), la session ne démarre pas. Sans lui, le chiffrement serait calculé en logiciel et son coût n'aurait rien à voir avec celui d'une machine réelle.
+
+**Dossier d'un essai** : `experiments/runs/<AAAAMMJJ>T<hhmmss>Z_chiffrement-<CLAIR|LUKS>_p<paire>/`, avec les fichiers du point 10, plus `cryptsetup status` du disque chiffré pour les essais LUKS.
+
+**À préparer avant le banc** (ne bloque pas la campagne) :
+- **A, déploiement** : second disque de `edge-a` et vTPM dans Terraform (`swtpm` sur l'hôte, à vérifier dans le Codespace à la répétition T6) ; rôle Ansible qui crée le disque LUKS2, scelle la clé dans le TPM et le monte ; emplacement des volumes de l'Edge choisi par essai.
+- **B, script et analyse** : option `chiffrement` (CLAIR ou LUKS) dans le plan d'un essai et dans `plan.json` ; phases de ce banc ; différences et intervalles ci-dessus dans l'analyseur.
 
 ## Menaces sur la validité
 

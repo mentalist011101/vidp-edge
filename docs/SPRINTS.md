@@ -50,7 +50,7 @@ Issues créées le 2026-12-23 (#217 à #222). A et B ont ouvert leurs propres is
 | T4 (#220). Variante à deux Edge pour les répétitions de la démo | tfvars à deux Edge (C1 et C6) dans un Codespace, procédure de répétition ; chiffres non comptés | A (option du script : B, dans T1) | T1, T3 |
 | T5 (#221). Test de charge du Cloud à deux flux | D écrit la règle avant toute mesure, puis C écrit l'injecteur (client F4, mTLS, rejoue depuis `edge-a`, services de l'Edge arrêtés, les sorties d'un vrai Edge au rythme d'un ou de deux flux) ; après les priorités 1 et 1 bis, sinon perspectives | D (règle, fait) puis C (injecteur) | #210 |
 | T6 (#222). Répétition complète dans un Codespace (point 12) | Durée du déploiement, topologie et épinglage, Cloud en 4 Go, taille d'un dossier, arrêt pour inactivité, disque ; chiffres non comptés | Luciano ou un membre, A en appui | T1, T2, T3 |
-| #59 (S6-2), banc du chiffrement de l'Edge | D'abord trancher où est la clé (D10), puis écrire la règle, puis mesurer dans une session | D (débat et règle) | Décision sur la clé |
+| #59 (S6-2), banc du chiffrement de l'Edge | Clé dans le TPM proposée et règle écrite le 2026-12-24 (PROTOCOLE.md, « Banc du chiffrement du disque de l'Edge ») ; puis second disque et vTPM (A), option du script et analyse (B) ; mesure en 2 sessions, priorité 3 | D (débat et règle), puis A et B | Validation de la clé par Luciano ; vTPM dans le Codespace (T6) |
 | #30 (S5-2), fin du durcissement | Livré : Cloud (#139). Reste : droits des conteneurs de l'Edge, isolement de `tc` et de l'eBPF, SSH par clé | A ou C | — |
 
 Ordre conseillé : T1 et T3 en parallèle, puis T2, puis T6, puis la campagne. T5, #59 et #30 ne bloquent pas la campagne.
