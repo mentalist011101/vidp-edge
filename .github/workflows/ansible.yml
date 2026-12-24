@@ -117,6 +117,15 @@ jobs:
           # Sans certificat client, Nginx refuse (400) avant de transmettre quoi que ce soit.
           code=$(curl -sk -o /dev/null -w '%{http_code}' -X PUT https://127.0.0.1:8443/api/v1/videos/vidp-ci/essai)
           echo "sans certificat : $code"; test "$code" = 400
+      - name: Droits réels de chaque conteneur (D9, S5-2)
+        run: |
+          set -o pipefail
+          { echo "### Droits réels des conteneurs (verifier_droits.py)"; sudo python3 verifier_droits.py --requis edge,camera,ebpf,fluent-bit,cloud,cloud-worker,postgres,nginx; } | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: SSH par clé seulement (D9, S5-2)
+        run: |
+          if [ ! -d /etc/ssh/sshd_config.d ]; then echo "pas de serveur SSH sur la machine du job : contrôle fait par le workflow VM"; exit 0; fi
+          sudo sshd -T | grep -Ei '^(pubkeyauthentication|passwordauthentication|kbdinteractiveauthentication|permitrootlogin) ' | tee sshd.txt
+          grep -qx 'passwordauthentication no' sshd.txt && grep -qx 'kbdinteractiveauthentication no' sshd.txt && grep -qx 'permitrootlogin without-password' sshd.txt
       - name: Vérifier les métriques (Prometheus de l'observation)
         working-directory: deploy/ansible
         run: |

@@ -89,3 +89,37 @@
       {%- set _ = n.update({a: n[a] + [role]}) -%}
       {%- endfor -%}
       {{ n }}
+
+- name: Serveur SSH présent ?
+  ansible.builtin.stat:
+    path: /etc/ssh/sshd_config.d
+  register: commun_sshd_d
+
+- name: Dossier d'exécution de sshd (demandé par sshd -t, absent tant que sshd n'a pas démarré)
+  ansible.builtin.file:
+    path: /run/sshd
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when: commun_sshd_d.stat.exists
+
+# D9, S5-2 : SSH par clé seulement. Un fichier en tête de sshd_config.d : sshd garde la première
+# valeur lue, et Ubuntu lit ces fichiers avant le reste (50-cloud-init.conf peut autoriser les
+# mots de passe). Root garde l'accès par clé (D12 : root supposé sur les machines fournies).
+- name: SSH par clé seulement (sshd)
+  ansible.builtin.copy:
+    dest: /etc/ssh/sshd_config.d/00-vidp.conf
+    content: |
+      # VidP-Edge (Ansible, D9) : clé seulement.
+      PubkeyAuthentication yes
+      PasswordAuthentication no
+      KbdInteractiveAuthentication no
+      PermitRootLogin prohibit-password
+      PermitEmptyPasswords no
+    owner: root
+    group: root
+    mode: "0644"
+    validate: /usr/sbin/sshd -t -f %s
+  when: commun_sshd_d.stat.exists
+  notify: Recharger sshd
