@@ -4,6 +4,9 @@
    des SLO à partir des essais HY. Les SLO sont ensuite inscrits dans PROTOCOLE.md par une PR.
 2. `complet --slo-segment S [--slo-sous-titre T]` : tout le reste, avec les SLO figés.
 
+Puis `sorties` : tableaux et figures du rapport (module `sorties`), à partir des résultats déjà
+écrits dans `analyse/`.
+
 Les essais invalides (fichier `INVALIDE`) sont comptés et exclus. Les résultats vont dans un
 dossier à part (`analyse/` par défaut, à côté de `runs/`) : les données brutes ne sont jamais
 réécrites.
@@ -282,7 +285,7 @@ def texte(resultat: dict) -> str:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m experiments.analyseur",
                                      description=__doc__.splitlines()[0])
-    parser.add_argument("etape", choices=("nominal", "complet"))
+    parser.add_argument("etape", choices=("nominal", "complet", "sorties"))
     parser.add_argument("runs", type=Path, help="dossier des essais (experiments/runs)")
     parser.add_argument("-o", "--sortie", type=Path, help="dossier des résultats")
     parser.add_argument("--slo-segment", type=float, help="SLO figé d'un segment (s)")
@@ -291,6 +294,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--machines", type=Path,
                         help="description des machines pour energie.py (TOML)")
     args = parser.parse_args(argv)
+    if args.etape == "sorties":
+        # Tableaux et figures du rapport, à partir des résultats déjà écrits dans `analyse/`.
+        from experiments.analyseur import sorties
+
+        analyse = args.sortie or args.runs.parent / "analyse"
+        print(json.dumps(sorties.produire(analyse, args.runs), ensure_ascii=False, indent=1))
+        return 0
     if args.etape == "complet" and args.slo_segment is None:
         parser.error("l'étape complète demande les SLO figés (--slo-segment), point 7")
     essais, invalides = charger(args.runs)

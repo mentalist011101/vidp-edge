@@ -7,7 +7,7 @@ Protocole : `docs/PROTOCOLE.md`, section « Essais de S6 ». Les numéros de poi
 ## Analyse (S6-1)
 
 ```bash
-uv sync --all-extras    # groupe « experiences » : numpy, jiwer, num2words
+uv sync --all-extras    # groupe « experiences » : numpy, jiwer, num2words, matplotlib
 uv run python -m experiments.analyseur nominal experiments/runs
 uv run python -m experiments.analyseur complet experiments/runs --slo-segment 15 --slo-sous-titre 120 \
     --machines observability/energie/machines.toml
@@ -17,6 +17,25 @@ Deux étapes, comme le veut le point 7 :
 
 1. **`nominal`** : seulement les régimes nominaux. Statistiques par configuration (mode et perturbation), par Edge et par type d'événement (360p, 480p, sous-titre final, brouillon), puis **SLO proposés** à partir des essais HY. Les SLO sont inscrits dans le protocole par une PR, puis figés.
 2. **`complet`** : avec les SLO figés. Pour chaque essai : temps de reprise, pertes, finales manquantes, part de 480p remplacé, WER par boucle, extraits utiles, épisodes de violation, backlog, CPU, WSS, octets WAN, énergie par résultat utile, décomposition du retard. Ensuite : statistiques par phase et sur la fenêtre mesurée, volume évité, décomposition du retard par configuration, et règle de décision de D5 (point 11).
+
+### Tableaux et figures du rapport
+
+```bash
+uv run python -m experiments.analyseur sorties experiments/runs
+```
+
+À lancer après `complet` (et `charge`, s'il a eu lieu) : la commande lit `analyse/complet.json` et `analyse/charge.json` et écrit dans `analyse/rapport/` :
+- **`tableaux.md`** : tous les tableaux, prêts à coller dans le rapport, plus un CSV par tableau ;
+- **les tableaux** : latences p50/p95/p99 avec leurs intervalles, p95 par phase, résilience (temps de reprise, pertes, finales manquantes, 480p remplacé, backlog et retour au nominal), réseau (octets WAN, volume évité), ressources et énergie par résultat utile, décomposition du retard, décision de D5, et règles A et B du test de charge ;
+- **les figures** (PNG) :
+  - p95 par scénario et par mode (`latence_p95.png`) ;
+  - p95 du 360p par phase (`latence_par_phase_360p.png`) ;
+  - temps de reprise et octets WAN par essai ;
+  - décomposition du retard ;
+  - test de charge (`charge.png`) ;
+  - courbes de backlog de `edge-a` (`backlog.png`), lues dans les essais eux-mêmes.
+
+Un scénario est une perturbation (P1 à P4) ; dans chaque scénario, une ligne par mode. Seul `edge-a` est rapporté (point 1). Les couleurs des modes sont les mêmes dans toutes les figures. Rien n'est saisi à la main : il suffit de relancer la commande après une nouvelle analyse.
 
 **Décomposition du retard** (point 6, à la place du témoin `edge-b`) : pour chaque segment 360p et chaque version finale de `edge-a`, le retard est découpé en trois parts, avec leur médiane et leur p95 par phase.
 - **Edge** = `produit` de l'élément envoyé − instant de capture ;
@@ -38,7 +57,8 @@ Les résultats vont dans `experiments/analyse/` par défaut, comme le prévoit l
 | `analyseur/utile.py` | WER par boucle (normalisation et écoute de S0-1 ter), segments, blocs et extraits utiles (point 6) |
 | `analyseur/metriques.py` | Exports Prometheus (`REQUETES`, partagé avec le script d'essai) : backlog, CPU, WSS, octets WAN, changements de décision |
 | `analyseur/stats.py` | Percentiles, bootstrap par essai, différences par bloc, SLO, règle de D5 (points 7, 8 et 11) |
-| `analyseur/rapport.py` | Commande en deux étapes |
+| `analyseur/rapport.py` | Commande en deux étapes, plus `sorties` |
+| `analyseur/sorties.py` | Tableaux (Markdown, CSV) et figures (PNG) du rapport, à partir des résultats de l'analyse |
 
 Notions :
 - **Bootstrap par essai entier** : pour estimer l'incertitude d'un percentile, on retire au hasard (avec remise) des essais entiers parmi ceux qu'on a, on recalcule le percentile, et on recommence 10 000 fois ; l'intervalle à 95 % est l'étendue des 95 % de valeurs centrales. Tirer des essais entiers, et non des segments, respecte le fait que les segments d'un même essai se ressemblent.
