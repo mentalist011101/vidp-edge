@@ -378,9 +378,15 @@ jobs:
           ! dans_controle curl -s -m 5 -o /dev/null https://ghcr.io || { echo "ghcr.io joignable depuis le poste"; exit 1; }
           ! dans_controle curl -s -m 5 -o /dev/null http://1.1.1.1 || { echo "Internet joignable depuis le poste"; exit 1; }
           ls deploy/ansible/.cache/signatures
-          # Diagnostic : chaque VM vue depuis l'espace de noms (ARP, ping), et le filtrage du pont.
+          # Chaque VM joignable depuis l'espace de noms ; diagnostic du filtrage du pont si besoin.
           for vm in $(cd deploy/ansible && ansible-inventory -i "$INVENTAIRE" --list | python3 -c "import json,sys; print(' '.join(sorted({v['ansible_host'] for v in json.load(sys.stdin)['_meta']['hostvars'].values()})))"); do
-            sudo ip netns exec controle ping -c 1 -W 2 "$vm" >/dev/null && echo "$vm : répond" || echo "$vm : ne répond pas au ping"
+            # Les nœuds k3s ne répondent à l'ARP de l'espace de noms qu'après quelques secondes
+            # (vu en CI le 2026-12-25) : on attend chaque VM, jusqu'à 2 min, avant le playbook.
+            for i in $(seq 60); do
+              sudo ip netns exec controle ping -c 1 -W 2 "$vm" >/dev/null && break
+            done
+            sudo ip netns exec controle ping -c 1 -W 2 "$vm" >/dev/null && echo "$vm : répond (essai $i)" \
+              || { echo "$vm : ne répond pas depuis l'espace de noms"; sudo ip -n controle neigh; exit 1; }
           done
           sudo ip -n controle neigh
           sysctl net.bridge.bridge-nf-call-iptables 2>/dev/null || echo "br_netfilter absent"
