@@ -204,12 +204,14 @@ jobs:
           extra=""; [ "${{ matrix.internet }}" = false ] && extra="--sans-internet"
           python3 deploy/redeployer.py --tfvars ${{ matrix.tfvars }} --secrets "$RUNNER_TEMP/secrets.yml" \
             --image-ubuntu "$RUNNER_TEMP/ubuntu.img" --cle-ssh "$ANSIBLE_PRIVATE_KEY_FILE" \
-            --dossier-pool /mnt/vidp-pool --sortie "$RUNNER_TEMP/runs" $extra
+            --dossier-pool /mnt/vidp-pool --sortie "$RUNNER_TEMP/runs" $extra \
+            || { tail -n 80 "$RUNNER_TEMP"/runs/*/journaux/*.log; exit 1; }   # journal visible ici
       - name: Déployer par la commande du README (machines fournies, S5-5)
         if: ${{ matrix.readme }}
         run: |
           python3 deploy/redeployer.py --inventaire deploy/ansible/inventaires/terraform.yml \
-            --secrets "$RUNNER_TEMP/secrets.yml" --sortie "$RUNNER_TEMP/runs"
+            --secrets "$RUNNER_TEMP/secrets.yml" --sortie "$RUNNER_TEMP/runs" \
+            || { tail -n 80 "$RUNNER_TEMP"/runs/*/journaux/*.log; exit 1; }   # journal visible ici
       - name: Dossier du redéploiement (sans les secrets)
         if: ${{ always() && (matrix.redeployer || matrix.readme) }}
         uses: actions/upload-artifact@v4
@@ -367,7 +369,9 @@ jobs:
           sudo ip -n controle link set vidp-ctl-ns up
           sudo ip -n controle link set lo up
           dans_controle() {
-            sudo env "PATH=$PATH" "HOME=$HOME" "ANSIBLE_PRIVATE_KEY_FILE=$ANSIBLE_PRIVATE_KEY_FILE" \
+            # USER et LOGNAME : sudo les met à root, et Ansible en tire l'utilisateur local.
+            sudo env "PATH=$PATH" "HOME=$HOME" "USER=$(id -un)" "LOGNAME=$(id -un)" \
+              "ANSIBLE_PRIVATE_KEY_FILE=$ANSIBLE_PRIVATE_KEY_FILE" \
               "ANSIBLE_HOST_KEY_CHECKING=$ANSIBLE_HOST_KEY_CHECKING" \
               ip netns exec controle setpriv --reuid="$(id -u)" --regid="$(id -g)" --init-groups "$@"
           }
