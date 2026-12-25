@@ -378,6 +378,18 @@ jobs:
           ! dans_controle curl -s -m 5 -o /dev/null https://ghcr.io || { echo "ghcr.io joignable depuis le poste"; exit 1; }
           ! dans_controle curl -s -m 5 -o /dev/null http://1.1.1.1 || { echo "Internet joignable depuis le poste"; exit 1; }
           ls deploy/ansible/.cache/signatures
+          # Diagnostic : chaque VM vue depuis l'espace de noms (ARP, ping), et le filtrage du pont.
+          for vm in $(cd deploy/ansible && ansible-inventory -i "$INVENTAIRE" --list | python3 -c "import json,sys; print(' '.join(sorted({v['ansible_host'] for v in json.load(sys.stdin)['_meta']['hostvars'].values()})))"); do
+            sudo ip netns exec controle ping -c 1 -W 2 "$vm" >/dev/null && echo "$vm : répond" || echo "$vm : ne répond pas au ping"
+          done
+          sudo ip -n controle neigh
+          sysctl net.bridge.bridge-nf-call-iptables 2>/dev/null || echo "br_netfilter absent"
+          diagnostic() {
+            sudo nft list ruleset 2>/dev/null | grep -nE "reject|vidp|10\.77\." | head -40 || true
+            (cd "$GITHUB_WORKSPACE/deploy/ansible" && ansible cloud,edge -i "$INVENTAIRE" -b -m ansible.builtin.shell \
+              -a "ip -br a; ip neigh; iptables-save | grep -E 'REJECT|10.77.0.250' | head -30") || true
+          }
+          trap 'diagnostic' ERR
           cd deploy/ansible
           # Sans ControlMaster : chaque connexion SSH part bien de l'espace de noms.
           dans_controle env ANSIBLE_SSH_ARGS="-o ControlMaster=no" \
