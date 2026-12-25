@@ -4,6 +4,9 @@
    des SLO à partir des essais HY. Les SLO sont ensuite inscrits dans PROTOCOLE.md par une PR.
 2. `complet --slo-segment S [--slo-sous-titre T]` : tout le reste, avec les SLO figés.
 
+Puis `sorties` : tableaux et figures du rapport (module `sorties`), à partir des résultats déjà
+écrits dans `analyse/`.
+
 À part : `charge`, le test de charge du Cloud à deux flux (T5, module `charge`). Ses essais
 (`plan.json` avec `"test": "charge"`) sont ignorés par les deux étapes de la campagne.
 
@@ -287,7 +290,7 @@ def texte(resultat: dict) -> str:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m experiments.analyseur",
                                      description=__doc__.splitlines()[0])
-    parser.add_argument("etape", choices=("nominal", "complet", "charge"))
+    parser.add_argument("etape", choices=("nominal", "complet", "charge", "sorties"))
     parser.add_argument("runs", type=Path, help="dossier des essais (experiments/runs)")
     parser.add_argument("-o", "--sortie", type=Path, help="dossier des résultats")
     parser.add_argument("--slo-segment", type=float, help="SLO figé d'un segment (s)")
@@ -297,6 +300,12 @@ def main(argv: list[str] | None = None) -> int:
                         help="description des machines pour energie.py (TOML)")
     args = parser.parse_args(argv)
     sortie = args.sortie or args.runs.parent / "analyse"
+    if args.etape == "sorties":
+        # Tableaux et figures du rapport, à partir des résultats déjà écrits dans `analyse/`.
+        from experiments.analyseur import sorties
+
+        print(json.dumps(sorties.produire(sortie, args.runs), ensure_ascii=False, indent=1))
+        return 0
     if args.etape == "charge":
         resultat = ch.analyser(args.runs, args.tirages)
         sortie.mkdir(parents=True, exist_ok=True)
