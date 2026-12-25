@@ -29,6 +29,8 @@ REQUETES = {
     "cpu_conteneur": ("sum by (node, name) "
                       '(rate(container_cpu_usage_seconds_total{name!=""}[1m]))'),
     "cpu_machine": 'sum by (node) (rate(node_cpu_seconds_total{mode!="idle"}[1m]))',
+    # Arrêts faute de mémoire par conteneur (cAdvisor) : test de charge du Cloud (T5).
+    "oom_conteneur": 'sum by (node, name) (container_oom_events_total{name!=""})',
 }
 HORLOGE_MAX_S = 0.1  # point 9 : au-delà, l'essai est invalide
 
