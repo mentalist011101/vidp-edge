@@ -17,8 +17,14 @@
   ansible.builtin.command: cosign version
   changed_when: false
 
-- name: Vérifier la signature de chaque image (cosign)
+# Une image vérifiée une fois (empreinte, identité, émetteur) est notée dans le cache du poste
+# de contrôle : les passages suivants n'ont plus besoin d'Internet (D12, #254).
+- name: Vérifier la signature de chaque image (cosign, ou cache des vérifications réussies)
   ansible.builtin.command:
-    argv: ["{{ playbook_dir }}/../images/verifier_image.sh", "{{ images_vidp[item] }}"]
+    argv:
+      - "{{ playbook_dir }}/../images/verifier_image.sh"
+      - --cache
+      - "{{ cache_controle }}/signatures"
+      - "{{ images_vidp[item] }}"
   loop: [edge, cloud, cloud-worker, exporteur-ebpf]
   changed_when: false

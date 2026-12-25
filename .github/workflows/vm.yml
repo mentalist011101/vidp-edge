@@ -22,12 +22,14 @@ on:
       - observability/fluent-bit/**
       - observability/grafana/**
       - .github/workflows/vm.yml
+      - deploy/images/verifier_image.sh
   push:
     branches: [main]
     paths:
       - deploy/terraform/**
       - deploy/ansible/**
       - .github/workflows/vm.yml
+      - deploy/images/verifier_image.sh
 
 permissions:
   contents: read
@@ -319,6 +321,31 @@ jobs:
           ansible cloud -i "$INVENTAIRE" -m ansible.builtin.shell -a "journalctl -k --no-pager | grep -iE 'out of memory|oom-kill' && exit 1 || true"
           ansible cloud -i "$INVENTAIRE" -m ansible.builtin.shell -a "k3s kubectl -n vidp get pods -o custom-columns=NOM:.metadata.name,REDEMARRAGES:.status.containerStatuses[*].restartCount,RAISON:.status.containerStatuses[*].lastState.terminated.reason"
           ansible cloud -i "$INVENTAIRE" -m ansible.builtin.shell -a "! k3s kubectl -n vidp get pods -o jsonpath='{.items[*].status.containerStatuses[*].lastState.terminated.reason}' | grep -q OOMKilled"
+      - name: Second passage, poste de contrôle sans Internet (#254, D12)
+        if: ${{ !matrix.internet }}
+        run: |
+          # Espace de noms réseau de test « controle », relié au seul pont des VM : le poste de
+          # contrôle joint les VM, pas Internet. Le réseau de la machine du job n'est pas modifié.
+          pont=$(virsh -c qemu:///system net-info vidp | awk '/^Bridge:/ {print $2}')
+          sudo ip netns add controle
+          sudo ip link add vidp-ctl type veth peer name vidp-ctl-ns
+          sudo ip link set vidp-ctl master "$pont" up
+          sudo ip link set vidp-ctl-ns netns controle
+          sudo ip -n controle addr add 10.77.0.250/24 dev vidp-ctl-ns
+          sudo ip -n controle link set vidp-ctl-ns up
+          sudo ip -n controle link set lo up
+          dans_controle() {
+            sudo env "PATH=$PATH" "HOME=$HOME" "ANSIBLE_PRIVATE_KEY_FILE=$ANSIBLE_PRIVATE_KEY_FILE" \
+              "ANSIBLE_HOST_KEY_CHECKING=$ANSIBLE_HOST_KEY_CHECKING" \
+              ip netns exec controle setpriv --reuid="$(id -u)" --regid="$(id -g)" --init-groups "$@"
+          }
+          ! dans_controle curl -s -m 5 -o /dev/null https://ghcr.io || { echo "ghcr.io joignable depuis le poste"; exit 1; }
+          ! dans_controle curl -s -m 5 -o /dev/null http://1.1.1.1 || { echo "Internet joignable depuis le poste"; exit 1; }
+          ls deploy/ansible/.cache/signatures
+          cd deploy/ansible
+          # Sans ControlMaster : chaque connexion SSH part bien de l'espace de noms.
+          dans_controle env ANSIBLE_SSH_ARGS="-o ControlMaster=no" \
+            ansible-playbook -i "$INVENTAIRE" site.yml -e "@$RUNNER_TEMP/secrets.yml"
       - name: État des VM en cas d'échec
         if: failure()
         run: |

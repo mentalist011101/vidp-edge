@@ -234,7 +234,7 @@ ssh observation "curl -sG http://127.0.0.1:3100/loki/api/v1/query_range --data-u
 
 ## Sans Internet (S5-4 c2, D12)
 
-Les machines ne téléchargent rien : tout vient du poste de contrôle, qui garde un cache (`deploy/ansible/.cache`). Le même chemin sert avec ou sans Internet, et il est testé dans les deux cas (variante « Sans Internet » du workflow VM : réseau isolé sans NAT ni DNS, Internet et registres vérifiés injoignables).
+Les machines ne téléchargent rien : tout vient du poste de contrôle, qui garde un cache (`deploy/ansible/.cache`). Le même chemin sert avec ou sans Internet, et il est testé dans les deux cas (variante « Sans Internet » du workflow VM : réseau isolé sans NAT ni DNS, Internet et registres vérifiés injoignables). La même variante rejoue ensuite `site.yml` depuis un poste de contrôle sans Internet : un espace de noms réseau de test qui ne joint que le pont des VM.
 
 - **Images :**
   - sur le poste de contrôle, `skopeo` copie une fois chaque image (linux/amd64) dans un fichier, nommé d'après son empreinte ;
@@ -242,11 +242,18 @@ Les machines ne téléchargent rien : tout vient du poste de contrôle, qui gard
   - containerd les importe, puis chaque image reçoit le nom exact du manifeste (`dépôt@sha256:…`), ce qui permet à kubelet de la trouver sur place.
 
   Nos images sont vérifiées par cosign avant (D9).
+- **Vérification des signatures, sans Internet (#254) :** `cosign verify` interroge GHCR et le journal public de Sigstore. Une vérification réussie est donc notée dans le cache, sous `.cache/signatures/<empreinte>.verifiee` : la référence, l'identité attendue du signataire, l'émetteur, et la date.
+  - Les passages suivants acceptent l'image sans réseau si la fiche correspond exactement. Une image désignée par son empreinte ne change pas : une vérification réussie le reste.
+  - Toute différence fait revérifier en ligne : autre image, autre identité (par exemple une autre branche), autre émetteur, ou SBOM exigée en plus.
+  - Sans Internet, une image jamais vérifiée est refusée. Un échec n'est jamais noté.
+  - La fiche est écrite dans un fichier temporaire, puis renommée.
+
+  Ce cache ne protège pas d'une personne qui pourrait écrire sur le poste de contrôle : elle pourrait aussi modifier le playbook. Une vérification entièrement hors ligne existe aussi (`verifier_image.sh --local … --racine trusted_root.json`), mais elle demande d'enregistrer chaque image entière avec `cosign save`. Elle n'est pas branchée dans le playbook.
 - **Paquets :** `ufw` et `curl` sont dans l'image Ubuntu 24.04. `chrony` et les deux dépendances qui y manquent (`tzdata-legacy`, `libcap2-bin`) sont téléchargés depuis le dépôt Ubuntu (empreintes épinglées, `roles/commun/defaults/main.yml`), copiés, puis installés sans dépôt.
 - **Binaires :** k3s et son archive d'images, Prometheus, les exporteurs, Loki et Grafana passent tous par le cache du poste de contrôle. L'archive de Loki y est dépaquetée.
 - **Route par défaut :** k3s en exige une, même sans Internet (routage des adresses de service). Les VM de test sans Internet gardent donc une route vers la passerelle d'un réseau isolé : elle ne mène nulle part. Sur une machine qui n'en aurait aucune, l'adresse privée retombe sur celle de l'inventaire, mais k3s ne démarrerait pas : il faut lui donner une route par défaut, même vers une interface factice.
 - **Avant la démo :**
-  - lancer `site.yml` une fois avec Internet, pour remplir le cache ;
+  - lancer `site.yml` une fois avec Internet, pour remplir le cache, dont les vérifications de signature ;
   - garder `deploy/ansible/.cache` ;
   - prévoir `skopeo` sur le poste de contrôle (installé par `deploy/terraform/preparer_hote.sh`).
 

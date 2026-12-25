@@ -18,6 +18,7 @@ on:
       - observability/fluent-bit/**
       - observability/grafana/**
       - .github/workflows/ansible.yml
+      - deploy/images/verifier_image.sh
   push:
     branches: [main]
     paths:
@@ -30,6 +31,7 @@ on:
       - observability/loki/**
       - observability/fluent-bit/**
       - .github/workflows/ansible.yml
+      - deploy/images/verifier_image.sh
 
 permissions:
   contents: read

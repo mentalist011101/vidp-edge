@@ -138,3 +138,12 @@ def test_deploiement_sans_internet() -> None:
     # Une image à la fois, archive effacée après l'import (disque de 12 Go par VM).
     une = (ANSIBLE / "roles" / "images" / "tasks" / "importer_une.yml").read_text()
     assert une.index("images import") < une.index("images tag --force") < une.index("state: absent")
+
+
+def test_verification_des_images_en_cache() -> None:
+    """#254 : le rôle images passe par le cache des vérifications ; preuve sans Internet en CI."""
+    images = (ANSIBLE / "roles" / "images" / "tasks" / "main.yml").read_text()
+    assert "--cache" in images and '"{{ cache_controle }}/signatures"' in images
+    workflow = (RACINE / ".github" / "workflows" / "vm.yml").read_text()
+    assert "Second passage, poste de contrôle sans Internet" in workflow
+    assert "ip netns exec controle" in workflow
