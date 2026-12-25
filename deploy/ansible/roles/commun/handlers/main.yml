@@ -1,0 +1,13 @@
+---
+# Recharger ne coupe pas les sessions ouvertes, dont celle d'Ansible. Seulement si sshd tourne
+# (sur une machine où il n'est démarré qu'à la première connexion, il relira au démarrage).
+- name: État de sshd
+  ansible.builtin.service_facts:
+  listen: Recharger sshd
+
+- name: Recharger le service ssh
+  ansible.builtin.systemd_service:
+    name: ssh
+    state: reloaded
+  when: ansible_facts.services['ssh.service'].state | default('') == 'running'
+  listen: Recharger sshd

@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Redéploiement complet chronométré (S5-4 c3) : VM neuves, site.yml, premier segment reçu.
 
-Détruit les VM de Terraform (étape non chronométrée), puis chronomètre trois étapes :
+Deux cibles. Avec ``--tfvars`` (VM de test), il détruit les VM de Terraform (étape non
+chronométrée), puis chronomètre trois étapes ; avec ``--inventaire`` (machines fournies pour
+la démo, Ubuntu 24.04 joignable par SSH), la première étape est ``machines`` (SSH et sudo) :
 
 1. ``vm`` : création des VM (terraform apply), SSH joignable, cloud-init terminé ;
 2. ``site`` : ansible-playbook site.yml (socle, certificats, k3s, images, services) ;
@@ -16,6 +18,11 @@ Exemple, dans un Codespace préparé (deploy/terraform/README.md) :
 
     python3 deploy/redeployer.py --tfvars codespace.tfvars --secrets ~/secrets.yml \\
         --image-ubuntu /workspaces/ubuntu.img --cle-ssh ~/.ssh/vidp
+
+Machines fournies (README, section « Redéploiement ») :
+
+    python3 deploy/redeployer.py --inventaire deploy/ansible/inventaires/demo.yml \\
+        --secrets deploy/ansible/secrets.yml
 """
 
 from __future__ import annotations
@@ -73,10 +80,11 @@ def lire(commande: Sequence[str], dossier: Path) -> str:
 
 @dataclass
 class Redeploiement:
-    tfvars: str
     secrets: Path
-    image_ubuntu: Path
-    cle_ssh: Path
+    tfvars: str | None = None        # VM de test créées par Terraform
+    inventaire: Path | None = None   # ou machines fournies (démo), déjà installées
+    image_ubuntu: Path | None = None
+    cle_ssh: Path | None = None
     dossier_pool: str | None = None
     sans_internet: bool = False
     detruire: bool = True
@@ -103,7 +111,15 @@ class Redeploiement:
             raise EchecEtape(f"échec de : {shlex.join(commande)} (voir {journal.name})")
 
     def ansible(self, *arguments: str) -> list[str]:
-        return ["ansible", "-i", INVENTAIRE, *arguments]
+        return ["ansible", "-i", self.fichier_inventaire, *arguments]
+
+    @property
+    def fichier_inventaire(self) -> str:
+        return str(self.inventaire) if self.inventaire else INVENTAIRE
+
+    @property
+    def etapes_prevues(self) -> list[str]:
+        return ["machines" if self.inventaire else "vm", "site", "premier_segment"]
 
     def chronometrer(self, nom: str, etape: Callable[[Path], None], journaux: Path) -> None:
         journal = journaux / f"{nom}.log"
@@ -121,6 +137,8 @@ class Redeploiement:
 
     def preparer(self, journal: Path) -> None:
         """Non chronométré : init de Terraform, destruction des VM existantes."""
+        if self.inventaire:
+            return   # machines fournies : rien à créer ni à détruire
         self.lancer(["terraform", "init", "-input=false"], journal, TERRAFORM)
         if self.detruire:
             self.lancer(["terraform", "destroy", "-input=false", "-auto-approve",
@@ -141,12 +159,21 @@ class Redeploiement:
             "cloud-init status --wait || { cloud-init status --long; exit 1; }"),
             journal, ANSIBLE)
 
+    def machines(self, journal: Path) -> None:
+        """Machines fournies (démo) : seulement l'accès SSH avec sudo."""
+        self.lancer(self.ansible("all", "-m", "ansible.builtin.wait_for_connection",
+                                 "-a", "timeout=600"), journal, ANSIBLE)
+        self.lancer(self.ansible("all", "-m", "ansible.builtin.command", "-a", "true"),
+                    journal, ANSIBLE)
+
     def site(self, journal: Path) -> None:
-        self.lancer(["ansible-playbook", "-i", INVENTAIRE, "site.yml", "-e", f"@{self.secrets}"],
+        self.lancer(["ansible-playbook", "-i", self.fichier_inventaire, "site.yml",
+                     "-e", f"@{self.secrets}"],
                     journal, ANSIBLE)
 
     def edges(self) -> list[str]:
-        sortie = self.lecteur(["ansible-inventory", "-i", INVENTAIRE, "--list"], ANSIBLE)
+        sortie = self.lecteur(["ansible-inventory", "-i", self.fichier_inventaire, "--list"],
+                              ANSIBLE)
         return sorted(json.loads(sortie).get("edge", {}).get("hosts", []))
 
     def premier_segment(self, journal: Path) -> None:
@@ -179,9 +206,12 @@ class Redeploiement:
 
     def decrire(self, dossier: Path) -> None:
         self.ecrire(dossier, "plan.json", {
-            "type": "redeploiement", "tfvars": self.tfvars, "sans_internet": self.sans_internet,
-            "detruire_avant": self.detruire, "attente_segment_s": self.attente_segment_s,
-            "etapes_chronometrees": ["vm", "site", "premier_segment"]})
+            "type": "redeploiement", "tfvars": self.tfvars,
+            "inventaire": self.inventaire.name if self.inventaire else None,
+            "sans_internet": self.sans_internet,
+            "detruire_avant": self.detruire and not self.inventaire,
+            "attente_segment_s": self.attente_segment_s,
+            "etapes_chronometrees": self.etapes_prevues})
         images = ANSIBLE / "images.json"
         self.ecrire(dossier, "version.json", {
             "commit": self.lecteur(["git", "rev-parse", "HEAD"], RACINE).strip(),
@@ -195,8 +225,10 @@ class Redeploiement:
                           if epinglage.exists() else {})})
         configuration = dossier / "configuration"
         configuration.mkdir()
-        (configuration / Path(self.tfvars).name).write_text(
-            (TERRAFORM / self.tfvars).read_text(encoding="utf-8"), encoding="utf-8")
+        # Fichier de variables ou inventaire : adresses et tailles, aucun secret.
+        source = self.inventaire if self.inventaire else TERRAFORM / str(self.tfvars)
+        (configuration / source.name).write_text(source.read_text(encoding="utf-8"),
+                                                 encoding="utf-8")
 
     def executer_essai(self, sortie: Path) -> Path:
         debut = self.horloge()
@@ -206,7 +238,10 @@ class Redeploiement:
         self.decrire(dossier)
         try:
             self.preparer(journaux / "preparation.log")
-            self.chronometrer("vm", self.vm, journaux)
+            if self.inventaire:
+                self.chronometrer("machines", self.machines, journaux)
+            else:
+                self.chronometrer("vm", self.vm, journaux)
             self.chronometrer("site", self.site, journaux)
             self.chronometrer("premier_segment", self.premier_segment, journaux)
         except (EchecEtape, OSError, ValueError) as erreur:
@@ -229,13 +264,16 @@ class Redeploiement:
 
 def main(arguments: Sequence[str] | None = None) -> int:
     analyse = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    analyse.add_argument("--tfvars", required=True,
-                         help="fichier de deploy/terraform, ex. codespace.tfvars")
+    cible = analyse.add_mutually_exclusive_group(required=True)
+    cible.add_argument("--tfvars",
+                       help="VM de test : fichier de deploy/terraform, ex. codespace.tfvars")
+    cible.add_argument("--inventaire", type=Path,
+                       help="machines fournies (démo) : inventaire Ansible, déjà rempli")
     analyse.add_argument("--secrets", type=Path, required=True,
                          help="fichier de secrets d'Ansible (Vault) ; jamais copié")
-    analyse.add_argument("--image-ubuntu", type=Path, required=True)
-    analyse.add_argument("--cle-ssh", type=Path, required=True,
-                         help="clé privée ; la .pub va aux VM")
+    analyse.add_argument("--image-ubuntu", type=Path, help="avec --tfvars")
+    analyse.add_argument("--cle-ssh", type=Path,
+                         help="avec --tfvars : clé privée, la .pub va aux VM")
     analyse.add_argument("--dossier-pool")
     analyse.add_argument("--sans-internet", action="store_true",
                          help="VM sur un réseau isolé, sans NAT ni DNS (D12)")
@@ -243,9 +281,13 @@ def main(arguments: Sequence[str] | None = None) -> int:
                          help="ne pas détruire les VM avant")
     analyse.add_argument("--sortie", type=Path, default=RACINE / "experiments" / "runs")
     options = analyse.parse_args(arguments)
+    if options.tfvars and not (options.image_ubuntu and options.cle_ssh):
+        analyse.error("--tfvars demande --image-ubuntu et --cle-ssh")
     redeploiement = Redeploiement(
-        tfvars=options.tfvars, secrets=options.secrets.resolve(),
-        image_ubuntu=options.image_ubuntu.resolve(), cle_ssh=options.cle_ssh.resolve(),
+        secrets=options.secrets.resolve(), tfvars=options.tfvars,
+        inventaire=options.inventaire.resolve() if options.inventaire else None,
+        image_ubuntu=options.image_ubuntu.resolve() if options.image_ubuntu else None,
+        cle_ssh=options.cle_ssh.resolve() if options.cle_ssh else None,
         dossier_pool=options.dossier_pool, sans_internet=options.sans_internet,
         detruire=not options.sans_detruire)
     try:

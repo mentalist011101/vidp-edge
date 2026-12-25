@@ -14,7 +14,7 @@ Déploiement des machines par Ansible (S5-4, décisions D2, D6, D9, D12) :
 | `inventaires/` | Les machines et leurs rôles. Un rôle = un groupe (`edge`, `cloud`, `observation`, D2) ; une machine peut être dans plusieurs groupes. Exemples pour 4, 3 et 2 machines ; `ci-une-machine.yml` sert seulement à la CI. |
 | `group_vars/all.yml` | Variables communes : version et empreintes de k3s, réseaux de k3s, composants désactivés. |
 | `site.yml` | Playbook principal. |
-| `roles/commun` | Vérifie Ubuntu 24.04 (D12), installe chrony, ufw et curl, écrit les noms des machines dans `/etc/hosts`, dont `cloud` et `observation` pour la machine qui porte ce rôle. |
+| `roles/commun` | Vérifie Ubuntu 24.04 (D12), installe chrony, ufw et curl, écrit les noms des machines dans `/etc/hosts`, dont `cloud` et `observation` pour la machine qui porte ce rôle. Ferme SSH aux mots de passe (D9). |
 | `roles/chrony` | Pose les fichiers de [`observability/chrony/`](../../observability/chrony/) : l'observation sert de référence de temps, les autres la suivent (S4-2 c, D8). Sur la référence, autorise l'adresse exacte de chaque machine de l'inventaire. |
 | `roles/pare_feu` | ufw : tout est refusé en entrée, sauf ce que décrit le tableau suivant. |
 | `roles/k3s` | k3s v1.35.11 (version du banc S2-6) : serveur au Cloud, agents sur les Edge (D6). |
@@ -57,7 +57,7 @@ Le rôle `services` écrit tous les manifestes dans un seul fichier du serveur k
 **Ce qui vaut pour tous les services :**
 - Les **images de nos services** viennent d'`images.json`, désignées par leur empreinte, et sont tirées de GHCR. Les paquets sont publics : aucun accès à configurer.
 - Les **images tierces** (PostgreSQL, Nginx non-root, MediaMTX) sont aussi désignées par leur empreinte, dans `group_vars/all.yml`.
-- Les conteneurs sont **durcis** (D9) : utilisateur non-root, système de fichiers en lecture seule, aucune capacité, profil seccomp par défaut.
+- Les conteneurs sont **durcis** (D9) : utilisateur non-root, système de fichiers en lecture seule, aucune capacité, profil seccomp par défaut. Deux exceptions, vérifiées sur les nœuds : voir « Droits des conteneurs ».
 - Les **états** sont dans des volumes `local-path`, des dossiers sur le nœud du pod fournis par k3s : base, médias, travail, buffer et imports de chaque Edge.
 
 **Ce qui vaut pour les Edge :**
@@ -185,6 +185,55 @@ ansible-playbook -i inventaires/<inventaire>.yml site.yml --tags services -e @se
 ```
 
 k3s applique le manifeste réécrit et redémarre les Edge dont les variables ont changé.
+
+## Droits des conteneurs (S5-2, D9)
+
+**Règle** pour chaque conteneur de l'espace `vidp` :
+- utilisateur non-root ;
+- aucune capacité Linux (une **capacité** est une part des droits de root, par exemple `NET_ADMIN` pour régler le réseau) ;
+- racine du conteneur en lecture seule ;
+- `no_new_privs` : un programme lancé ne peut pas gagner de droits ;
+- filtre seccomp par défaut : les appels système dangereux sont refusés.
+
+Deux exceptions, et seulement celles-ci :
+
+| Conteneur | Où | Droits | Pourquoi |
+|---|---|---|---|
+| `ebpf` | chaque Edge | root, **CAP_BPF et CAP_PERFMON** seulement, réseau de l'hôte | bpftrace charge ses programmes et crée ses tables (BPF), s'attache aux tracepoints et lit la mémoire du noyau (PERFMON). Il refuse de tourner sous un autre utilisateur que root. |
+| `fluent-bit` | chaque nœud k3s | root, **aucune capacité** | lit les journaux des pods, des fichiers de root, en lecture seule |
+
+L'exporteur eBPF tournait avant en mode **privilégié** : toutes les capacités, et tous les périphériques de l'hôte. Les deux capacités ont été trouvées par essai : bpftrace lancé par root avec seulement l'ensemble limite indiqué (`setpriv --bounding-set`), sur le script `reseau.bt`. Avec BPF et PERFMON, il produit ses tables ; avec l'une des deux seulement, ou aucune, il échoue. L'avertissement sur `RLIMIT_MEMLOCK` est sans effet : depuis le noyau 5.11, la mémoire des programmes eBPF est comptée par le cgroup.
+
+**Vérification sur les conteneurs qui tournent.** `verifier_droits.py`, lancé sous root sur un nœud k3s, lit l'état réel du processus principal de chaque conteneur, et non la configuration demandée :
+- `/proc/<pid>/status` : uid effectif, capacités effectives, `NoNewPrivs`, mode seccomp ;
+- `/proc/<pid>/mountinfo` : la racine est-elle en lecture seule ?
+
+`--requis` donne les conteneurs qui doivent tourner sur ce nœud : un conteneur qui redémarre en boucle n'échappe donc pas au contrôle. Le script rend 1 au moindre écart.
+
+```bash
+sudo python3 verifier_droits.py --requis edge,camera,ebpf,fluent-bit
+```
+
+Les workflows Ansible (une machine) et VM (chaque nœud, chaque variante) le lancent et écrivent le tableau dans le résumé de l'exécution.
+
+Résultat du workflow VM du 2026-12-24 sur la PR #252, variante « Deux Edge » ([exécution 51594853098](https://github.com/mentalist011101/vidp-edge/actions/runs/51594853098)), images de main. Les noms des pods sont abrégés ; le noyau est celui d'Ubuntu 24.04 (D12) :
+
+| Nœud | Conteneur | uid | Capacités | Racine en lecture seule | no_new_privs | seccomp | Résultat |
+|---|---|---|---|---|---|---|---|
+| edge-a, edge-b | `edge` | 10001 | aucune | oui | oui | filtre | conforme |
+| edge-a, edge-b | `camera` | 10001 | aucune | oui | oui | filtre | conforme |
+| edge-a, edge-b | `ebpf` | 0 | BPF, PERFMON | oui | oui | filtre | conforme (exception) |
+| tous | `fluent-bit` | 0 | aucune | oui | oui | filtre | conforme (exception) |
+| cloud | `cloud` | 10001 | aucune | oui | oui | filtre | conforme |
+| cloud | `cloud-worker` | 10001 | aucune | oui | oui | filtre | conforme |
+| cloud | `nginx` | 10001 | aucune | oui | oui | filtre | conforme |
+| cloud | `postgres` | 70 | aucune | oui | oui | filtre | conforme |
+
+Dans la même exécution, une connexion sans clé a été refusée par les quatre VM avec `Permission denied (publickey)`. La métrique `ebpf` de chaque Edge est restée remontée : bpftrace tourne avec ces deux seules capacités.
+
+**`tc` et nftables** (perturbations des essais, S6) ne tournent dans aucun conteneur du système. Le script d'essai (`experiments/essai/`) les lance par SSH avec `sudo`, depuis le poste de contrôle. Aucun conteneur du pipeline n'a `NET_ADMIN`.
+
+**SSH par clé seulement.** Le rôle `commun` écrit `/etc/ssh/sshd_config.d/00-vidp.conf`, validé par `sshd -t` avant d'être posé : pas de mot de passe ni de clavier interactif, root par clé seulement. Ce fichier est lu en premier, et sshd garde la première valeur lue : il l'emporte donc sur `50-cloud-init.conf`. Le workflow VM tente une connexion sans clé sur chaque VM et attend `Permission denied (publickey)`.
 
 ## Métriques (rôle `metriques`, S5-4 c)
 

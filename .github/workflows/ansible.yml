@@ -18,6 +18,7 @@ on:
       - observability/fluent-bit/**
       - observability/grafana/**
       - .github/workflows/ansible.yml
+      - deploy/preparer_controle.sh
   push:
     branches: [main]
     paths:
@@ -30,14 +31,12 @@ on:
       - observability/loki/**
       - observability/fluent-bit/**
       - .github/workflows/ansible.yml
+      - deploy/preparer_controle.sh
 
 permissions:
   contents: read
   actions: read   # images.json, artefact du workflow « Images »
 
-env:
-  COSIGN_VERSION: v3.1.7   # même version que le workflow « Images »
-  COSIGN_SHA256: 51c91de4d1a42872db0067b48518175e8cb08f6c1d53c21bdc8cb1c552f53afe
 
 # Un nouveau commit sur une PR annule l'exécution précédente ; sur main, chaque fusion va au bout.
 concurrency:
@@ -54,22 +53,14 @@ jobs:
         working-directory: deploy/ansible
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.13"   # ansible 15 demande Python 3.13 ou plus
-      - name: Outils du poste de contrôle (versions épinglées)
-        run: pip install -r requirements.txt
+      - name: Outils du poste de contrôle (deploy/preparer_controle.sh, comme dans le README)
+        run: |
+          ../preparer_controle.sh
+          echo "$HOME/.vidp-outils/bin" >> "$GITHUB_PATH"
       - name: Lint (profil production)
         run: ansible-lint --profile production
       - name: Syntaxe, pour chaque inventaire
         run: for i in inventaires/*.yml; do ansible-playbook -i "$i" site.yml --syntax-check; done
-      - name: skopeo (copie des images sans registre côté machines, D12)
-        run: command -v skopeo || { sudo apt-get update -q && sudo apt-get install -y -q skopeo; }
-      - name: Installer cosign (empreinte vérifiée)
-        run: |
-          curl -sSfL -o cosign "https://github.com/sigstore/cosign/releases/download/${COSIGN_VERSION}/cosign-linux-amd64"
-          echo "${COSIGN_SHA256}  cosign" | sha256sum -c -
-          sudo install -m 0755 cosign /usr/local/bin/cosign && rm cosign
       - name: images.json de la dernière exécution réussie du workflow « Images » sur main
         env:
           GH_TOKEN: ${{ github.token }}
@@ -117,6 +108,15 @@ jobs:
           # Sans certificat client, Nginx refuse (400) avant de transmettre quoi que ce soit.
           code=$(curl -sk -o /dev/null -w '%{http_code}' -X PUT https://127.0.0.1:8443/api/v1/videos/vidp-ci/essai)
           echo "sans certificat : $code"; test "$code" = 400
+      - name: Droits réels de chaque conteneur (D9, S5-2)
+        run: |
+          set -o pipefail
+          { echo "### Droits réels des conteneurs (verifier_droits.py)"; sudo python3 verifier_droits.py --requis edge,camera,ebpf,fluent-bit,cloud,cloud-worker,postgres,nginx; } | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: SSH par clé seulement (D9, S5-2)
+        run: |
+          if [ ! -d /etc/ssh/sshd_config.d ]; then echo "pas de serveur SSH sur la machine du job : contrôle fait par le workflow VM"; exit 0; fi
+          sudo sshd -T | grep -Ei '^(pubkeyauthentication|passwordauthentication|kbdinteractiveauthentication|permitrootlogin) ' | tee sshd.txt
+          grep -qx 'passwordauthentication no' sshd.txt && grep -qx 'kbdinteractiveauthentication no' sshd.txt && grep -qx 'permitrootlogin without-password' sshd.txt
       - name: Vérifier les métriques (Prometheus de l'observation)
         working-directory: deploy/ansible
         run: |

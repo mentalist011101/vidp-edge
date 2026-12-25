@@ -7,6 +7,9 @@
 Puis `sorties` : tableaux et figures du rapport (module `sorties`), à partir des résultats déjà
 écrits dans `analyse/`.
 
+À part : `charge`, le test de charge du Cloud à deux flux (T5, module `charge`). Ses essais
+(`plan.json` avec `"test": "charge"`) sont ignorés par les deux étapes de la campagne.
+
 Les essais invalides (fichier `INVALIDE`) sont comptés et exclus. Les résultats vont dans un
 dossier à part (`analyse/` par défaut, à côté de `runs/`) : les données brutes ne sont jamais
 réécrites.
@@ -24,6 +27,7 @@ from pathlib import Path
 
 import numpy as np
 
+from experiments.analyseur import charge as ch
 from experiments.analyseur import grandeurs as g
 from experiments.analyseur import metriques as m
 from experiments.analyseur import stats as st
@@ -42,7 +46,8 @@ def charger(runs: Path) -> tuple[list[Essai], list[dict]]:
 
     Les répétitions à deux Edge ne sont ni valides ni invalides : voir `repetitions`."""
     valides, invalides = [], []
-    for dossier in sorted(p for p in runs.iterdir() if (p / "plan.json").exists()):
+    for dossier in sorted(p for p in runs.iterdir()
+                          if (p / "plan.json").exists() and not ch.est_essai_de_charge(p)):
         essai = lire(dossier)
         if essai.repetition_deux_edges:
             continue
@@ -285,7 +290,7 @@ def texte(resultat: dict) -> str:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m experiments.analyseur",
                                      description=__doc__.splitlines()[0])
-    parser.add_argument("etape", choices=("nominal", "complet", "sorties"))
+    parser.add_argument("etape", choices=("nominal", "complet", "charge", "sorties"))
     parser.add_argument("runs", type=Path, help="dossier des essais (experiments/runs)")
     parser.add_argument("-o", "--sortie", type=Path, help="dossier des résultats")
     parser.add_argument("--slo-segment", type=float, help="SLO figé d'un segment (s)")
@@ -294,12 +299,19 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--machines", type=Path,
                         help="description des machines pour energie.py (TOML)")
     args = parser.parse_args(argv)
+    sortie = args.sortie or args.runs.parent / "analyse"
     if args.etape == "sorties":
         # Tableaux et figures du rapport, à partir des résultats déjà écrits dans `analyse/`.
         from experiments.analyseur import sorties
 
-        analyse = args.sortie or args.runs.parent / "analyse"
-        print(json.dumps(sorties.produire(analyse, args.runs), ensure_ascii=False, indent=1))
+        print(json.dumps(sorties.produire(sortie, args.runs), ensure_ascii=False, indent=1))
+        return 0
+    if args.etape == "charge":
+        resultat = ch.analyser(args.runs, args.tirages)
+        sortie.mkdir(parents=True, exist_ok=True)
+        (sortie / "charge.json").write_text(_json(resultat))
+        (sortie / "charge.txt").write_text(ch.texte(resultat) + "\n")
+        print(ch.texte(resultat))
         return 0
     if args.etape == "complet" and args.slo_segment is None:
         parser.error("l'étape complète demande les SLO figés (--slo-segment), point 7")
@@ -311,7 +323,6 @@ def main(argv: list[str] | None = None) -> int:
                                   args.machines)
     resultat = {"etape": args.etape, "valides": len(essais), "invalides": invalides,
                 "repetitions_deux_edges_non_comptees": repetitions(args.runs)} | resultat
-    sortie = args.sortie or args.runs.parent / "analyse"
     sortie.mkdir(parents=True, exist_ok=True)
     (sortie / f"{args.etape}.json").write_text(_json(resultat))
     (sortie / f"{args.etape}.txt").write_text(texte(resultat) + "\n")
