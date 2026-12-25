@@ -138,3 +138,16 @@ def test_deploiement_sans_internet() -> None:
     # Une image à la fois, archive effacée après l'import (disque de 12 Go par VM).
     une = (ANSIBLE / "roles" / "images" / "tasks" / "importer_une.yml").read_text()
     assert une.index("images import") < une.index("images tag --force") < une.index("state: absent")
+
+
+def test_durcissement_s5_2() -> None:
+    """D9 : aucun conteneur privilégié ; eBPF avec BPF et PERFMON seulement ; SSH par clé."""
+    gabarit = (ANSIBLE / "roles" / "services" / "templates" / "vidp.yaml.j2").read_text()
+    assert "privileged: true" not in gabarit
+    assert gabarit.count("capabilities: {drop: [ALL], add: [BPF, PERFMON]}") == 1
+    assert "add:" not in gabarit.replace("add: [BPF, PERFMON]", "")
+    commun = (ANSIBLE / "roles" / "commun" / "tasks" / "main.yml").read_text()
+    for ligne in ("PasswordAuthentication no", "KbdInteractiveAuthentication no",
+                  "PermitRootLogin prohibit-password"):
+        assert ligne in commun
+    assert "/etc/ssh/sshd_config.d/00-vidp.conf" in commun and "sshd -t -f %s" in commun

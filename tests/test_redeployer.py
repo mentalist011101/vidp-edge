@@ -138,3 +138,46 @@ def test_le_workflow_vm_execute_le_script() -> None:
     assert sum(1 for v in variantes if v.get("redeployer")) == 1
     texte = (RACINE / ".github" / "workflows" / "vm.yml").read_text()
     assert "python3 deploy/redeployer.py" in texte
+
+
+def test_machines_fournies_par_inventaire(tmp_path, monkeypatch) -> None:
+    """Démo : machines déjà installées, ni Terraform ni destruction ; inventaire copié."""
+    r, lancees = fabriquer(tmp_path, monkeypatch)
+    inventaire = tmp_path / "demo.yml"
+    inventaire.write_text(INVENTAIRE)
+    r.tfvars, r.inventaire, r.image_ubuntu, r.cle_ssh = None, inventaire, None, None
+    dossier = r.executer_essai(tmp_path / "runs")
+    assert not any(c[0] == "terraform" for c in lancees)
+    assert all(str(inventaire) in c for c in lancees if c[0] in ("ansible", "ansible-playbook"))
+    etapes = json.loads((dossier / "etapes.json").read_text())
+    assert [e["nom"] for e in etapes["etapes"]] == ["machines", "site", "premier_segment"]
+    assert (dossier / "configuration" / "demo.yml").read_text() == INVENTAIRE
+    plan = json.loads((dossier / "plan.json").read_text())
+    assert plan["inventaire"] == "demo.yml" and plan["detruire_avant"] is False
+    assert (dossier / "TERMINE").exists()
+
+
+def test_tfvars_demande_l_image_et_la_cle(tmp_path) -> None:
+    secrets = tmp_path / "s.yml"
+    secrets.write_text("")
+    with pytest.raises(SystemExit):
+        redeployer.main(["--tfvars", "ci.tfvars", "--secrets", str(secrets)])
+
+
+def test_readme_redeploiement_verifie_en_ci() -> None:
+    """La commande du README (machines fournies) est celle d'une variante de la CI « VM »."""
+    import yaml
+
+    readme = (RACINE / "README.md").read_text(encoding="utf-8")
+    section = readme.split("## Redéploiement", 1)[1].split("\n## ", 1)[0]
+    assert "deploy/preparer_controle.sh" in section
+    assert "python3 deploy/redeployer.py --inventaire" in section
+    for chemin in ("deploy/preparer_controle.sh", "deploy/ansible/files/pki",
+                   "deploy/ansible/inventaires/exemple-4-machines.yml"):
+        assert (RACINE / chemin).exists(), chemin
+    workflow = yaml.safe_load((RACINE / ".github" / "workflows" / "vm.yml").read_text())
+    (job,) = workflow["jobs"].values()
+    assert sum(bool(v.get("readme")) for v in job["strategy"]["matrix"]["include"]) == 1
+    commandes = " ".join(e.get("run", "") for e in job["steps"])
+    assert "deploy/preparer_controle.sh" in commandes
+    assert "deploy/redeployer.py --inventaire" in commandes
