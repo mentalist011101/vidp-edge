@@ -18,6 +18,20 @@ Deux étapes, comme le veut le point 7 :
 1. **`nominal`** : seulement les régimes nominaux. Statistiques par configuration (mode et perturbation), par Edge et par type d'événement (360p, 480p, sous-titre final, brouillon), puis **SLO proposés** à partir des essais HY. Les SLO sont inscrits dans le protocole par une PR, puis figés.
 2. **`complet`** : avec les SLO figés. Pour chaque essai : temps de reprise, pertes, finales manquantes, part de 480p remplacé, WER par boucle, extraits utiles, épisodes de violation, backlog, CPU, WSS, octets WAN, énergie par résultat utile, décomposition du retard. Ensuite : statistiques par phase et sur la fenêtre mesurée, volume évité, décomposition du retard par configuration, et règle de décision de D5 (point 11).
 
+### Test de charge du Cloud à deux flux (T5)
+
+```bash
+uv run python -m experiments.analyseur charge experiments/runs
+```
+
+Règle : `docs/PROTOCOLE.md`, section « Test de charge du Cloud à deux flux » (#229). Les essais `charge-<1F|2F>_p<paire>` (`plan.json` avec `"test": "charge"`) sont lus à part et ignorés par `nominal` et `complet`. Sorties : `analyse/charge.json` et `analyse/charge.txt`.
+
+- **Règle A** : pente de la file de retranscription sur les 20 min de charge, avec son intervalle à 95 % (bootstrap par essai), en 1F et en 2F. Si la file est instable, les vCPU qu'il faudrait sont extrapolés linéairement.
+- **Règle B** : p95 de la durée d'envoi d'un segment 360p de C1, 2F − 1F, bootstrap par paire, marge max(1 s ; 10 % du p95 en 1F) : « protégée », « dégradée » ou « non concluant ». Le 480p est rapporté à côté, sans décider.
+- **À côté** : débit de retranscription et médiane de `fini − pris`, délai d'inscription avec l'incertitude d'horloge, CPU et mémoire par conteneur, arrêts faute de mémoire (recommandation d'un Cloud de 6 Go s'il y en a en 2F).
+- **Essai invalide** : fichier `INVALIDE`, ou un envoi parti plus de 1 s après le calendrier de l'injecteur.
+- **Journal de l'injecteur** (`injecteur.csv`, une ligne par appel) : colonnes `cle`, `flux`, `variante`, `prevu`, `debut`, `fin`, `statut`. Le format complet est dans la docstring de `analyseur/charge.py`.
+
 **Décomposition du retard** (point 6, à la place du témoin `edge-b`) : pour chaque segment 360p et chaque version finale de `edge-a`, le retard est découpé en trois parts, avec leur médiane et leur p95 par phase.
 - **Edge** = `produit` de l'élément envoyé − instant de capture ;
 - **attente et WAN** = son `recu` au Cloud − son `produit` ;
@@ -38,7 +52,8 @@ Les résultats vont dans `experiments/analyse/` par défaut, comme le prévoit l
 | `analyseur/utile.py` | WER par boucle (normalisation et écoute de S0-1 ter), segments, blocs et extraits utiles (point 6) |
 | `analyseur/metriques.py` | Exports Prometheus (`REQUETES`, partagé avec le script d'essai) : backlog, CPU, WSS, octets WAN, changements de décision |
 | `analyseur/stats.py` | Percentiles, bootstrap par essai, différences par bloc, SLO, règle de D5 (points 7, 8 et 11) |
-| `analyseur/rapport.py` | Commande en deux étapes |
+| `analyseur/rapport.py` | Commande en deux étapes, plus `charge` |
+| `analyseur/charge.py` | Test de charge du Cloud à deux flux (T5) : lecture, grandeurs, règles A et B ; format de `injecteur.csv` |
 
 Notions :
 - **Bootstrap par essai entier** : pour estimer l'incertitude d'un percentile, on retire au hasard (avec remise) des essais entiers parmi ceux qu'on a, on recalcule le percentile, et on recommence 10 000 fois ; l'intervalle à 95 % est l'étendue des 95 % de valeurs centrales. Tirer des essais entiers, et non des segments, respecte le fait que les segments d'un même essai se ressemblent.
@@ -126,3 +141,34 @@ Sur les VM (`--pilote k3s`, procédure convenue avec A sur #187) :
 Notion : un **tunnel SSH** (`ssh -L port_local:127.0.0.1:9090 observation`) fait suivre les connexions d'un port du poste de contrôle vers un port de l'observation, à travers la connexion SSH déjà autorisée. Rien n'est ouvert de plus sur le pare-feu.
 
 Le Compose de dev n'est jamais une mesure (D12) : une seule machine, une seule caméra pour tous les Edge, coupure restreinte à l'adresse du Cloud. Un test de bout en bout (`tests/e2e/test_essai_compose.py`, job « script d'essai ») y lance un essai raccourci, puis l'analyse.
+
+## Test de charge du Cloud à deux flux (T5, #221)
+
+Règle et définitions : `docs/PROTOCOLE.md`, section « Test de charge du Cloud à deux flux ». Le code est dans `experiments/charge/` :
+
+- `corpus.py` extrait une fois, du buffer d'un Edge qui a tourné en mode EF, les sorties à rejouer : `video.json`, segments 360p et 480p, blocs Opus et brouillons, avec leurs empreintes (`corpus.json`). Bibliothèque standard seulement : il tourne aussi sur la VM de l'Edge.
+- `injecteur.py` les rejoue en boucle au rythme d'un ou de deux flux, par le client F4 de l'Edge (`edge/envoyeur.py`) et le mTLS. Il écrit chaque appel dans `injecteur.csv` (format de l'analyseur, #247) et, avec le détail, dans `injecteur.jsonl`, puis un résumé (`injecteur.json`).
+- `lancer.py` déroule un essai sur le déploiement k3s et enchaîne les 5 paires dans l'ordre tiré.
+
+```bash
+# 1. Une fois par vidéo : corpus de 10 blocs (5 min), déposé sur edge-a dans /var/lib/vidp/charge/corpus/.
+#    edge-a a d'abord tourné en mode EF sur C1 ; C6 peut venir de edge-b (répétition à deux Edge, T4).
+uv run python -m experiments.charge --config k3s.json enregistrer --flux C1
+uv run python -m experiments.charge --config k3s.json enregistrer --flux C6 --source edge-b
+# 2. Un essai…
+uv run python -m experiments.charge --config k3s.json lancer --configuration 2F --paire 1
+# … ou les 10, dans l'ordre du protocole, en reprenant les essais déjà faits.
+uv run python -m experiments.charge --config k3s.json campagne
+```
+
+`k3s.json` est le fichier de la campagne (`experiments/essai/k3s.exemple.json`), avec `edge-b` dans `hotes` seulement pour enregistrer C6 depuis edge-b.
+
+**Déroulé d'un essai.** Remise à zéro du Cloud (procédure de la campagne, mode EF) → déploiements des Edge à 0 → pod `charge-injecteur` sur `edge-a` (image, nœud, nom du Cloud, certificat et protections du conteneur de l'Edge, repris de son déploiement) → attente de la fin du pod (chauffe 5 min, charge 20 min, envois en vol 5 min) → export → `TERMINE`.
+
+**Dossier** `experiments/runs/<AAAAMMJJ>T<hhmmss>Z_charge-<1F|2F>_p<paire>/` : `plan.json`, `version.json`, `injecteur.csv` (une ligne par appel : `cle, flux, variante, prevu, debut, fin, statut`, le format lu par l'analyseur de #247), `injecteur/` (journal détaillé, résumé, journal du pod), `corpus/<flux>.json` (manifeste et empreintes du contenu rejoué), `cloud/` (tables), `configuration/`, `machines.json`, `metriques/`, `journaux/`, `energie_cpu.json`, `phases.json` (chauffe, charge, vol), `INVALIDE` s'il y a lieu, `TERMINE` en dernier.
+
+**Calendrier de l'injecteur.** `video.json` à t0, segment n à t0 + 6 (n + 1) s, bloc k à t0 + 30 (k + 1) s ; à un même instant : vidéo, sous-titres, 360p, Opus, 480p. Chaque envoi part à son heure dans un fil (16 par défaut) sans attendre les autres. La numérotation continue d'une boucle du corpus à l'autre. Un envoi non confirmé est réessayé comme par l'Edge (délai qui double), jusqu'à la fin des envois en vol ; une connexion fermée par le serveur pendant l'attente est refaite aussitôt, une fois (`reconnexion` dans le journal).
+
+**Invalide** si un envoi part plus de 1 s après son heure (règle du protocole), si le pod échoue, si le résumé manque, si l'incertitude d'horloge dépasse 0,1 s pendant la charge, ou si l'observation n'est pas exportée. La campagne relance un essai invalide après sa paire, et s'arrête s'il est invalide deux fois.
+
+**À la main, contre le Compose de dev** (vérification seulement, jamais une mesure) : `uv run python -m experiments.charge.injecteur --cloud-url http://localhost:8000 --node edge-a --prefixe essai --flux C1=<corpus> --sortie /tmp/charge --duree 60 --vol 10`.

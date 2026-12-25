@@ -23,6 +23,8 @@ on:
       - observability/grafana/**
       - .github/workflows/vm.yml
       - deploy/images/verifier_image.sh
+      - deploy/redeployer.py
+      - deploy/preparer_controle.sh
   push:
     branches: [main]
     paths:
@@ -30,6 +32,8 @@ on:
       - deploy/ansible/**
       - .github/workflows/vm.yml
       - deploy/images/verifier_image.sh
+      - deploy/redeployer.py
+      - deploy/preparer_controle.sh
 
 permissions:
   contents: read
@@ -89,6 +93,7 @@ jobs:
               edge-a:node edge-a:chrony edge-a:cadvisor edge-a:edge edge-a:ebpf
           - nom: Deux Edge (répétitions de la démo)
             tfvars: codespace-deux-edge.tfvars
+            readme: true   # déployé par la commande du README (redeployer.py --inventaire, S5-5)
             edges: edge-a edge-b
             epingler: false
             internet: true
@@ -115,11 +120,10 @@ jobs:
       EDGES: ${{ matrix.edges }}
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.13"   # ansible 15
-      - name: Outils du poste de contrôle (Ansible)
-        run: pip install -r deploy/ansible/requirements.txt
+      - name: Outils du poste de contrôle (deploy/preparer_controle.sh, comme dans le README)
+        run: |
+          deploy/preparer_controle.sh
+          echo "$HOME/.vidp-outils/bin" >> "$GITHUB_PATH"
       - name: Préparer l'hôte (KVM, libvirt, Terraform, cosign, image Ubuntu)
         run: deploy/terraform/preparer_hote.sh /mnt/vidp-pool "$RUNNER_TEMP/ubuntu.img"
       - name: Épinglage selon lscpu
@@ -189,7 +193,7 @@ jobs:
           umask 077
           { echo "k3s_jeton: $(openssl rand -hex 24)"; echo "postgres_mot_de_passe: $(openssl rand -hex 24)"; echo "grafana_mot_de_passe: $(openssl rand -hex 24)"; } > "$RUNNER_TEMP/secrets.yml"
       - name: Déployer (site.yml)
-        if: ${{ !matrix.redeployer }}
+        if: ${{ !matrix.redeployer && !matrix.readme }}
         working-directory: deploy/ansible
         run: ansible-playbook -i "$INVENTAIRE" site.yml -e "@$RUNNER_TEMP/secrets.yml"
       - name: Redéploiement chronométré (deploy/redeployer.py, c3)
@@ -201,13 +205,41 @@ jobs:
           python3 deploy/redeployer.py --tfvars ${{ matrix.tfvars }} --secrets "$RUNNER_TEMP/secrets.yml" \
             --image-ubuntu "$RUNNER_TEMP/ubuntu.img" --cle-ssh "$ANSIBLE_PRIVATE_KEY_FILE" \
             --dossier-pool /mnt/vidp-pool --sortie "$RUNNER_TEMP/runs" $extra
+      - name: Déployer par la commande du README (machines fournies, S5-5)
+        if: ${{ matrix.readme }}
+        run: |
+          python3 deploy/redeployer.py --inventaire deploy/ansible/inventaires/terraform.yml \
+            --secrets "$RUNNER_TEMP/secrets.yml" --sortie "$RUNNER_TEMP/runs"
       - name: Dossier du redéploiement (sans les secrets)
-        if: ${{ always() && matrix.redeployer }}
+        if: ${{ always() && (matrix.redeployer || matrix.readme) }}
         uses: actions/upload-artifact@v4
         with:
-          name: redeploiement
+          name: ${{ matrix.readme && 'redeploiement-readme' || 'redeploiement' }}
           path: ${{ runner.temp }}/runs
           if-no-files-found: ignore
+      - name: Droits réels de chaque conteneur, sur chaque nœud k3s (D9, S5-2)
+        working-directory: deploy/ansible
+        run: |
+          set -o pipefail
+          echo "### Droits réels des conteneurs (${{ matrix.nom }})" >> "$GITHUB_STEP_SUMMARY"
+          ansible cloud,edge -i "$INVENTAIRE" -b -m ansible.builtin.copy -a "src=verifier_droits.py dest=/usr/local/sbin/vidp-verifier-droits mode=0755" >/dev/null
+          # Sortie brute (ad hoc : affichage « minimal ») ; rend une erreur si un nœud n'est pas conforme.
+          {
+            ansible edge -i "$INVENTAIRE" -b -m ansible.builtin.shell -a "vidp-verifier-droits --requis edge,camera,ebpf,fluent-bit"
+            ansible cloud -i "$INVENTAIRE" -b -m ansible.builtin.shell -a "vidp-verifier-droits --requis cloud,cloud-worker,postgres,nginx,fluent-bit"
+          } | tee droits.txt
+          grep -E '^(\||[a-z].* rc=)' droits.txt >> "$GITHUB_STEP_SUMMARY" || true
+      - name: SSH par clé seulement, vu depuis l'extérieur (D9, S5-2)
+        working-directory: deploy/ansible
+        run: |
+          # Sans clé, chaque VM ne doit proposer que la clé publique.
+          for adresse in $(ansible-inventory -i "$INVENTAIRE" --list | python3 -c "import json,sys; d=json.load(sys.stdin); print(' '.join(sorted({v['ansible_host'] for v in d['_meta']['hostvars'].values()})))"); do
+            sortie=$(ssh -o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o PubkeyAuthentication=no \
+              -o PreferredAuthentications=password,keyboard-interactive "ubuntu@$adresse" true 2>&1) && { echo "$adresse accepte une connexion sans clé"; exit 1; }
+            echo "$adresse : $sortie" | tail -n 1
+            echo "$sortie" | grep -q 'Permission denied (publickey)' || { echo "$adresse : refus inattendu"; exit 1; }
+          done
+          ansible all -i "$INVENTAIRE" -b -m ansible.builtin.shell -a "sshd -T | grep -Ei '^(passwordauthentication|kbdinteractiveauthentication|permitrootlogin) '"
       - name: Agent k3s sur une autre VM que le serveur
         working-directory: deploy/ansible
         run: |

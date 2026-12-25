@@ -441,8 +441,8 @@ spec:
         - {name: tmp-camera, emptyDir: {}}
 ---
 # Exporteur eBPF de {{ edge }} (S4-2 b, D8) : octets par destination, retransmissions TCP,
-# aller-retour. Privilégié et seul de son espace (D9 : eBPF isolé), sur le réseau de l'hôte pour
-# voir la carte de la machine ; l'agent Prometheus du nœud le lit sur 127.0.0.1 (pare-feu fermé).
+# aller-retour. Seul de son pod (D9 : eBPF isolé), sur le réseau de l'hôte pour voir la carte de
+# la machine ; l'agent Prometheus du nœud le lit sur 127.0.0.1 (pare-feu fermé).
 apiVersion: apps/v1
 kind: Deployment
 metadata: {name: {{ (edge ~ '-ebpf') | to_json }}, namespace: {{ services_espace }}}
@@ -465,7 +465,19 @@ spec:
       containers:
         - name: ebpf
           image: {{ images_vidp['exporteur-ebpf'] }}
-          securityContext: {privileged: true}
+          # D9, S5-2 : seulement les droits nécessaires, pas de mode privilégié. bpftrace tourne
+          # sous root (il le vérifie) avec deux capacités : BPF (charger les programmes et créer
+          # leurs tables) et PERFMON (s'attacher aux tracepoints, lire la mémoire du noyau).
+          # Essai sur le noyau : sans l'une des deux, bpftrace échoue. RuntimeDefault laisse
+          # passer bpf() et perf_event_open() aux conteneurs qui ont ces capacités.
+          securityContext:
+            runAsUser: 0
+            runAsGroup: 0
+            privileged: false
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL], add: [BPF, PERFMON]}
+            seccompProfile: {type: RuntimeDefault}
           env:
             - {name: EBPF_INTERFACES, value: {{ hostvars[edge].ebpf_interfaces | default(hostvars[edge].interface_privee) | to_json }}}
             - {name: EBPF_PORT, value: {{ metriques_port_ebpf | string | to_json }}}
@@ -475,7 +487,9 @@ spec:
           volumeMounts:
             - {name: tracing, mountPath: /sys/kernel/tracing, readOnly: true}
             - {name: btf, mountPath: /sys/kernel/btf, readOnly: true}
+            - {name: tmp, mountPath: /tmp}
       volumes:
+        - {name: tmp, emptyDir: {}}
         - {name: tracing, hostPath: {path: /sys/kernel/tracing, type: Directory}}
         - {name: btf, hostPath: {path: /sys/kernel/btf, type: Directory}}
 {% endfor %}

@@ -161,5 +161,6 @@ python3 deploy/redeployer.py --tfvars codespace.tfvars --secrets ~/secrets.yml \
 - Options :
   - `--sans-internet` : VM sur un réseau isolé, sans NAT ni DNS (D12) ;
   - `--sans-detruire` : garder les VM existantes.
+  - `--inventaire <fichier>` à la place de `--tfvars` : machines fournies, déjà installées ; la première étape devient `machines` (SSH et sudo). C'est le parcours du README racine, section « Redéploiement ».
 - **Le cache d'abord** : `deploy/ansible/.cache` doit déjà être rempli par un premier `site.yml`. Sinon, le temps compte aussi les téléchargements depuis Internet.
 - En CI, la variante « Trois VM » du workflow VM passe par ce script. Son dossier est l'artefact `redeploiement`. Ses durées ne sont pas des mesures du projet : la machine de GitHub n'est pas celle de la démo.

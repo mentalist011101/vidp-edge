@@ -147,3 +147,14 @@ def test_verification_des_images_en_cache() -> None:
     workflow = (RACINE / ".github" / "workflows" / "vm.yml").read_text()
     assert "Second passage, poste de contrôle sans Internet" in workflow
     assert "ip netns exec controle" in workflow
+def test_durcissement_s5_2() -> None:
+    """D9 : aucun conteneur privilégié ; eBPF avec BPF et PERFMON seulement ; SSH par clé."""
+    gabarit = (ANSIBLE / "roles" / "services" / "templates" / "vidp.yaml.j2").read_text()
+    assert "privileged: true" not in gabarit
+    assert gabarit.count("capabilities: {drop: [ALL], add: [BPF, PERFMON]}") == 1
+    assert "add:" not in gabarit.replace("add: [BPF, PERFMON]", "")
+    commun = (ANSIBLE / "roles" / "commun" / "tasks" / "main.yml").read_text()
+    for ligne in ("PasswordAuthentication no", "KbdInteractiveAuthentication no",
+                  "PermitRootLogin prohibit-password"):
+        assert ligne in commun
+    assert "/etc/ssh/sshd_config.d/00-vidp.conf" in commun and "sshd -t -f %s" in commun
