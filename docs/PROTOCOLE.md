@@ -251,7 +251,7 @@ Aucune vidéo n'est versionnée. Les résultats calculés vont dans un dossier `
 
 **Seuils des paliers (D4)** : le temps passé dans chaque palier est rapporté en priorité 2 (1 et 2 Mbit/s). Aucune règle de changement n'est prévue dans S6 ; une règle sera écrite avant toute modification.
 
-**Autres choix tranchés par la mesure** : avance de la bascule 360p/480p (D11), chiffrement du disque de l'Edge (D9), coût du mTLS, confirmation de k3s sur VM (D6), tailles de modèle et WER (S6-4). Chacun reçoit sa règle, avec la liste de contrôle ci-dessus, **dans sa propre PR, avant sa campagne**. Le chiffrement attendait la décision sur l'emplacement de la clé (D10) : clé dans le TPM proposée le 2026-12-24, règle dans la section « Banc du chiffrement du disque de l'Edge » (#59).
+**Autres choix tranchés par la mesure** : avance de la bascule 360p/480p (D11), chiffrement du disque de l'Edge (D9), coût du mTLS, confirmation de k3s sur VM (D6), tailles de modèle et WER (S6-4). Chacun reçoit sa règle, avec la liste de contrôle ci-dessus, **dans sa propre PR, avant sa campagne**. Le chiffrement attendait la décision sur l'emplacement de la clé (D10) : clé dans le TPM, validée par Luciano le 2026-12-25, règle dans la section « Banc du chiffrement du disque de l'Edge » (#59).
 
 ### 12. À valider ou à préparer avant la première campagne
 
@@ -350,7 +350,7 @@ Une **session** est un Codespace de 4 cœurs ouvert par un membre du groupe pour
 
 ## Banc du chiffrement du disque de l'Edge (D9, #59, écrit le 2026-12-24, avant toute mesure)
 
-**Pourquoi.** D9 chiffre les seuls volumes sensibles de l'Edge (originaux, buffer) si le coût est acceptable, et la clé est scellée dans le TPM de la machine (journal, D9, proposé le 2026-12-24). Le banc dit si le chiffrement dégrade le service de l'Edge, en régime nominal et quand le buffer se vide après une coupure. Où que soit la clé, le coût de LUKS est le même : le banc ne dépend donc pas de la présence d'un vTPM.
+**Pourquoi.** D9 chiffre les seuls volumes sensibles de l'Edge (originaux, buffer) si le coût est acceptable, et la clé est scellée dans le TPM de la machine (journal, D9, validé par Luciano le 2026-12-25). Le banc dit si le chiffrement dégrade le service de l'Edge, en régime nominal et quand le buffer se vide après une coupure. Où que soit la clé, le coût de LUKS est le même : le banc ne dépend donc pas de la présence d'un vTPM.
 
 **Machines.** Celles de la campagne (point 1 des essais de S6), dans une session Codespace, avec le commit et l'épinglage de la campagne. La VM `edge-a` reçoit **deux disques virtuels identiques**, de même taille et de même format, sur le même disque de l'hôte : l'un en clair, l'autre en LUKS2 (`aes-xts-plain64`, clé de 512 bits, réglages par défaut de `cryptsetup`). Chaque essai place les volumes de l'Edge sur l'un ou l'autre. On évite ainsi un redéploiement entre deux essais, et les deux configurations ne diffèrent que par le chiffrement.
 
