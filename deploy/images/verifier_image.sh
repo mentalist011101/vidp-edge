@@ -13,6 +13,11 @@
 #                     enregistrés avec la signature
 #   --sbom            exige aussi l'attestation SBOM (CycloneDX) signée
 #   --registre-http   registre en HTTP (registre local des tests seulement)
+#   --cache DOSSIER   résultat des vérifications réussies (#254) : une image déjà vérifiée,
+#                     pour la même identité, le même émetteur et les mêmes exigences, est
+#                     acceptée sans réseau. L'empreinte désigne un contenu qui ne change pas :
+#                     une vérification réussie le reste. Sans Internet, une image jamais
+#                     vérifiée est refusée.
 #
 # Variables d'environnement :
 #   VIDP_COSIGN_IDENTITE  identité attendue du signataire (défaut : le workflow Images sur main)
@@ -28,7 +33,7 @@ EMETTEUR="${VIDP_COSIGN_EMETTEUR:-https://token.actions.githubusercontent.com}"
 COSIGN="${COSIGN:-cosign}"
 
 usage() {
-  sed -n '2,25p' "$0" | sed 's/^# \{0,1\}//' >&2
+  sed -n '2,28p' "$0" | sed 's/^# \{0,1\}//' >&2
   exit 2
 }
 
@@ -40,6 +45,7 @@ refuser() {
 local_dir=""
 racine=""
 sbom=0
+cache=""
 options_registre=()
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -47,6 +53,7 @@ while [ $# -gt 0 ]; do
     --racine) racine="${2:?--racine demande un fichier}"; shift 2 ;;
     --sbom) sbom=1; shift ;;
     --registre-http) options_registre=(--allow-http-registry --allow-insecure-registry); shift ;;
+    --cache) cache="${2:?--cache demande un dossier}"; shift 2 ;;
     -h|--help) usage ;;
     -*) echo "option inconnue : $1" >&2; usage ;;
     *) break ;;
@@ -73,6 +80,19 @@ else
   options+=("${options_registre[@]}")
 fi
 
+# Ce qui a été vérifié : une ligne par champ, comparée telle quelle.
+enregistrement=""
+if [ -n "$cache" ] && [ -z "$local_dir" ]; then
+  fiche="$cache/${cible##*@sha256:}.verifiee"
+  attendu=$(printf 'reference=%s\nidentite=%s\nemetteur=%s\nsbom=%s\n' "$cible" "$IDENTITE" "$EMETTEUR" "$sbom")
+  if [ -f "$fiche" ] && [ "$(grep -v '^verifiee_le=' "$fiche")" = "$attendu" ]; then
+    echo "déjà vérifiée le $(sed -n 's/^verifiee_le=//p' "$fiche") (cache) : $cible" >&2
+    echo "$cible"
+    exit 0
+  fi
+  enregistrement="$attendu"
+fi
+
 if ! journal=$("$COSIGN" verify "${options[@]}" "$cible" 2>&1 >/dev/null); then
   echo "$journal" >&2
   refuser "$cible : pas de signature valide de $IDENTITE"
@@ -82,5 +102,12 @@ if [ "$sbom" -eq 1 ]; then
     echo "$journal" >&2
     refuser "$cible : pas d'attestation SBOM signée par $IDENTITE"
   fi
+fi
+if [ -n "$enregistrement" ]; then
+  # Écriture dans un fichier temporaire puis renommage : jamais de fiche à moitié écrite.
+  mkdir -p "$cache"
+  temporaire=$(mktemp "$cache/.fiche.XXXXXX")
+  { echo "$enregistrement"; echo "verifiee_le=$(date -u +%Y-%m-%dT%H:%M:%SZ)"; } > "$temporaire"
+  mv "$temporaire" "$fiche"
 fi
 echo "$cible"

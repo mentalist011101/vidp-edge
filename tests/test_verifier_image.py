@@ -120,3 +120,49 @@ def test_appel_incorrect(faux_cosign: Path, args: list[str]) -> None:
     r, appels = lancer(faux_cosign, *args)
     assert r.returncode == 2
     assert appels == []
+
+
+def test_cache_evite_le_reseau_apres_une_verification_reussie(faux_cosign: Path,
+                                                              tmp_path: Path) -> None:
+    """#254 : premier passage en ligne, fiche écrite ; le second n'appelle plus cosign."""
+    cache = tmp_path / "signatures"
+    r, appels = lancer(faux_cosign, "--cache", str(cache), IMAGE)
+    assert r.returncode == 0, r.stderr
+    assert len(appels) == 1
+    fiche = cache / f"{'ab' * 32}.verifiee"
+    assert f"reference={IMAGE}" in fiche.read_text()
+    assert not list(cache.glob(".fiche.*"))   # écriture par renommage
+    r, appels = lancer(faux_cosign, "--cache", str(cache), IMAGE, echec="verify")
+    assert r.returncode == 0, r.stderr   # cosign aurait échoué (pas de réseau) : non appelé
+    assert appels == [] and r.stdout.strip() == IMAGE and "(cache)" in r.stderr
+
+
+def test_cache_reverifie_si_l_exigence_change(faux_cosign: Path, tmp_path: Path) -> None:
+    """Autre identité, ou SBOM exigée en plus : la fiche ne suffit pas, cosign est rappelé."""
+    cache = tmp_path / "signatures"
+    assert lancer(faux_cosign, "--cache", str(cache), IMAGE)[0].returncode == 0
+    autre = "https://github.com/mentalist011101/vidp-edge/.github/workflows/images.yml@refs/heads/x"
+    r, appels = lancer(faux_cosign, "--cache", str(cache), IMAGE, VIDP_COSIGN_IDENTITE=autre)
+    assert r.returncode == 0 and len(appels) == 1
+    r, appels = lancer(faux_cosign, "--cache", str(cache), "--sbom", IMAGE)
+    assert r.returncode == 0 and len(appels) == 2
+
+
+def test_cache_jamais_rempli_par_un_echec(faux_cosign: Path, tmp_path: Path) -> None:
+    cache = tmp_path / "signatures"
+    r, _ = lancer(faux_cosign, "--cache", str(cache), IMAGE, echec="verify")
+    assert r.returncode == 1 and "REFUSÉE" in r.stderr
+    assert not cache.exists() or not list(cache.iterdir())
+    r, appels = lancer(faux_cosign, "--cache", str(cache), IMAGE, echec="verify")
+    assert r.returncode == 1 and len(appels) == 1   # toujours revérifiée
+
+
+def test_cache_fiche_modifiee_ignoree(faux_cosign: Path, tmp_path: Path) -> None:
+    """Une fiche qui nomme une autre image (même empreinte, autre dépôt) ne vaut pas."""
+    cache = tmp_path / "signatures"
+    cache.mkdir()
+    (cache / f"{'ab' * 32}.verifiee").write_text(
+        f"reference=ghcr.io/autre/depot@{EMPREINTE}\nidentite={IDENTITE_MAIN}\n"
+        "emetteur=https://token.actions.githubusercontent.com\nsbom=0\nverifiee_le=x\n")
+    r, appels = lancer(faux_cosign, "--cache", str(cache), IMAGE)
+    assert r.returncode == 0 and len(appels) == 1
