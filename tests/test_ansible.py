@@ -140,6 +140,13 @@ def test_deploiement_sans_internet() -> None:
     assert une.index("images import") < une.index("images tag --force") < une.index("state: absent")
 
 
+def test_verification_des_images_en_cache() -> None:
+    """#254 : le rôle images passe par le cache des vérifications ; preuve sans Internet en CI."""
+    images = (ANSIBLE / "roles" / "images" / "tasks" / "main.yml").read_text()
+    assert "--cache" in images and '"{{ cache_controle }}/signatures"' in images
+    workflow = (RACINE / ".github" / "workflows" / "vm.yml").read_text()
+    assert "Second passage, poste de contrôle sans Internet" in workflow
+    assert "ip netns exec controle" in workflow
 def test_durcissement_s5_2() -> None:
     """D9 : aucun conteneur privilégié ; eBPF avec BPF et PERFMON seulement ; SSH par clé."""
     gabarit = (ANSIBLE / "roles" / "services" / "templates" / "vidp.yaml.j2").read_text()

@@ -220,9 +220,9 @@ Sans vidéo dans `camera/videos/`, chaque caméra simulée diffuse une mire. Pou
 
 ### Sans Internet (démo, D12)
 
-Les machines du système n'ont pas besoin d'Internet. Les paquets, k3s et les images passent par le poste de contrôle, qui les garde dans `deploy/ansible/.cache/`. Il suffit d'un premier déploiement avec Internet pour remplir ce cache ; ensuite, ces fichiers ne sont plus retéléchargés.
+Les machines du système n'ont pas besoin d'Internet. Les paquets, k3s et les images passent par le poste de contrôle, qui les garde dans `deploy/ansible/.cache/`, avec le résultat des vérifications de signature (cosign). Il suffit d'un premier déploiement avec Internet pour remplir ce cache ; ensuite, ni les machines ni le poste de contrôle n'ont besoin d'Internet. Il faut donc garder ce dossier.
 
-**Limite actuelle :** le poste de contrôle a toujours besoin d'Internet pendant l'étape 5, car la vérification des signatures (cosign) interroge GHCR et le journal public de Sigstore à chaque passage. Détails dans [`deploy/ansible/README.md`](deploy/ansible/README.md), section « Sans Internet ».
+Détails dans [`deploy/ansible/README.md`](deploy/ansible/README.md), section « Sans Internet ».
 
 ### En cas d'échec
 
