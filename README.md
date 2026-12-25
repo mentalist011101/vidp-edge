@@ -17,7 +17,7 @@ Des vidéos arrivent en flux continu sur deux nœuds Edge aux ressources limité
 |---|---|
 | Conception (11 débats d'architecture) | Terminée — voir [`docs/JOURNAL.md`](docs/JOURNAL.md) |
 | Levée des risques (sprint 0) | En cours |
-| Implémentation, mesures, rapport | À venir — voir [`docs/SPRINTS.md`](docs/SPRINTS.md) |
+| Implémentation, mesures, rapport | Mesures à venir ; squelette du rapport dans [`docs/rapport/RAPPORT.md`](docs/rapport/RAPPORT.md) — voir [`docs/SPRINTS.md`](docs/SPRINTS.md) |
 
 ## Énoncé
 
@@ -34,6 +34,7 @@ Des vidéos arrivent en flux continu sur deux nœuds Edge aux ressources limité
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Vue d'ensemble de l'architecture retenue |
 | [`docs/PROTOCOLE.md`](docs/PROTOCOLE.md) | Protocole expérimental : comment on mesure et on prouve |
 | [`docs/SPRINTS.md`](docs/SPRINTS.md) | Plan de travail par sprint, avec les responsables |
+| [`docs/rapport/RAPPORT.md`](docs/rapport/RAPPORT.md) | Rapport technique (squelette ; résultats après les mesures) |
 | [`CONTRIBUTING.md`](CONTRIBUTING.md) | Méthode de travail : branches, PR, relecture, commits |
 | [`CLAUDE.md`](CLAUDE.md) | Instructions pour l'assistant de code (contexte, règles, conventions) |
 
