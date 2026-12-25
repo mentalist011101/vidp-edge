@@ -206,6 +206,29 @@ jobs:
           name: redeploiement
           path: ${{ runner.temp }}/runs
           if-no-files-found: ignore
+      - name: Droits réels de chaque conteneur, sur chaque nœud k3s (D9, S5-2)
+        working-directory: deploy/ansible
+        run: |
+          set -o pipefail
+          echo "### Droits réels des conteneurs (${{ matrix.nom }})" >> "$GITHUB_STEP_SUMMARY"
+          ansible cloud,edge -i "$INVENTAIRE" -b -m ansible.builtin.copy -a "src=verifier_droits.py dest=/usr/local/sbin/vidp-verifier-droits mode=0755" >/dev/null
+          # Sortie brute (ad hoc : affichage « minimal ») ; rend une erreur si un nœud n'est pas conforme.
+          {
+            ansible edge -i "$INVENTAIRE" -b -m ansible.builtin.shell -a "vidp-verifier-droits --requis edge,camera,ebpf,fluent-bit"
+            ansible cloud -i "$INVENTAIRE" -b -m ansible.builtin.shell -a "vidp-verifier-droits --requis cloud,cloud-worker,postgres,nginx,fluent-bit"
+          } | tee droits.txt
+          grep -E '^(\||[a-z].* rc=)' droits.txt >> "$GITHUB_STEP_SUMMARY" || true
+      - name: SSH par clé seulement, vu depuis l'extérieur (D9, S5-2)
+        working-directory: deploy/ansible
+        run: |
+          # Sans clé, chaque VM ne doit proposer que la clé publique.
+          for adresse in $(ansible-inventory -i "$INVENTAIRE" --list | python3 -c "import json,sys; d=json.load(sys.stdin); print(' '.join(sorted({v['ansible_host'] for v in d['_meta']['hostvars'].values()})))"); do
+            sortie=$(ssh -o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o PubkeyAuthentication=no \
+              -o PreferredAuthentications=password,keyboard-interactive "ubuntu@$adresse" true 2>&1) && { echo "$adresse accepte une connexion sans clé"; exit 1; }
+            echo "$adresse : $sortie" | tail -n 1
+            echo "$sortie" | grep -q 'Permission denied (publickey)' || { echo "$adresse : refus inattendu"; exit 1; }
+          done
+          ansible all -i "$INVENTAIRE" -b -m ansible.builtin.shell -a "sshd -T | grep -Ei '^(passwordauthentication|kbdinteractiveauthentication|permitrootlogin) '"
       - name: Agent k3s sur une autre VM que le serveur
         working-directory: deploy/ansible
         run: |
