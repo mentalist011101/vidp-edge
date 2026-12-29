@@ -72,9 +72,10 @@ jobs:
               cloud:node cloud:chrony cloud:cadvisor cloud:cloud cloud:cloud-worker
           - nom: Codespace (Cloud en 4 Go, épinglage)
             tfvars: codespace.tfvars
-            # Pic des disques des VM, de l'image Ubuntu et du cache du poste (#256) : un Codespace de
-            # 32 Go n'en laisse qu'environ 20 (T6, 2026-12-29), le reste pour le conteneur et les outils.
-            budget_disque_go: 16
+            # Pic des disques des VM, de l'image Ubuntu et du cache du poste (#256) : 17,7 Go mesurés
+            # le 2026-12-29 (archives effacées du poste). Un Codespace de 32 Go en laisse environ 20
+            # (T6) : ce budget garde la régression en vue, sans marge pour les dossiers d'essais.
+            budget_disque_go: 18
             edges: edge-a
             epingler: true
             internet: true

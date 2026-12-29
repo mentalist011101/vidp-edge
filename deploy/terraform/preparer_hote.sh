@@ -53,9 +53,10 @@ sudo mkdir -p "$pool"
 
 # Espace disque (#256) : le déploiement occupe au plus PIC_DISQUE_GO sur le disque des VM (disques
 # des VM, image Ubuntu, cache du poste quand il est sur le même disque), pic mesuré par la variante
-# « Codespace » du workflow VM. Échec ici plutôt qu'en pleine copie, quand libvirt met les VM en
+# « Codespace » du workflow VM (17,7 Go le 2026-12-29, archives effacées du poste). Échec ici
+# plutôt qu'en pleine copie, quand libvirt met les VM en
 # pause faute de place (T6). Ce qui est déjà en place compte comme acquis.
-PIC_DISQUE_GO=${VIDP_PIC_DISQUE_GO:-16}
+PIC_DISQUE_GO=${VIDP_PIC_DISQUE_GO:-18}
 cache="$(cd "$(dirname "$0")/.." && pwd)/ansible/.cache"
 deja=0
 for chemin in "$pool" "$image" "$cache"; do
