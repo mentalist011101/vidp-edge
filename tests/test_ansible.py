@@ -154,6 +154,8 @@ def test_import_des_images_sans_archive_sur_le_noeud() -> None:
     commande = importer["ansible.builtin.shell"]["cmd"]
     assert "< {{ archive | quote }}" in commande
     assert "'' if locale else 'ssh '" in commande  # job « Ansible » : connexion locale
+    # En local, l'archive va au groupe de commandes, pas seulement à la dernière (« && »).
+    assert "('{ ' ~ distante ~ '; }') if locale" in commande
     distante = importer["vars"]["distante"]
     assert distante.index("images import --local --discard-unpacked-layers -") < distante.index(
         "images tag --force")

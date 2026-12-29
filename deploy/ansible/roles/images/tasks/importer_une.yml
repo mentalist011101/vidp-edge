@@ -49,12 +49,13 @@
       {{ liste }}
 
 # Nœud en connexion locale (poste de contrôle et nœud confondus, job « Ansible » de la CI) :
-# même commande, sans ssh. L'entrée standard ne sert qu'à l'import ; le nom vient ensuite.
+# même commande, sans ssh, entre accolades pour que l'archive aille bien à l'import (sans elles,
+# « < archive » ne s'appliquerait qu'à la dernière commande). Le nom vient ensuite.
 - name: Importer par SSH sur chaque nœud qui ne l'a pas, {{ image.key | regex_replace('@.*$', '') }}
   ansible.builtin.shell:
     cmd: >-
       {{ '' if locale else 'ssh ' ~ (options | join(' ')) ~ ' ' ~ ((utilisateur ~ '@' ~ adresse) | quote) }}
-      {{ (distante if locale else (distante | quote)) }}
+      {{ ('{ ' ~ distante ~ '; }') if locale else (distante | quote) }}
       < {{ archive | quote }}
     executable: /bin/bash
   loop: "{{ ansible_play_hosts }}"
