@@ -1,39 +1,85 @@
-# Une image sur un nœud k3s : archive du poste de contrôle lue par containerd sur l'entrée
-# standard d'une connexion SSH, puis nom du manifeste (appelé par importer.yml, variable image).
+# Une image (variable image : {key: référence, value: {fichier, manifeste}}), appelé une fois par
+# importer.yml pour tous les nœuds : archive produite sur le poste de contrôle, lue par containerd
+# de chaque nœud qui ne l'a pas sur l'entrée standard d'une connexion SSH, nom du manifeste, puis
+# archive effacée du poste si images_archives vaut « effacer ».
 #
 # Pas de copie de l'archive dans la VM (#256) : elle faisait grossir le qcow2 de sa taille à
 # chaque import, sans retour (1,9 Go pour cloud-worker), et a saturé le disque du Codespace en
 # T6. Ansible n'a pas de module qui lit un fichier local sur l'entrée standard d'une commande
-# distante : la commande ssh reprend l'adresse, l'utilisateur, la clé et le contrôle des clés
-# d'hôte de l'inventaire.
+# distante : la commande ssh reprend l'adresse, l'utilisateur, le port, la clé et le contrôle des
+# clés d'hôte de l'inventaire.
 #
 # --discard-unpacked-layers (avec --local, que ctr exige pour cette option) : les couches
 # compressées quittent le magasin de containerd une fois décompressées, au lieu d'y rester en
 # double (8,1 Go pour le disque du Cloud en CI, 2026-12-29). Le conteneur tourne sur les couches
 # décompressées ; seule une nouvelle copie de l'image vers un registre en aurait besoin.
 ---
-- name: Importer par SSH, sans archive sur le nœud, {{ image | regex_replace('@.*$', '') }}
+# Archive OCI : couches gardées compressées. Une archive docker-archive les décompresse, et
+# l'image occupait alors trois fois sa taille décompressée sur le nœud (archive, contenu,
+# extraction) : disque de 12 Go plein avec cloud-worker, vu en CI le 2026-12-23.
+# Fichier nommé d'après l'empreinte : une image déjà copiée n'est pas recopiée. Chaque source
+# (registre d'origine, puis miroir de images_miroirs) est désignée par la même empreinte ; une
+# copie partielle est effacée avant la source suivante.
+- name: Copier l'image dans un fichier (skopeo, linux/amd64), {{ image.key | regex_replace('@.*$', '') }}
   ansible.builtin.shell:
-    # Nœud en connexion locale (poste de contrôle et nœud confondus, job « Ansible » de la CI) :
-    # même import, sans ssh.
+    cmd: |
+      set -u
+      for source in {{ sources | map('quote') | join(' ') }}; do
+        if skopeo --override-os=linux --override-arch=amd64 copy --quiet --retry-times 2 \
+            "docker://$source" {{ ('oci-archive:' ~ archive ~ ':' ~ image.value.fichier) | quote }}; then
+          exit 0
+        fi
+        rm -f {{ archive | quote }}
+        echo "échec depuis $source" >&2
+      done
+      exit 1
+    executable: /bin/bash
+    creates: "{{ archive }}"
+  delegate_to: localhost
+  run_once: true
+  vars:
+    ansible_become: false
+    archive: "{{ cache_controle }}/images/{{ image.key | regex_replace('^.*@sha256:', '') }}.tar"
+    origine: "{{ image.value.manifeste }}"
+    sources: >-
+      {%- set liste = [origine] -%}
+      {%- for m in images_miroirs | dict2items if origine.startswith(m.key) -%}
+      {%- set _ = liste.append(m.value ~ origine[m.key | length:]) -%}
+      {%- endfor -%}
+      {{ liste }}
+
+# Nœud en connexion locale (poste de contrôle et nœud confondus, job « Ansible » de la CI) :
+# même commande, sans ssh. L'entrée standard ne sert qu'à l'import ; le nom vient ensuite.
+- name: Importer par SSH sur chaque nœud qui ne l'a pas, {{ image.key | regex_replace('@.*$', '') }}
+  ansible.builtin.shell:
     cmd: >-
       {{ '' if locale else 'ssh ' ~ (options | join(' ')) ~ ' ' ~ ((utilisateur ~ '@' ~ adresse) | quote) }}
-      {{ '' if utilisateur == 'root' else 'sudo -n ' }}k3s ctr -n k8s.io images import --local --discard-unpacked-layers -
+      {{ (distante if locale else (distante | quote)) }}
       < {{ archive | quote }}
     executable: /bin/bash
+  loop: "{{ ansible_play_hosts }}"
+  loop_control:
+    loop_var: hote
+  when: image.key in hostvars[hote].images_absentes
   delegate_to: localhost
+  run_once: true
   # Délai maximal : un hôte au disque plein met les VM en pause, et la commande attendrait sans
   # fin (T6). Les messages de maintien de connexion coupent aussi une VM qui ne répond plus.
   timeout: 1800
   changed_when: true
   vars:
     ansible_become: false
-    archive: "{{ cache_controle }}/images/{{ image | regex_replace('^.*@sha256:', '') }}.tar"
-    noeud: "{{ hostvars[inventory_hostname] }}"
+    archive: "{{ cache_controle }}/images/{{ image.key | regex_replace('^.*@sha256:', '') }}.tar"
+    noeud: "{{ hostvars[hote] }}"
     locale: "{{ (noeud.ansible_connection | default('ssh')) == 'local' }}"
-    adresse: "{{ noeud.ansible_host | default(inventory_hostname) }}"
+    adresse: "{{ noeud.ansible_host | default(hote) }}"
     utilisateur: "{{ lookup('ansible.builtin.env', 'USER') if locale
                      else noeud.ansible_user | default(lookup('ansible.builtin.env', 'USER')) }}"
+    sudo: "{{ '' if utilisateur == 'root' else 'sudo -n ' }}"
+    distante: >-
+      {{ sudo }}k3s ctr -n k8s.io images import --local --discard-unpacked-layers - &&
+      {{ sudo }}k3s ctr -n k8s.io images tag --force
+      {{ image.value.fichier | quote }} {{ image.value.manifeste | quote }}
     port_ssh: "{{ noeud.ansible_port | default(22) }}"
     cle: "{{ noeud.ansible_ssh_private_key_file | default(noeud.ansible_private_key_file)
              | default(lookup('ansible.builtin.env', 'ANSIBLE_PRIVATE_KEY_FILE')) }}"
@@ -46,8 +92,14 @@
          + (['-o StrictHostKeyChecking=no', '-o UserKnownHostsFile=/dev/null', '-o LogLevel=ERROR']
             if sans_controle_des_cles else []) }}
 
-- name: Donner le nom du manifeste à {{ image | regex_replace('@.*$', '') }}
-  ansible.builtin.command:
-    argv: [k3s, ctr, -n, k8s.io, images, tag, --force,
-           "{{ images_noms[image].fichier }}", "{{ images_noms[image].manifeste }}"]
-  changed_when: true
+# Codespace (#256) : le poste ne garde pas les archives, pour que son disque de 32 Go porte les
+# VM. Il ne peut plus redéployer sans Internet ; le poste de la démo garde son cache (D12).
+- name: Effacer l'archive du poste de contrôle, {{ image.key | regex_replace('@.*$', '') }}
+  ansible.builtin.file:
+    path: "{{ cache_controle }}/images/{{ image.key | regex_replace('^.*@sha256:', '') }}.tar"
+    state: absent
+  when: images_archives == 'effacer'
+  delegate_to: localhost
+  run_once: true
+  vars:
+    ansible_become: false

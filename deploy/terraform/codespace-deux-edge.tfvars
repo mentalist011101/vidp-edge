@@ -4,6 +4,8 @@
 # Edge seulement) ; la mémoire des VM n'est occupée qu'à l'usage. Repli si elle manque :
 # -var-file ce fichier puis réduire edge-b, déclaré dans le compte rendu de la répétition.
 dossier_pool = "/workspaces/vidp-pool"
+# Archives des images effacées du poste après leur import, comme codespace.tfvars (#256).
+archives_images = "effacer"
 machines = {
   edge-a      = { groupes = ["edge"], adresse = "10.77.0.11", vcpu = 2, memoire_mo = 4096, disque_go = 12 }
   edge-b      = { groupes = ["edge"], adresse = "10.77.0.12", vcpu = 2, memoire_mo = 4096, disque_go = 12 }

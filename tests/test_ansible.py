@@ -134,27 +134,35 @@ def test_deploiement_sans_internet() -> None:
             # Aucune tâche ne lit un dépôt (retirer un paquet n'en demande pas).
             assert "update_cache" not in texte, fichier
     importer = (ANSIBLE / "roles" / "images" / "tasks" / "importer.yml").read_text()
-    assert "skopeo" in importer and "images_absentes" in importer
-    # Archive produite seulement pour une image absente d'au moins un nœud (#256).
-    assert importer.index("images ls -q") < importer.index("skopeo --override-os")
+    assert "images_absentes" in importer and "fstrim" in importer
+    # Archive produite seulement pour une image absente d'au moins un nœud (#256), une à la
+    # fois, cloud-worker d'abord.
+    assert importer.index("images ls -q") < importer.index("include_tasks: importer_une.yml")
     assert "'images_a_copier') | flatten | unique" in importer
-    assert "fstrim" in importer
+    assert "selectattr('key', 'equalto', vidp['cloud-worker'])" in importer
 
 
 def test_import_des_images_sans_archive_sur_le_noeud() -> None:
-    """#256 (T6) : l'archive est lue par SSH ; elle n'est plus copiée dans la VM."""
+    """#256 (T6) : une image à la fois, lue par SSH ; l'archive n'est plus copiée dans la VM."""
     une = (ANSIBLE / "roles" / "images" / "tasks" / "importer_une.yml").read_text()
-    taches = yaml.safe_load(une)
-    importer, nommer = taches
-    assert importer["delegate_to"] == "localhost" and importer["timeout"] > 0
+    copier, importer, effacer = yaml.safe_load(une)
+    assert "skopeo --override-os=linux" in copier["ansible.builtin.shell"]["cmd"]
+    for tache in (copier, importer, effacer):
+        assert tache["run_once"] and tache["delegate_to"] == "localhost"
+    assert importer["timeout"] > 0 and importer["loop"] == "{{ ansible_play_hosts }}"
+    assert importer["when"] == "image.key in hostvars[hote].images_absentes"
     commande = importer["ansible.builtin.shell"]["cmd"]
-    assert "images import --local --discard-unpacked-layers -" in commande
     assert "< {{ archive | quote }}" in commande
     assert "'' if locale else 'ssh '" in commande  # job « Ansible » : connexion locale
+    distante = importer["vars"]["distante"]
+    assert distante.index("images import --local --discard-unpacked-layers -") < distante.index(
+        "images tag --force")
     assert "ansible.builtin.copy" not in une and "/var/lib/vidp/images" not in une
     assert "ServerAliveInterval" in importer["vars"]["options"]
-    assert nommer["ansible.builtin.command"]["argv"][:7] == [
-        "k3s", "ctr", "-n", "k8s.io", "images", "tag", "--force"]
+    # Archive effacée du poste seulement quand l'inventaire le demande (Codespace).
+    assert effacer["when"] == "images_archives == 'effacer'"
+    defauts = yaml.safe_load((ANSIBLE / "roles" / "images" / "defaults" / "main.yml").read_text())
+    assert defauts["images_archives"] == "garder"
 
 
 def test_verification_des_images_en_cache() -> None:

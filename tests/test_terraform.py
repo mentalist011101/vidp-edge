@@ -148,3 +148,13 @@ def test_budget_disque_du_codespace() -> None:
     assert f"PIC_DISQUE_GO=${{VIDP_PIC_DISQUE_GO:-{budget}}}" in hote
     flux = WORKFLOW.read_text()
     assert "suivre_disque.sh" in flux and "discard=.unmap." in flux
+
+
+def test_archives_effacees_dans_le_codespace_seulement() -> None:
+    """#256 : réglage passé à Ansible par l'inventaire ; gardées par défaut (D12)."""
+    assert "images_archives = var.archives_images" in (TF / "outputs.tf").read_text()
+    assert 'default     = "garder"' in (TF / "variables.tf").read_text()
+    for fichier in ("codespace.tfvars", "codespace-deux-edge.tfvars"):
+        assert 'archives_images = "effacer"' in (TF / fichier).read_text()
+    for fichier in ("ci.tfvars", "deux-machines.tfvars"):
+        assert "archives_images" not in (TF / fichier).read_text()

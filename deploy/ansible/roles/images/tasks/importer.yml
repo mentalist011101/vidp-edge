@@ -1,6 +1,6 @@
 # Images sans registre (S5-4 c2, D12 : pas d'Internet à la démo). Sur le poste de contrôle,
-# skopeo copie une fois chaque image (linux/amd64) dans un fichier ; le poste l'envoie par SSH à
-# containerd de chaque nœud k3s qui la fait tourner, puis chacune reçoit le nom
+# skopeo copie chaque image (linux/amd64) dans un fichier ; le poste l'envoie par SSH à
+# containerd de chaque nœud k3s qui la fait tourner (importer_une.yml), puis elle reçoit le nom
 # exact du manifeste (« dépôt@sha256:… ») : kubelet la trouve sur place et ne télécharge rien.
 # Les nôtres sont vérifiées par cosign avant (tasks/main.yml).
 ---
@@ -55,59 +55,28 @@
   vars:
     ansible_become: false
 
-# Archive OCI : couches gardées compressées. Une archive docker-archive les décompresse, et
-# l'image occupait alors trois fois sa taille décompressée sur le nœud (archive, contenu,
-# extraction) : disque de 12 Go plein avec cloud-worker, vu en CI le 2026-12-23.
-# Fichier nommé d'après l'empreinte : une image déjà copiée n'est pas recopiée. Chaque source
-# (registre d'origine, puis miroir de images_miroirs) est désignée par la même empreinte ; une
-# copie partielle est effacée avant la source suivante.
-- name: Copier chaque image dans un fichier (skopeo, linux/amd64)
-  ansible.builtin.shell:
-    cmd: |
-      set -u
-      for source in {{ sources | map('quote') | join(' ') }}; do
-        if skopeo --override-os=linux --override-arch=amd64 copy --quiet --retry-times 2 \
-            "docker://$source" {{ ('oci-archive:' ~ archive ~ ':' ~ item.value.fichier) | quote }}; then
-          exit 0
-        fi
-        rm -f {{ archive | quote }}
-        echo "échec depuis $source" >&2
-      done
-      exit 1
-    executable: /bin/bash
-    creates: "{{ archive }}"
-  # Seulement les images absentes d'au moins un nœud : une image déjà importée partout n'est pas
-  # retéléchargée quand son archive manque au poste (#256).
-  loop: "{{ ansible_play_hosts | map('extract', hostvars, 'images_a_copier') | flatten | unique }}"
-  loop_control:
-    label: "{{ item.key }}"
-  delegate_to: localhost
-  run_once: true
-  vars:
-    ansible_become: false
-    archive: "{{ cache_controle }}/images/{{ item.key | regex_replace('^.*@sha256:', '') }}.tar"
-    origine: "{{ item.value.manifeste }}"
-    sources: >-
-      {%- set liste = [origine] -%}
-      {%- for m in images_miroirs | dict2items if origine.startswith(m.key) -%}
-      {%- set _ = liste.append(m.value ~ origine[m.key | length:]) -%}
-      {%- endfor -%}
-      {{ liste }}
-
 # Archives des versions précédentes, copiées sur le nœud avant l'import (#256) : plus utilisées.
 - name: Ancien dossier des archives sur le nœud
   ansible.builtin.file:
     path: /var/lib/vidp/images
     state: absent
 
-# Une image à la fois, lue par SSH sans archive sur le nœud (#256) : le disque de la VM ne
-# grossit que du contenu importé. Une image déjà présente sous le nom de son manifeste n'est pas
-# importée.
-- name: Importer chaque image absente
+# Une image à la fois (#256) : archive produite sur le poste, lue par SSH par containerd de
+# chaque nœud qui ne l'a pas, puis effacée du poste si images_archives vaut « effacer »
+# (Codespace). Le disque ne porte alors qu'une archive à la fois. cloud-worker d'abord : sa grosse
+# archive (1,9 Go) passe quand les disques des VM sont encore presque vides. Seules les images
+# absentes d'au moins un nœud sont traitées : une image déjà importée partout n'est pas
+# retéléchargée quand son archive manque au poste.
+- name: Importer chaque image absente d'au moins un nœud
   ansible.builtin.include_tasks: importer_une.yml
-  loop: "{{ images_absentes }}"
+  loop: "{{ (a_copier | selectattr('key', 'equalto', vidp['cloud-worker']) | list)
+            + (a_copier | rejectattr('key', 'equalto', vidp['cloud-worker']) | list) }}"
   loop_control:
     loop_var: image
+    label: "{{ image.key }}"
+  vars:
+    vidp: "{{ (lookup('ansible.builtin.file', images_manifeste) | from_json).images }}"
+    a_copier: "{{ ansible_play_hosts | map('extract', hostvars, 'images_a_copier') | flatten | unique }}"
 
 # Disques des VM en discard=unmap (Terraform) : les blocs libérés par containerd sont rendus au
 # fichier qcow2 de l'hôte, qui sinon ne rétrécit jamais (T6, #256). Sans effet sur un disque qui

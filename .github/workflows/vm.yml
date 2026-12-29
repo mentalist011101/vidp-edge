@@ -157,6 +157,8 @@ jobs:
           terraform apply -input=false -auto-approve -var-file=${{ matrix.tfvars }} -var dossier_pool=/mnt/vidp-pool -var internet=${{ matrix.internet }} \
             -var "image_ubuntu=$RUNNER_TEMP/ubuntu.img" -var "cle_ssh_publique=$(cat "$ANSIBLE_PRIVATE_KEY_FILE.pub")"
           terraform output -raw inventaire | tee "../ansible/$INVENTAIRE"
+          # Codespace (#256) : l'image source n'est plus utile une fois copiée dans le dossier des disques.
+          if [ "${{ matrix.tfvars }}" = codespace.tfvars ]; then rm "$RUNNER_TEMP/ubuntu.img"; fi
       - name: Épinglage appliqué par libvirt
         if: matrix.epingler
         working-directory: deploy/terraform
