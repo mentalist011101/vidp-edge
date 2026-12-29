@@ -1,6 +1,6 @@
 # Images sans registre (S5-4 c2, D12 : pas d'Internet à la démo). Sur le poste de contrôle,
-# skopeo copie une fois chaque image (linux/amd64) dans un fichier ; Ansible copie sur chaque
-# nœud k3s les images qu'il fait tourner, containerd les importe, puis chacune reçoit le nom
+# skopeo copie une fois chaque image (linux/amd64) dans un fichier ; le poste l'envoie par SSH à
+# containerd de chaque nœud k3s qui la fait tourner, puis chacune reçoit le nom
 # exact du manifeste (« dépôt@sha256:… ») : kubelet la trouve sur place et ne télécharge rien.
 # Les nôtres sont vérifiées par cosign avant (tasks/main.yml).
 ---
@@ -30,6 +30,20 @@
     a_etiquette: "{{ ':' in complet_avec_etiquette.split('/')[-1] }}"
     complet: "{{ complet_avec_etiquette.rsplit(':', 1)[0] if a_etiquette else complet_avec_etiquette }}"
     fichier: "{{ complet_avec_etiquette if a_etiquette else complet_avec_etiquette ~ ':vidp' }}"
+
+- name: Images déjà présentes dans containerd
+  ansible.builtin.command: k3s ctr -n k8s.io images ls -q
+  register: images_presentes
+  changed_when: false
+
+- name: Images absentes de ce nœud
+  ansible.builtin.set_fact:
+    images_absentes: "{{ images_noeud | reject('in', deja) | list }}"
+    images_a_copier: "{{ images_noms | dict2items | rejectattr('key', 'in', deja) | list }}"
+  vars:
+    deja: >-
+      {{ images_noms | dict2items | selectattr('value.manifeste', 'in', images_presentes.stdout_lines)
+         | map(attribute='key') | list }}
 
 - name: Dossier des images sur le poste de contrôle
   ansible.builtin.file:
@@ -62,7 +76,9 @@
       exit 1
     executable: /bin/bash
     creates: "{{ archive }}"
-  loop: "{{ ansible_play_hosts | map('extract', hostvars, 'images_noms') | map('dict2items') | flatten | unique }}"
+  # Seulement les images absentes d'au moins un nœud : une image déjà importée partout n'est pas
+  # retéléchargée quand son archive manque au poste (#256).
+  loop: "{{ ansible_play_hosts | map('extract', hostvars, 'images_a_copier') | flatten | unique }}"
   loop_control:
     label: "{{ item.key }}"
   delegate_to: localhost
@@ -78,26 +94,26 @@
       {%- endfor -%}
       {{ liste }}
 
-- name: Dossier des images sur le nœud
+# Archives des versions précédentes, copiées sur le nœud avant l'import (#256) : plus utilisées.
+- name: Ancien dossier des archives sur le nœud
   ansible.builtin.file:
     path: /var/lib/vidp/images
-    state: directory
-    mode: "0700"
+    state: absent
 
-- name: Images déjà présentes dans containerd
-  ansible.builtin.command: k3s ctr -n k8s.io images ls -q
-  register: images_presentes
-  changed_when: false
-
-# Une image à la fois, archive effacée aussitôt importée : le disque du nœud ne porte jamais
-# qu'une archive en plus des images (12 Go par VM, PROTOCOLE). Une image déjà présente sous le
-# nom de son manifeste n'est ni copiée ni importée.
-- name: Copier, importer puis effacer chaque image absente
+# Une image à la fois, lue par SSH sans archive sur le nœud (#256) : le disque de la VM ne
+# grossit que du contenu importé. Une image déjà présente sous le nom de son manifeste n'est pas
+# importée.
+- name: Importer chaque image absente
   ansible.builtin.include_tasks: importer_une.yml
-  loop: "{{ images_noeud | reject('in', images_deja_presentes) | list }}"
+  loop: "{{ images_absentes }}"
   loop_control:
     loop_var: image
-  vars:
-    images_deja_presentes: >-
-      {{ images_noms | dict2items | selectattr('value.manifeste', 'in', images_presentes.stdout_lines)
-         | map(attribute='key') | list }}
+
+# Disques des VM en discard=unmap (Terraform) : les blocs libérés par containerd sont rendus au
+# fichier qcow2 de l'hôte, qui sinon ne rétrécit jamais (T6, #256). Sans effet sur un disque qui
+# ne le permet pas.
+- name: Rendre au disque les blocs libérés (fstrim)
+  ansible.builtin.command: fstrim --all --verbose
+  when: images_absentes | length > 0
+  changed_when: true
+  failed_when: false

@@ -72,6 +72,9 @@ jobs:
               cloud:node cloud:chrony cloud:cadvisor cloud:cloud cloud:cloud-worker
           - nom: Codespace (Cloud en 4 Go, épinglage)
             tfvars: codespace.tfvars
+            # Pic des disques des VM, de l'image Ubuntu et du cache du poste (#256) : un Codespace de
+            # 32 Go n'en laisse qu'environ 20 (T6, 2026-12-29), le reste pour le conteneur et les outils.
+            budget_disque_go: 16
             edges: edge-a
             epingler: true
             internet: true
@@ -126,6 +129,10 @@ jobs:
           echo "$HOME/.vidp-outils/bin" >> "$GITHUB_PATH"
       - name: Préparer l'hôte (KVM, libvirt, Terraform, cosign, image Ubuntu)
         run: deploy/terraform/preparer_hote.sh /mnt/vidp-pool "$RUNNER_TEMP/ubuntu.img"
+      - name: Suivre le pic de disque du déploiement (#256)
+        run: |
+          nohup deploy/terraform/suivre_disque.sh "$RUNNER_TEMP/pic-disque.txt" /mnt/vidp-pool \
+            "$RUNNER_TEMP/ubuntu.img" "$GITHUB_WORKSPACE/deploy/ansible/.cache" >/dev/null 2>&1 &
       - name: Épinglage selon lscpu
         if: matrix.epingler
         working-directory: deploy/terraform
@@ -355,6 +362,24 @@ jobs:
           ansible cloud -i "$INVENTAIRE" -m ansible.builtin.shell -a "journalctl -k --no-pager | grep -iE 'out of memory|oom-kill' && exit 1 || true"
           ansible cloud -i "$INVENTAIRE" -m ansible.builtin.shell -a "k3s kubectl -n vidp get pods -o custom-columns=NOM:.metadata.name,REDEMARRAGES:.status.containerStatuses[*].restartCount,RAISON:.status.containerStatuses[*].lastState.terminated.reason"
           ansible cloud -i "$INVENTAIRE" -m ansible.builtin.shell -a "! k3s kubectl -n vidp get pods -o jsonpath='{.items[*].status.containerStatuses[*].lastState.terminated.reason}' | grep -q OOMKilled"
+      - name: Pic de disque du déploiement (#256)
+        if: ${{ always() }}
+        run: |
+          # Disques des VM en discard (fstrim de la VM rendu à l'hôte).
+          for vm in $(virsh -c qemu:///system list --name); do
+            virsh -c qemu:///system dumpxml "$vm" | grep -q "discard=.unmap." || { echo "$vm : disque sans discard"; exit 1; }
+          done
+          VIDP_SUIVI_UNE_FOIS=1 deploy/terraform/suivre_disque.sh "$RUNNER_TEMP/fin-disque.txt" /mnt/vidp-pool \
+            "$RUNNER_TEMP/ubuntu.img" "$GITHUB_WORKSPACE/deploy/ansible/.cache"
+          echo "fin du déploiement :"; cat "$RUNNER_TEMP/fin-disque.txt"
+          echo "pic pendant le déploiement :"; cat "$RUNNER_TEMP/pic-disque.txt"
+          sudo du -sh /mnt/vidp-pool/* "$GITHUB_WORKSPACE"/deploy/ansible/.cache/* 2>/dev/null || true
+          budget="${{ matrix.budget_disque_go }}"
+          if [ -n "$budget" ]; then
+            pic=$(sed -n 's/^pic_octets=//p' "$RUNNER_TEMP/pic-disque.txt")
+            echo "pic : $((pic / 1000000)) Mo, budget : ${budget} Go"
+            [ "$pic" -le $((budget * 1000000000)) ] || { echo "pic au-delà du budget du Codespace"; exit 1; }
+          fi
       - name: Second passage, poste de contrôle sans Internet (#254, D12)
         if: ${{ !matrix.internet }}
         run: |

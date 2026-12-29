@@ -1,26 +1,48 @@
-# Une image sur un nœud k3s : copie de l'archive, import dans containerd, nom du manifeste,
-# archive effacée (appelé par importer.yml, variable image).
+# Une image sur un nœud k3s : archive du poste de contrôle lue par containerd sur l'entrée
+# standard d'une connexion SSH, puis nom du manifeste (appelé par importer.yml, variable image).
+#
+# Pas de copie de l'archive dans la VM (#256) : elle faisait grossir le qcow2 de sa taille à
+# chaque import, sans retour (1,9 Go pour cloud-worker), et a saturé le disque du Codespace en
+# T6. Ansible n'a pas de module qui lit un fichier local sur l'entrée standard d'une commande
+# distante : la commande ssh reprend l'adresse, l'utilisateur, la clé et le contrôle des clés
+# d'hôte de l'inventaire.
 ---
-- name: Copier l'archive de {{ image | regex_replace('@.*$', '') }}
-  ansible.builtin.copy:
-    src: "{{ cache_controle }}/images/{{ empreinte }}.tar"
-    dest: "/var/lib/vidp/images/{{ empreinte }}.tar"
-    mode: "0600"
-  vars:
-    empreinte: "{{ image | regex_replace('^.*@sha256:', '') }}"
-
-- name: Importer dans containerd et donner le nom du manifeste
+- name: Importer par SSH, sans archive sur le nœud, {{ image | regex_replace('@.*$', '') }}
   ansible.builtin.shell:
-    cmd: |
-      set -eu
-      k3s ctr -n k8s.io images import /var/lib/vidp/images/{{ empreinte }}.tar
-      k3s ctr -n k8s.io images tag --force {{ images_noms[image].fichier | quote }} {{ images_noms[image].manifeste | quote }}
+    # Nœud en connexion locale (poste de contrôle et nœud confondus, job « Ansible » de la CI) :
+    # même import, sans ssh.
+    cmd: >-
+      {{ '' if locale else 'ssh ' ~ (options | join(' ')) ~ ' ' ~ ((utilisateur ~ '@' ~ adresse) | quote) }}
+      {{ '' if utilisateur == 'root' else 'sudo -n ' }}k3s ctr -n k8s.io images import -
+      < {{ archive | quote }}
     executable: /bin/bash
-  vars:
-    empreinte: "{{ image | regex_replace('^.*@sha256:', '') }}"
+  delegate_to: localhost
+  # Délai maximal : un hôte au disque plein met les VM en pause, et la commande attendrait sans
+  # fin (T6). Les messages de maintien de connexion coupent aussi une VM qui ne répond plus.
+  timeout: 1800
   changed_when: true
+  vars:
+    ansible_become: false
+    archive: "{{ cache_controle }}/images/{{ image | regex_replace('^.*@sha256:', '') }}.tar"
+    noeud: "{{ hostvars[inventory_hostname] }}"
+    locale: "{{ (noeud.ansible_connection | default('ssh')) == 'local' }}"
+    adresse: "{{ noeud.ansible_host | default(inventory_hostname) }}"
+    utilisateur: "{{ lookup('ansible.builtin.env', 'USER') if locale
+                     else noeud.ansible_user | default(lookup('ansible.builtin.env', 'USER')) }}"
+    port_ssh: "{{ noeud.ansible_port | default(22) }}"
+    cle: "{{ noeud.ansible_ssh_private_key_file | default(noeud.ansible_private_key_file)
+             | default(lookup('ansible.builtin.env', 'ANSIBLE_PRIVATE_KEY_FILE')) }}"
+    sans_controle_des_cles: "{{ lookup('ansible.builtin.env', 'ANSIBLE_HOST_KEY_CHECKING') | lower
+                                in ['false', 'no', '0'] }}"
+    options: >-
+      {{ ['-o BatchMode=yes', '-o ConnectTimeout=30', '-o ServerAliveInterval=15',
+          '-o ServerAliveCountMax=8', '-p ' ~ port_ssh]
+         + (['-i ' ~ (cle | quote)] if cle else [])
+         + (['-o StrictHostKeyChecking=no', '-o UserKnownHostsFile=/dev/null', '-o LogLevel=ERROR']
+            if sans_controle_des_cles else []) }}
 
-- name: Effacer l'archive importée
-  ansible.builtin.file:
-    path: "/var/lib/vidp/images/{{ image | regex_replace('^.*@sha256:', '') }}.tar"
-    state: absent
+- name: Donner le nom du manifeste à {{ image | regex_replace('@.*$', '') }}
+  ansible.builtin.command:
+    argv: [k3s, ctr, -n, k8s.io, images, tag, --force,
+           "{{ images_noms[image].fichier }}", "{{ images_noms[image].manifeste }}"]
+  changed_when: true

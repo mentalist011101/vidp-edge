@@ -134,10 +134,26 @@ def test_deploiement_sans_internet() -> None:
             # Aucune tâche ne lit un dépôt (retirer un paquet n'en demande pas).
             assert "update_cache" not in texte, fichier
     importer = (ANSIBLE / "roles" / "images" / "tasks" / "importer.yml").read_text()
-    assert "skopeo" in importer and "images_deja_presentes" in importer
-    # Une image à la fois, archive effacée après l'import (disque de 12 Go par VM).
+    assert "skopeo" in importer and "images_absentes" in importer
+    # Archive produite seulement pour une image absente d'au moins un nœud (#256).
+    assert importer.index("images ls -q") < importer.index("skopeo --override-os")
+    assert "'images_a_copier') | flatten | unique" in importer
+    assert "fstrim" in importer
+
+
+def test_import_des_images_sans_archive_sur_le_noeud() -> None:
+    """#256 (T6) : l'archive est lue par SSH ; elle n'est plus copiée dans la VM."""
     une = (ANSIBLE / "roles" / "images" / "tasks" / "importer_une.yml").read_text()
-    assert une.index("images import") < une.index("images tag --force") < une.index("state: absent")
+    taches = yaml.safe_load(une)
+    importer, nommer = taches
+    assert importer["delegate_to"] == "localhost" and importer["timeout"] > 0
+    commande = importer["ansible.builtin.shell"]["cmd"]
+    assert "k3s ctr -n k8s.io images import -" in commande and "< {{ archive | quote }}" in commande
+    assert "'' if locale else 'ssh '" in commande  # job « Ansible » : connexion locale
+    assert "ansible.builtin.copy" not in une and "/var/lib/vidp/images" not in une
+    assert "ServerAliveInterval" in importer["vars"]["options"]
+    assert nommer["ansible.builtin.command"]["argv"][:7] == [
+        "k3s", "ctr", "-n", "k8s.io", "images", "tag", "--force"]
 
 
 def test_verification_des_images_en_cache() -> None:

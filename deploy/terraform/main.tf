@@ -94,13 +94,11 @@ resource "libvirt_domain" "vm" {
     mode = "host-passthrough"
   }
 
-  # Épinglage des VM mesurées sur un cœur physique chacune (T3, epinglage.py), s'il est demandé.
-  # La transformation XSLT passe par xsltproc (installé par preparer_hote.sh).
-  dynamic "xml" {
-    for_each = lookup(var.epinglage, each.key, "") == "" ? [] : [var.epinglage[each.key]]
-    content {
-      xslt = templatefile("${path.module}/epinglage.xsl.tftpl", { cpuset = xml.value })
-    }
+  # Disques en discard="unmap" (#256), et épinglage des VM mesurées sur un cœur physique chacune
+  # (T3, epinglage.py) s'il est demandé. La transformation XSLT passe par xsltproc (installé par
+  # preparer_hote.sh).
+  xml {
+    xslt = templatefile("${path.module}/domaine.xsl.tftpl", { cpuset = lookup(var.epinglage, each.key, "") })
   }
 
   network_interface {

@@ -44,7 +44,7 @@ Une session de la campagne part d'un Codespace neuf de 4 cœurs, 16 Go et 32 Go 
    git checkout <commit de la campagne>
    ```
 
-2. **Préparer l'hôte.** Le script installe KVM, libvirt, Terraform et cosign, et télécharge l'image Ubuntu, avec empreintes vérifiées. C'est le même script que la CI. Il s'arrête tout de suite s'il n'y a pas de `/dev/kvm` (voir « Risque » plus bas).
+2. **Préparer l'hôte.** Le script installe KVM, libvirt, Terraform et cosign, et télécharge l'image Ubuntu, avec empreintes vérifiées. C'est le même script que la CI. Il s'arrête tout de suite s'il n'y a pas de `/dev/kvm` (voir « Risque » plus bas), ou si le disque des VM n'a pas la place du déploiement : 16 Go en tout pour les disques des VM, l'image Ubuntu et le cache du poste (`VIDP_PIC_DISQUE_GO`, pic vérifié par la variante « Codespace » du workflow VM, #256). Un Codespace de 32 Go n'en laisse qu'environ 20 : le reste est occupé avant toute installation (T6).
 
    ```bash
    deploy/terraform/preparer_hote.sh /workspaces/vidp-pool /workspaces/ubuntu.img
