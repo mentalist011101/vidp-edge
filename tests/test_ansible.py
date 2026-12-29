@@ -148,7 +148,7 @@ def test_import_des_images_sans_archive_sur_le_noeud() -> None:
     importer, nommer = taches
     assert importer["delegate_to"] == "localhost" and importer["timeout"] > 0
     commande = importer["ansible.builtin.shell"]["cmd"]
-    assert "k3s ctr -n k8s.io images import -" in commande and "< {{ archive | quote }}" in commande
+    assert "images import --local --discard-unpacked-layers -" in commande and "< {{ archive | quote }}" in commande
     assert "'' if locale else 'ssh '" in commande  # job « Ansible » : connexion locale
     assert "ansible.builtin.copy" not in une and "/var/lib/vidp/images" not in une
     assert "ServerAliveInterval" in importer["vars"]["options"]
