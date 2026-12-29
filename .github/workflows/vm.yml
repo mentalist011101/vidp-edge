@@ -374,6 +374,12 @@ jobs:
           echo "fin du déploiement :"; cat "$RUNNER_TEMP/fin-disque.txt"
           echo "pic pendant le déploiement :"; cat "$RUNNER_TEMP/pic-disque.txt"
           sudo du -sh /mnt/vidp-pool/* "$GITHUB_WORKSPACE"/deploy/ansible/.cache/* 2>/dev/null || true
+          # Ce qui occupe chaque VM : fstrim (blocs rendus), puis les plus gros dossiers et le
+          # magasin de containerd (blobs) face aux couches décompressées (snapshots).
+          (cd deploy/ansible && ansible all -i "$INVENTAIRE" -b -m ansible.builtin.shell -a \
+            "fstrim -av; df -h /; du -xh --max-depth=3 /var /usr /opt /home /root /tmp 2>/dev/null | sort -h | tail -15;
+             du -sh /var/lib/rancher/k3s/agent/containerd/io.containerd.content.v1.content /var/lib/rancher/k3s/agent/containerd/io.containerd.snapshotter.v1.overlayfs 2>/dev/null;
+             k3s ctr -n k8s.io images ls 2>/dev/null | awk 'NR>1 {print \$1, \$4, \$5}' | sort -u | head -30") || true
           budget="${{ matrix.budget_disque_go }}"
           if [ -n "$budget" ]; then
             pic=$(sed -n 's/^pic_octets=//p' "$RUNNER_TEMP/pic-disque.txt")
