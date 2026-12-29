@@ -1,8 +1,12 @@
 """Cohérence du module Terraform des VM de test (S5-4 c) avec Ansible et la CI."""
 
+import os
 import re
+import shutil
+import subprocess
 from pathlib import Path
 
+import pytest
 import yaml
 
 RACINE = Path(__file__).resolve().parents[1]
@@ -93,3 +97,64 @@ def test_deux_edge_pour_les_repetitions() -> None:
     variante = next(v for v in matrice if v["tfvars"] == "codespace-deux-edge.tfvars")
     assert variante["edges"].split() == ["edge-a", "edge-b"]
     assert "edge-b:edge" in variante["metriques"] and "edge-b:ebpf" in variante["metriques"]
+
+
+def test_disques_en_discard_et_epinglage_dans_une_seule_retouche() -> None:
+    """#256 : discard sur chaque disque ; une seule transformation XSLT, épinglage facultatif."""
+    principal = (TF / "main.tf").read_text()
+    assert principal.count("xslt = templatefile(") == 1 and "domaine.xsl.tftpl" in principal
+    assert 'dynamic "xml"' not in principal
+    gabarit = (TF / "domaine.xsl.tftpl").read_text()
+    assert '<xsl:attribute name="discard">unmap</xsl:attribute>' in gabarit
+    assert '<driver name="qemu" type="qcow2" discard="unmap"/>' in gabarit
+    assert '%{ if cpuset != "" ~}' in gabarit
+
+
+@pytest.mark.skipif(shutil.which("xsltproc") is None, reason="xsltproc absent")
+def test_retouche_du_domaine_appliquee(tmp_path: Path) -> None:
+    """Rendu du gabarit (sans épinglage) puis xsltproc sur un domaine du fournisseur."""
+    gabarit = (TF / "domaine.xsl.tftpl").read_text()
+    rendu = re.sub(r"%\{ if .*?%\{ endif ~\}\n", "", gabarit, flags=re.S)
+    (tmp_path / "d.xsl").write_text(rendu)
+    (tmp_path / "d.xml").write_text(
+        '<domain><vcpu>2</vcpu><devices>'
+        '<disk type="volume" device="disk"><driver name="qemu" type="qcow2"/></disk>'
+        '<disk type="file" device="cdrom"><driver name="qemu" type="raw"/></disk>'
+        '</devices></domain>')
+    xsltproc = shutil.which("xsltproc")
+    sortie = subprocess.run([xsltproc, tmp_path / "d.xsl", tmp_path / "d.xml"],  # noqa: S603
+                            capture_output=True, text=True, check=True).stdout
+    assert '<driver name="qemu" type="qcow2" discard="unmap"/>' in sortie
+    assert '<driver name="qemu" type="raw"/>' in sortie and "cpuset" not in sortie
+
+
+def test_suivi_du_pic_de_disque(tmp_path: Path) -> None:
+    """suivre_disque.sh : total des chemins, chemin absent compté pour 0."""
+    (tmp_path / "a").mkdir()
+    (tmp_path / "a" / "f").write_bytes(os.urandom(200_000))
+    env = {**os.environ, "VIDP_SUIVI_UNE_FOIS": "1"}
+    commande = [TF / "suivre_disque.sh", tmp_path / "pic.txt", tmp_path / "a", tmp_path / "absent"]
+    subprocess.run(commande, env=env, check=True)  # noqa: S603
+    lignes = (tmp_path / "pic.txt").read_text().splitlines()
+    pic = int(lignes[0].removeprefix("pic_octets="))
+    assert pic >= 200_000 and lignes[2] == f"0 {tmp_path / 'absent'}"
+
+
+def test_budget_disque_du_codespace() -> None:
+    """#256 : la variante Codespace vérifie le pic ; preparer_hote.sh échoue tôt sous ce seuil."""
+    matrice = yaml.safe_load(WORKFLOW.read_text())["jobs"]["vm"]["strategy"]["matrix"]["include"]
+    budget = next(v for v in matrice if v["tfvars"] == "codespace.tfvars")["budget_disque_go"]
+    hote = (TF / "preparer_hote.sh").read_text()
+    assert f"PIC_DISQUE_GO=${{VIDP_PIC_DISQUE_GO:-{budget}}}" in hote
+    flux = WORKFLOW.read_text()
+    assert "suivre_disque.sh" in flux and "discard=.unmap." in flux
+
+
+def test_archives_effacees_dans_le_codespace_seulement() -> None:
+    """#256 : réglage passé à Ansible par l'inventaire ; gardées par défaut (D12)."""
+    assert "images_archives = var.archives_images" in (TF / "outputs.tf").read_text()
+    assert 'default     = "garder"' in (TF / "variables.tf").read_text()
+    for fichier in ("codespace.tfvars", "codespace-deux-edge.tfvars"):
+        assert 'archives_images = "effacer"' in (TF / fichier).read_text()
+    for fichier in ("ci.tfvars", "deux-machines.tfvars"):
+        assert "archives_images" not in (TF / fichier).read_text()

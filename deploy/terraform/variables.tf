@@ -72,3 +72,13 @@ variable "epinglage" {
     error_message = "Chaque valeur d'epinglage est une liste de fils de l'hôte, par exemple \"0,2\" ou \"0-1\"."
   }
 }
+
+variable "archives_images" {
+  description = "Archives des images sur le poste de contrôle après leur import (#256) : « garder » (cache complet, redéploiement sans Internet) ou « effacer » (Codespace, disque de 32 Go). Passé à Ansible par l'inventaire."
+  type        = string
+  default     = "garder"
+  validation {
+    condition     = contains(["garder", "effacer"], var.archives_images)
+    error_message = "archives_images vaut « garder » ou « effacer »."
+  }
+}

@@ -6,3 +6,8 @@
 images_miroirs:
   "public.ecr.aws/docker/library/": "docker.io/library/"
   "public.ecr.aws/nginx/": "docker.io/nginxinc/"
+
+# Archives des images sur le poste de contrôle après leur import : « garder » (cache complet,
+# redéploiement sans Internet, D12) ou « effacer » (Codespace, disque de 32 Go, #256). L'inventaire
+# des VM de Terraform le fixe (variable archives_images).
+images_archives: garder

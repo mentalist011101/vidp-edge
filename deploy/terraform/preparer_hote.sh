@@ -5,7 +5,8 @@
 #
 #   deploy/terraform/preparer_hote.sh <dossier des disques des VM> <chemin de l'image Ubuntu>
 #
-# Idempotent : une seconde exécution ne refait que ce qui manque.
+# Idempotent : une seconde exécution ne refait que ce qui manque. Échoue tôt si le disque des VM
+# n'a pas la place du déploiement (VIDP_PIC_DISQUE_GO, en Go).
 set -euo pipefail
 
 TERRAFORM_VERSION=1.17.3
@@ -49,6 +50,26 @@ fi
 for _ in $(seq 30); do [ -S /var/run/libvirt/libvirt-sock ] && break; sleep 1; done
 sudo chmod 666 /var/run/libvirt/libvirt-sock
 sudo mkdir -p "$pool"
+
+# Espace disque (#256) : le déploiement occupe au plus PIC_DISQUE_GO sur le disque des VM (disques
+# des VM, image Ubuntu, cache du poste quand il est sur le même disque), pic mesuré par la variante
+# « Codespace » du workflow VM (17,7 et 17,9 Go le 2026-12-29, archives effacées du poste). Échec ici
+# plutôt qu'en pleine copie, quand libvirt met les VM en
+# pause faute de place (T6). Ce qui est déjà en place compte comme acquis.
+PIC_DISQUE_GO=${VIDP_PIC_DISQUE_GO:-19}
+cache="$(cd "$(dirname "$0")/.." && pwd)/ansible/.cache"
+deja=0
+for chemin in "$pool" "$image" "$cache"; do
+  [ -e "$chemin" ] || continue
+  [ "$(stat -c %d "$chemin")" = "$(stat -c %d "$pool")" ] || continue
+  deja=$((deja + $(sudo du -s -B1 "$chemin" | cut -f1)))
+done
+libre=$(df -B1 --output=avail "$pool" | tail -1)
+if [ $((libre + deja)) -lt $((PIC_DISQUE_GO * 1000000000)) ]; then
+  echo "espace insuffisant sous $pool : $((libre / 1000000)) Mo libres et $((deja / 1000000)) Mo déjà en place," \
+    "il faut ${PIC_DISQUE_GO} Go en tout (pic du déploiement, #256)" >&2
+  exit 1
+fi
 
 travail=$(mktemp -d)
 trap 'rm -rf "$travail"' EXIT

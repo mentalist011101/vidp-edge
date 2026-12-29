@@ -44,7 +44,7 @@ Une session de la campagne part d'un Codespace neuf de 4 cœurs, 16 Go et 32 Go 
    git checkout <commit de la campagne>
    ```
 
-2. **Préparer l'hôte.** Le script installe KVM, libvirt, Terraform et cosign, et télécharge l'image Ubuntu, avec empreintes vérifiées. C'est le même script que la CI. Il s'arrête tout de suite s'il n'y a pas de `/dev/kvm` (voir « Risque » plus bas).
+2. **Préparer l'hôte.** Le script installe KVM, libvirt, Terraform et cosign, et télécharge l'image Ubuntu, avec empreintes vérifiées. C'est le même script que la CI. Il s'arrête tout de suite s'il n'y a pas de `/dev/kvm` (voir « Risque » plus bas), ou si le disque des VM n'a pas la place du déploiement : 19 Go en tout pour les disques des VM, l'image Ubuntu et le cache du poste (`VIDP_PIC_DISQUE_GO` ; pic de 17,7 à 17,9 Go mesuré par la variante « Codespace » du workflow VM le 2026-12-29, #256). Un Codespace de 32 Go n'en laisse qu'environ 20 : le reste est occupé avant toute installation (T6).
 
    ```bash
    deploy/terraform/preparer_hote.sh /workspaces/vidp-pool /workspaces/ubuntu.img
@@ -71,7 +71,10 @@ Une session de la campagne part d'un Codespace neuf de 4 cœurs, 16 Go et 32 Go 
    terraform apply -input=false -auto-approve -var-file=codespace.tfvars \
      -var image_ubuntu=/workspaces/ubuntu.img -var cle_ssh_publique="$(cat ~/.ssh/vidp.pub)"
    terraform output -raw inventaire > ../ansible/inventaires/terraform.yml
+   rm /workspaces/ubuntu.img   # copiée dans le dossier des disques : 580 Mo de moins (#256)
    ```
+
+   **Disque du Codespace (#256).** `codespace.tfvars` règle `archives_images = "effacer"` : chaque archive d'image est téléchargée, importée dans les VM, puis effacée du poste. Le déploiement tient ainsi dans le disque de 32 Go, mais ce Codespace ne peut plus redéployer sans Internet. Le poste de la démo garde son cache complet (réglage par défaut, `garder`). L'image Ubuntu source n'est plus utile une fois les VM créées ; `preparer_hote.sh` la retélécharge si on recrée les VM.
 
 6. **Déployer.** `secrets.yml` est chiffré par Ansible Vault et contient `k3s_jeton`, `postgres_mot_de_passe` et `grafana_mot_de_passe`. `images.json` vient du workflow « Images » du commit de la campagne.
 
