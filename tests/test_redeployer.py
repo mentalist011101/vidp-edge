@@ -33,9 +33,9 @@ class Horloge:
 def fabriquer(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, echec: str | None = None,
               nginx: list[str] | None = None, **options: object):
     ansible = tmp_path / "ansible"
-    (ansible / "inventaires").mkdir(parents=True)
+    (ansible / "inventaires").mkdir(parents=True, exist_ok=True)
     terraform = tmp_path / "terraform"
-    terraform.mkdir()
+    terraform.mkdir(exist_ok=True)
     (terraform / "codespace.tfvars").write_text('machines = {}\n')
     monkeypatch.setattr(redeployer, "ANSIBLE", ansible)
     monkeypatch.setattr(redeployer, "TERRAFORM", terraform)
@@ -52,7 +52,7 @@ def fabriquer(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, echec: str | N
         return 1 if echec and echec in commande else 0
 
     def lecteur(commande, dossier):
-        if commande[:3] == ["terraform", "output", "-raw"]:
+        if commande[:4] == ["terraform", "output", "-no-color", "-raw"]:
             return INVENTAIRE
         if commande[0] == "ansible-inventory":
             return json.dumps({"edge": {"hosts": ["edge-a"]}})
@@ -181,3 +181,16 @@ def test_readme_redeploiement_verifie_en_ci() -> None:
     commandes = " ".join(e.get("run", "") for e in job["steps"])
     assert "deploy/preparer_controle.sh" in commandes
     assert "deploy/redeployer.py --inventaire" in commandes
+
+
+def test_image_ubuntu_effacee_apres_la_creation_des_vm(tmp_path, monkeypatch) -> None:
+    """#256 : Codespace, l'image source n'est plus utile une fois les VM créées."""
+    image = tmp_path / "ubuntu.img"
+    image.write_text("image")
+    r, _ = fabriquer(tmp_path, monkeypatch, effacer_image_ubuntu=True)
+    r.executer_essai(tmp_path / "runs")
+    assert not image.exists()
+    image.write_text("image")
+    r, _ = fabriquer(tmp_path, monkeypatch)
+    r.executer_essai(tmp_path / "runs2")
+    assert image.exists()   # gardée par défaut

@@ -1,5 +1,5 @@
 # Inventaire Ansible des VM créées : rôles = groupes (D2).
-#   terraform output -raw inventaire > ../ansible/inventaires/terraform.yml
+#   terraform output -no-color -raw inventaire > ../ansible/inventaires/terraform.yml
 output "inventaire" {
   description = "Inventaire Ansible (YAML) des VM créées."
   value = yamlencode({

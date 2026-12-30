@@ -70,7 +70,7 @@ Une session de la campagne part d'un Codespace neuf de 4 cœurs, 16 Go et 32 Go 
    terraform init -input=false
    terraform apply -input=false -auto-approve -var-file=codespace.tfvars \
      -var image_ubuntu=/workspaces/ubuntu.img -var cle_ssh_publique="$(cat ~/.ssh/vidp.pub)"
-   terraform output -raw inventaire > ../ansible/inventaires/terraform.yml
+   terraform output -no-color -raw inventaire > ../ansible/inventaires/terraform.yml
    rm /workspaces/ubuntu.img   # copiée dans le dossier des disques : 580 Mo de moins (#256)
    ```
 
@@ -80,6 +80,9 @@ Une session de la campagne part d'un Codespace neuf de 4 cœurs, 16 Go et 32 Go 
 
    ```bash
    cd ../ansible
+   # Le dossier du dépôt est ouvert en écriture à tous dans un Codespace : Ansible y ignore
+   # ansible.cfg sans ANSIBLE_CONFIG (T6, 2026-12-29).
+   export ANSIBLE_CONFIG=$PWD/ansible.cfg
    export ANSIBLE_PRIVATE_KEY_FILE=~/.ssh/vidp ANSIBLE_HOST_KEY_CHECKING=False
    ansible all -i inventaires/terraform.yml -m ansible.builtin.wait_for_connection -a timeout=600
    ansible-playbook -i inventaires/terraform.yml site.yml -e @secrets.yml --ask-vault-pass
@@ -96,6 +99,40 @@ Une session de la campagne part d'un Codespace neuf de 4 cœurs, 16 Go et 32 Go 
 **Risque, à vérifier à la répétition (T6) :** les VM ont besoin de KVM, donc de la virtualisation imbriquée dans le Codespace (`/dev/kvm`). La CI la prouve sur les machines de GitHub Actions, pas sur Codespaces. Sans `/dev/kvm`, `preparer_hote.sh` s'arrête à la première ligne et le plan de la campagne est à revoir.
 
 **Repli à 2 machines** (démo, ou mémoire insuffisante) : `deux-machines.tfvars`. Le Cloud porte aussi l'observation, et l'adresse du tunnel devient `10.77.0.20`.
+
+## Répétition T6 en une commande (#258)
+
+`repetition_t6.sh` enchaîne les étapes 2 à 6 ci-dessus, puis vérifie les points de T6 que la première répétition (2026-12-29) n'a pas pu tester. Chiffres non comptés (PROTOCOLE.md, point 12). Avant de le lancer, dans le Codespace neuf :
+- `/workspaces/secrets.yml`, hors du dépôt ; s'il est chiffré, le mot de passe d'Ansible Vault dans `/workspaces/vault-password` (ou `--mot-de-passe-vault`, ou `ANSIBLE_VAULT_PASSWORD_FILE`) ;
+- `camera/videos/cam1.mp4` (`experiments/videos.md`) : sans elle, la caméra diffuse une mire, le déploiement passe mais l'essai est invalide ;
+- `gh auth status` correct si `deploy/ansible/images.json` manque : le script prend celui de la dernière exécution réussie du workflow « Images » sur main.
+
+```bash
+deploy/terraform/repetition_t6.sh
+```
+
+Options : `--sans-essai` (s'arrête après le Cloud en 4 Go), `--essai HY:P2` (mode et perturbation de l'essai, HY:P2 par défaut), `--sortie <dossier>` (hors du dépôt), `--secrets <fichier>`.
+
+Étapes, chacune chronométrée (UTC, milliseconde), son journal dans `journaux/<étape>.log` :
+
+| Étape | Ce qu'elle fait |
+|---|---|
+| `depart` | `df -h`, commit de HEAD et d'`origin/main`, arbre modifié ou non |
+| `verifications` | `/dev/kvm`, secrets (et mot de passe s'ils sont chiffrés), secrets hors du dépôt, empreinte de `cam1.mp4` |
+| `outils`, `hote` | `deploy/preparer_controle.sh` (Ansible, cosign, skopeo), puis `preparer_hote.sh` (KVM, libvirt, Terraform, place sur le disque) |
+| `images` | `images.json` du dépôt, sinon de la dernière exécution réussie du workflow « Images » |
+| `epinglage` | `epinglage.py` selon `lscpu` |
+| `swtpm` | `swtpm` s'installe, crée l'état d'un TPM 2.0, et libvirt propose le vTPM émulé (#59) |
+| `deploiement` | `redeployer.py --tfvars codespace.tfvars` : VM, `site.yml`, premier segment reçu ; image Ubuntu effacée après la création des VM |
+| `cloud_4go` | #58 : une retranscription faite au Cloud en 30 min au plus, aucun arrêt faute de mémoire |
+| `essai` | un essai complet (75 min au plus) par `python -m experiments.essai` : taille de son dossier |
+| `remise_a_zero` | la remise à zéro d'un essai, seule : sa durée remplace les 10 min de `--remise-a-zero-min` (PROTOCOLE, point 13) |
+
+Réglages qui ont piégé la première répétition, faits par le script : `ANSIBLE_CONFIG` exporté, inventaire lu par `terraform output -no-color`, secrets hors du dépôt.
+
+**Disque.** Le script relève l'espace libre de `/workspaces` toutes les 5 s (`disque.tsv`) et le pic des disques des VM, de l'image et du cache (`suivre_disque.sh`, `pic-disque.txt`). Sous 1 Go libre, il arrête l'étape en cours avec tous ses processus, éteint les VM (`virsh destroy`, les disques restent) et ne lance plus rien : libvirt mettrait sinon les VM en pause sur une erreur d'écriture, et Ansible attendrait sans fin. Réglages : `VIDP_T6_SEUIL_LIBRE` (octets), `VIDP_T6_INTERVALLE` (secondes).
+
+**Compte rendu**, même après un échec ou un arrêt : `rapport.md` (et `rapport.json`) dans `/workspaces/t6-<horodatage>/`, avec la durée de chaque étape et des sous-étapes du déploiement, le pic de disque, l'espace libre le plus bas et le résultat de chaque point de T6. L'arrêt pour inactivité du Codespace n'est pas testable par le script. Le code de sortie est 0 si aucune étape n'a échoué ni été arrêtée.
 
 ## Répétition de la démo à deux Edge (T4)
 

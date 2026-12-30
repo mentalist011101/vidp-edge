@@ -88,6 +88,7 @@ class Redeploiement:
     dossier_pool: str | None = None
     sans_internet: bool = False
     detruire: bool = True
+    effacer_image_ubuntu: bool = False
     attente_segment_s: int = 900
     pas_segment_s: int = 5
     executeur: Executeur = executer
@@ -147,10 +148,16 @@ class Redeploiement:
     def vm(self, journal: Path) -> None:
         self.lancer(["terraform", "apply", "-input=false", "-auto-approve",
                      *self.variables_terraform()], journal, TERRAFORM)
-        inventaire = self.lecteur(["terraform", "output", "-raw", "inventaire"], TERRAFORM)
+        # -no-color : sans lui, un terminal en couleur glisse des codes d'échappement dans
+        # l'inventaire (T6, 2026-12-29).
+        inventaire = self.lecteur(["terraform", "output", "-no-color", "-raw", "inventaire"],
+                                  TERRAFORM)
         if "children" not in inventaire:
             raise EchecEtape("terraform output inventaire est vide")
         (ANSIBLE / INVENTAIRE).write_text(inventaire, encoding="utf-8")
+        if self.effacer_image_ubuntu and self.image_ubuntu:
+            # Copiée dans le dossier des disques : 580 Mo de moins dans un Codespace (#256).
+            self.image_ubuntu.unlink(missing_ok=True)
         self.lancer(self.ansible("all", "-m", "ansible.builtin.wait_for_connection",
                                  "-a", "timeout=600"), journal, ANSIBLE)
         # En cas d'erreur de cloud-init, le détail va au journal et l'essai est invalide.
@@ -279,6 +286,9 @@ def main(arguments: Sequence[str] | None = None) -> int:
                          help="VM sur un réseau isolé, sans NAT ni DNS (D12)")
     analyse.add_argument("--sans-detruire", action="store_true",
                          help="ne pas détruire les VM avant")
+    analyse.add_argument("--effacer-image-ubuntu", action="store_true",
+                         help="avec --tfvars : effacer l'image Ubuntu source une fois les VM"
+                              " créées (Codespace, #256)")
     analyse.add_argument("--sortie", type=Path, default=RACINE / "experiments" / "runs")
     options = analyse.parse_args(arguments)
     if options.tfvars and not (options.image_ubuntu and options.cle_ssh):
@@ -289,7 +299,7 @@ def main(arguments: Sequence[str] | None = None) -> int:
         image_ubuntu=options.image_ubuntu.resolve() if options.image_ubuntu else None,
         cle_ssh=options.cle_ssh.resolve() if options.cle_ssh else None,
         dossier_pool=options.dossier_pool, sans_internet=options.sans_internet,
-        detruire=not options.sans_detruire)
+        detruire=not options.sans_detruire, effacer_image_ubuntu=options.effacer_image_ubuntu)
     try:
         dossier = redeploiement.executer_essai(options.sortie)
     except (EchecEtape, OSError, ValueError) as erreur:
